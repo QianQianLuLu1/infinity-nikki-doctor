@@ -1,0 +1,20 @@
+{
+  "schema_version": "official_snapshot.v1",
+  "verification_status": "offline",
+  "retrieved_at": "2026-12-25T20:05:00+08:00",
+  "offline_reason": "当前执行环境未提供可用的网页检索/抓取工具，无法实时核验官网是否有新公告",
+  "game_version_observed": null,
+  "tier_source_url": null,
+  "pc_tiers": [],
+  "sources": [],
+  "online_known_issues": [],
+  "customer_service_notes": [],
+  "uncertainty_reasons": [
+    "无法确认 2026-11-25 之后是否有新的机型配置调整或紧急闪退公告"
+  ],
+  "user_confirmation_steps": [
+    "在启动器左下角或游戏内确认当前版本号并告知执行 Agent",
+    "在网络可用的环境中访问 https://infinitynikki.nuanpaper.com/news 搜索最新《机型配置说明》",
+    "游戏内 设置 → 图像 中查看当前画质预设名称并告知执行 Agent"
+  ]
+}

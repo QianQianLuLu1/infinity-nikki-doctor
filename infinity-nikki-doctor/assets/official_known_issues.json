@@ -1,0 +1,162 @@
+{
+  "schema_version": "1.0",
+  "items": [
+    {
+      "issue_id": "official_1_0_raytracing_crash",
+      "game_version": "1.0",
+      "title": "部分 PC 端开启【光线追踪】后闪退",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "1.0",
+      "match_keywords": [
+        "光线追踪",
+        "光追",
+        "ray tracing",
+        "raytracing"
+      ],
+      "match_tags": [
+        "raytracing"
+      ],
+      "source_link_key": "game_1_0_patch_notes",
+      "notes": "官方 1.0 版本说明明确列为已修复项；若最新版本仍复现请记录场景并通过官方客服反馈"
+    },
+    {
+      "issue_id": "official_1_0_wishing_orb_crash",
+      "game_version": "1.0",
+      "title": "部分设备获取奇想星后闪退",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "1.0",
+      "match_keywords": [
+        "奇想星"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_1_0_patch_notes",
+      "notes": "官方 1.0 版本说明明确列为已修复项；先通过官方启动器更新至最新版本"
+    },
+    {
+      "issue_id": "official_1_0_blackout_rescue_crash",
+      "game_version": "1.0",
+      "title": "部分设备进入【停电大抢救】关卡时闪退",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "1.0",
+      "match_keywords": [
+        "停电大抢救"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_1_0_patch_notes",
+      "notes": "官方 1.0 版本说明明确列为已修复项；若仍复现请核对官方最新公告与客服指引"
+    },
+    {
+      "issue_id": "official_1_0_login_server_disconnect",
+      "game_version": "1.0",
+      "title": "部分机型登录界面与服务器断开链接",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "1.0",
+      "match_keywords": [
+        "与服务器断开",
+        "服务器断开链接",
+        "连接服务器失败",
+        "登录界面断线"
+      ],
+      "match_tags": [
+        "login_init"
+      ],
+      "source_link_key": "game_1_0_patch_notes",
+      "notes": "官方 1.0 问题修复说明第 5 条列为已修复；此类问题也可能与官方维护或本地网络/代理有关，先核对官方维护公告"
+    },
+    {
+      "issue_id": "official_1_5_login_init_and_resolution",
+      "game_version": "1.5",
+      "title": "登录初始化失败、闪退、画面分辨率异常（1.5 官方致歉信提及）",
+      "status": "acknowledged_in_statement",
+      "fixed_in_version": null,
+      "match_keywords": [
+        "登录初始化失败",
+        "登录失败",
+        "初始化失败",
+        "画面分辨率异常"
+      ],
+      "match_tags": [
+        "login_init"
+      ],
+      "source_link_key": "game_1_5_statement",
+      "notes": "官方 1.5 致歉信提及的问题，原文未在此项中逐一给出确切修复版本号，需核对最新官方公告，不将其表述为‘已在某版本修复’"
+    },
+    {
+      "issue_id": "official_1_5_region_material_lighting",
+      "game_version": "1.5",
+      "title": "星海、无忧岛、无题之地等区域材质与灯光表现问题（1.5 官方致歉信提及）",
+      "status": "acknowledged_in_statement",
+      "fixed_in_version": null,
+      "match_keywords": [
+        "星海",
+        "无忧岛",
+        "无题之地"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_1_5_statement",
+      "notes": "官方 1.5 致歉信提及的区域材质与灯光表现问题；是否已修复以最新官方公告为准"
+    },
+    {
+      "issue_id": "official_2_5_recommend_outfit_crash",
+      "game_version": "2.5",
+      "title": "搭配比拼玩法中使用【推荐搭配】有几率出现闪退",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "2.5",
+      "match_keywords": [
+        "推荐搭配",
+        "搭配比拼"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_2_5_update_notes",
+      "notes": "官方 2.5 版本更新内容「修复内容」段落明确列为已修复项（原文：修复了特定情况下，搭配比拼玩法中使用【推荐搭配】功能有几率出现闪退的问题）"
+    },
+    {
+      "issue_id": "official_2_5_pc_tutorial_freeze",
+      "game_version": "2.5",
+      "title": "PC 端部分教学与说明界面卡住或显示内容异常",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "2.5",
+      "match_keywords": [
+        "教学说明",
+        "教学界面",
+        "说明界面",
+        "界面卡住",
+        "引导界面卡住"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_2_5_update_notes",
+      "notes": "2.5 更新说明列明修复。新版出现相似现象时需另查当前版本说明。"
+    },
+    {
+      "issue_id": "official_2_5_model_display_anomaly",
+      "game_version": "2.5",
+      "title": "【定格瞬间】/【大喵相机】部分动作导致暖暖模型表现异常",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "2.5",
+      "match_keywords": [
+        "定格瞬间",
+        "大喵相机",
+        "模型异常",
+        "模型表现异常"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_2_5_update_notes",
+      "notes": "官方 2.5 版本更新内容「修复内容」段落明确列为已修复项；属画面表现类问题，若伴随闪退请同时排查显卡驱动与显存预算"
+    },
+    {
+      "issue_id": "official_3_0_launch_download_failure",
+      "game_version": "通用帮助",
+      "title": "PC 客户端异常时可核对磁盘空间、独显模式与驱动（官方帮助中心通用指引）",
+      "status": "acknowledged_in_statement",
+      "fixed_in_version": null,
+      "match_keywords": [
+        "检查下载数据",
+        "下载失败",
+        "更新失败"
+      ],
+      "match_tags": [],
+      "source_link_key": "game_help_official",
+      "notes": "帮助中心未说明特定版本下载异常的原因或修复进度。仅作环境检查参考，请另查对应版本的更新公告。"
+    }
+  ]
+}

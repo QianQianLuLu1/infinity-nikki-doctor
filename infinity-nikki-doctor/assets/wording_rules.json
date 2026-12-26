@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "policy": "报告不得出现劝退式硬件评价；与硬件相关的建议只能在报告最末的「可选建议（非必须）」出现，且必须带规定前后缀。设备信息只陈述事实，不下能力判断。",
+  "banned_phrases": [
+    "带不动",
+    "显卡太弱",
+    "太老了",
+    "该换电脑",
+    "建议更换硬件",
+    "硬件淘汰",
+    "性能不足",
+    "无法运行",
+    "不达标",
+    "勉强",
+    "拖后腿",
+    "不堪重负"
+  ],
+  "required_framing": {
+    "hardware_advice_section": "可选建议（非必须）",
+    "hardware_advice_prefix": "如后续希望",
+    "hardware_advice_suffix": "这不是当前问题的前提"
+  },
+  "device_summary_position": {
+    "format": "markdown",
+    "summary_max_line": 12,
+    "summary_key": "card.summary",
+    "after_heading_key": "md.s7",
+    "before_heading_keys": ["triage.title", "actions.title"]
+  },
+  "verdict_vocabulary": ["满足", "部分满足", "参考", "未获取"]
+}

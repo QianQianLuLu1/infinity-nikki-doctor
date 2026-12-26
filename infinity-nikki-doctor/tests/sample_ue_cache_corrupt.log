@@ -1,0 +1,5 @@
+[2026.12.25-10.30.01:000][  0]LogD3D12RHI: Display: PSO pipeline library initialized normally.
+[2026.12.25-10.30.02:000][  0]LogPakFile: Display: Mounted Pak X6Game-WindowsClient.pak successfully
+[2026.12.25-10.31.02:000][ 10]LogShaderCompilers: Error: Shader compilation failed for Material M_X6_Cloth_02 (JobId 8123)
+[2026.12.25-10.31.03:000][ 11]LogD3D12RHI: Error: CreateGraphicsPipelineState failed, HRESULT=0x80070057
+[2026.12.25-10.31.04:000][ 12]LogPakFile: Error: Pak file "H:\InfinityNikki Launcher\InfinityNikki\X6Game\Content\Paks\X6Game-WindowsClient.pak" read failed: hash mismatch (corrupted chunk header)

@@ -1,0 +1,8 @@
+[2026.12.24-20.05.01:005][  0]LogD3D12RHI: Found D3D12 adapter 0: NVIDIA GeForce RTX 4070 Ti SUPER (VendorId: 10de, DeviceId: 2705)
+[2026.12.24-20.05.01:010][  0]LogD3D12RHI:   Adapter has 15872MB of dedicated video memory, 0MB of dedicated system memory, and 65452MB of shared system memory, 1 output[s]
+[2026.12.24-20.05.01:020][  0]LogD3D12RHI:   Driver Version: 560.94 (internal:32.0.15.6094, unified:560.94)
+[2026.12.24-20.05.05:000][  0]LogShaderCompilers: Display: Compiling shaders for level L_X6_SeaOfStars
+[2026.12.24-20.07.11:000][ 88]LogD3D12RHI: Error: 	Local Used:	15320.00 MB
+[2026.12.24-20.07.11:010][ 89]LogD3D12RHI: Error: 	Local Budget:	14200.00 MB
+[2026.12.24-20.07.11:100][ 90]LogWindows: Error: Out of memory. Tried to allocate 1048576 bytes (E_OUTOFMEMORY).
+[2026.12.24-20.07.12:000][ 91]LogWindows: FPlatformMisc::RequestExit(1, OutOfMemory)

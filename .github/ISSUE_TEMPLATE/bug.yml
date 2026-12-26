@@ -1,0 +1,31 @@
+name: 故障反馈 / Bug report
+description: 反馈暖暖诊所的安装、诊断或报告问题。 / Report a problem with Nikki Doctor.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这里的内容对所有人公开。** 请用模拟数据或脱敏文字描述问题。请勿上传原始日志、转储、完整报告、操作令牌或个人信息。
+
+        **Issues are public.** Use synthetic data or redacted text. Omit raw logs, dumps, full reports, approval tokens and personal information.
+  - type: input
+    id: environment
+    attributes:
+      label: 使用环境 / Environment
+      description: 暖暖诊所版本、Windows 版本和宿主名称。使用命令行时请填写 Python 版本。 / Include the Skill version, Windows version and host app or Python version for CLI use.
+      placeholder: "v0.6.1 · Windows 11 · Python 3.12"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 如何复现 / Steps to reproduce
+      description: 写下触发问题的提问或操作步骤，隐去真实路径。 / Share the prompt or steps with local paths removed.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期与实际结果 / Expected and actual results
+      description: 你希望看到什么？实际发生了什么？可附脱敏错误码。 / What did you expect and what happened? Include a redacted error code if available.
+    validations:
+      required: true

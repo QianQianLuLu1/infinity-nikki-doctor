@@ -1,0 +1,23 @@
+name: 功能建议 / Feature request
+description: 说说你希望暖暖诊所怎样改进。 / Suggest an improvement to Nikki Doctor.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这里的内容对所有人公开。** 请使用虚构示例，省略账号、本机路径和操作令牌。请勿附上真实日志、转储或完整报告。
+
+        **Issues are public.** Use fictional examples. Omit account details, local paths and approval tokens. Keep real logs, dumps and full reports private.
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景 / Use case
+      description: 你想完成什么？现在遇到什么困难？ / What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 希望的改进 / Proposed change
+      description: 你希望得到什么结果？可以举一个提问和回答的例子。 / What outcome would help? A sample prompt and response are welcome.
+    validations:
+      required: true

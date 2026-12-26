@@ -1,0 +1,44 @@
+[
+  {
+    "LogName": "Application",
+    "ProviderName": "Application Error",
+    "Id": 1000,
+    "TimeCreated": "2026-12-24T19:12:46Z",
+    "Message": "错误应用程序名称: X6Game-Win64-Shipping.exe，版本: 1.0.0.0，时间戳: 0x67500100\n错误模块名称: nvwgf2umx.dll，版本: 32.0.15.4617，时间戳: 0x674ff900\n异常代码: 0xc0000005\n错误偏移量: 0x0000000000abcdef"
+  },
+  {
+    "LogName": "Application",
+    "ProviderName": "Windows Error Reporting",
+    "Id": 1001,
+    "TimeCreated": "2026-12-24T19:12:50Z",
+    "Message": "故障存储段 1234567890123456789，类型 5\n事件名称: LiveKernelEvent\n响应: 不可用\nCab ID: 0\n\n问题签名:\nP1: 141\nP2: ffff9a011234abcd\nP3: 0000000000000000\nP4: 0000000000000000"
+  },
+  {
+    "LogName": "System",
+    "ProviderName": "Display",
+    "Id": 4101,
+    "TimeCreated": "2026-12-24T19:12:48Z",
+    "Message": "显示器驱动程序 nvlddmkm 已停止响应，并且已恢复。"
+  },
+  {
+    "LogName": "Application",
+    "ProviderName": "Application Error",
+    "Id": 1000,
+    "TimeCreated": "2026-12-24T18:00:00Z",
+    "Message": "Faulting application name: OtherBrowserPrivateName.exe, version: 9.1.0.0, time stamp: 0x11111111\nFaulting module name: other_private_module.dll, version: 9.1.0.0, time stamp: 0x22222222\nException code: 0xc0000005\nFaulting application path: C:\\Users\\SecretUserName99\\AppData\\OtherBrowserPrivateName.exe"
+  },
+  {
+    "LogName": "Application",
+    "ProviderName": "Application Error",
+    "Id": 1000,
+    "TimeCreated": "2026-12-24T18:05:00Z",
+    "Message": "Faulting application name: EasyAntiCheat_Setup.exe, version: 1.0.0.0\nFaulting module name: EasyAntiCheat.dll, version: 1.0.0.0\nException code: 0xc0000005"
+  },
+  {
+    "LogName": "System",
+    "ProviderName": "Microsoft-Windows-Kernel-Power",
+    "Id": 41,
+    "TimeCreated": "2026-12-24T19:15:00Z",
+    "Message": "系统已在未先正常关机的情况下重新启动。如果系统停止响应、发生崩溃或意外断电，则可能会导致此错误。"
+  }
+]

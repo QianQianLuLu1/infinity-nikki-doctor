@@ -1,0 +1,244 @@
+{
+  "schema_version": "2.0",
+  "evidence_level": "官方配置门槛 + 技术推断（显存上限与参考子项估算）",
+  "baseline_source_url": "https://infinitynikki.nuanpaper.com/news/1173",
+  "baseline_published_at": "2026-11-25",
+  "baseline_applicable_version": "3.0",
+  "source_note": "官方门槛和版本取自本次生效的配置表。未列名型号的定位比较、显存估算和画质子项映射属于技术推断。",
+  "tiers": [
+    {
+      "key": "balanced",
+      "label": "平衡档",
+      "official_config_name": "平衡配置",
+      "cpu": "i5 6600 / R5 1600X",
+      "gpu": "GTX 1060 6GB / RX 580 8GB / Arc A380",
+      "ram_gb": 16,
+      "os": "Windows 10 22H2 及以上",
+      "os_min": {
+        "family": "win10",
+        "build": 19045
+      },
+      "vram_ceiling_mb": 5632,
+      "advisory": [
+        "光线追踪：官方极致/光追体验需更高配置，平衡档建议保持光追关闭",
+        "分辨率与画质细节可按实机帧率由用户偏好调整"
+      ],
+      "settings": {
+        "sg.ShadowQuality": 1,
+        "sg.ReflectionQuality": 1,
+        "sg.GlobalIlluminationQuality": 1,
+        "sg.TextureQuality": 1,
+        "sg.EffectsQuality": 1,
+        "sg.ViewDistanceQuality": 2,
+        "sg.AntiAliasingQuality": 1,
+        "sg.FoliageQuality": 1,
+        "sg.ShadingQuality": 1,
+        "sg.PostProcessQuality": 1
+      }
+    },
+    {
+      "key": "refined",
+      "label": "精致档",
+      "official_config_name": "精致配置",
+      "cpu": "i7 6700 / R5 2600",
+      "gpu": "RTX 2060 / RTX 3050 Laptop / RX 5700 XT / Arc A580",
+      "ram_gb": 16,
+      "os": "Windows 11 24H2 及以上",
+      "os_min": {
+        "family": "win11",
+        "build": 26100
+      },
+      "vram_ceiling_mb": 7168,
+      "advisory": [
+        "光线追踪：非极致配置门槛，如开启请逐项做稳定性对照",
+        "可在游戏内按官方画质细节子项微调"
+      ],
+      "settings": {
+        "sg.ShadowQuality": 2,
+        "sg.ReflectionQuality": 2,
+        "sg.GlobalIlluminationQuality": 2,
+        "sg.TextureQuality": 2,
+        "sg.EffectsQuality": 2,
+        "sg.ViewDistanceQuality": 2,
+        "sg.AntiAliasingQuality": 2,
+        "sg.FoliageQuality": 2,
+        "sg.ShadingQuality": 2,
+        "sg.PostProcessQuality": 2
+      }
+    },
+    {
+      "key": "ultra",
+      "label": "极致档",
+      "official_config_name": "极致配置",
+      "cpu": "i7 10700 / R5 5600",
+      "gpu": "RTX 3060 / RX 7600 XT / Arc A750",
+      "ram_gb": 16,
+      "os": "Windows 11 24H2 及以上",
+      "os_min": {
+        "family": "win11",
+        "build": 26100
+      },
+      "vram_ceiling_mb": 11264,
+      "advisory": [
+        "光线追踪与帧生成属于独立开关，出现 GPU 超时或显存压力时可先关闭做对照（不改变档位本身）",
+        "分辨率按显示器原生分辨率与用户偏好选择"
+      ],
+      "settings": {
+        "sg.ShadowQuality": 3,
+        "sg.ReflectionQuality": 3,
+        "sg.GlobalIlluminationQuality": 3,
+        "sg.TextureQuality": 3,
+        "sg.EffectsQuality": 3,
+        "sg.ViewDistanceQuality": 3,
+        "sg.AntiAliasingQuality": 3,
+        "sg.FoliageQuality": 3,
+        "sg.ShadingQuality": 3,
+        "sg.PostProcessQuality": 3
+      }
+    }
+  ],
+  "level_labels": {
+    "0": "低",
+    "1": "中",
+    "2": "高",
+    "3": "极致"
+  },
+  "level_labels_note": "sg.* 整型等级标签按官方 1.5 优化动向（news/317）PC 图像设置界面截图对照：最高档显示为“极致”（如场景细节/光照质量=极致）；不在映射表内的数值按“档位 N”原样展示。",
+  "scale_keys": [
+    {
+      "key": "sg.ShadowQuality",
+      "label": "阴影质量"
+    },
+    {
+      "key": "sg.ReflectionQuality",
+      "label": "反射质量"
+    },
+    {
+      "key": "sg.GlobalIlluminationQuality",
+      "label": "全局光照"
+    },
+    {
+      "key": "sg.TextureQuality",
+      "label": "贴图质量"
+    },
+    {
+      "key": "sg.EffectsQuality",
+      "label": "特效质量"
+    },
+    {
+      "key": "sg.ViewDistanceQuality",
+      "label": "视距"
+    },
+    {
+      "key": "sg.AntiAliasingQuality",
+      "label": "抗锯齿"
+    },
+    {
+      "key": "sg.FoliageQuality",
+      "label": "植被质量"
+    },
+    {
+      "key": "sg.ShadingQuality",
+      "label": "着色质量"
+    },
+    {
+      "key": "sg.PostProcessQuality",
+      "label": "后期质量"
+    }
+  ],
+  "gpu_reference": {
+    "reference_rules": [
+      {
+        "pattern": "RTX\\s*5070\\b",
+        "tier": "ultra",
+        "basis": "RTX 5070 高于官方极致配置参考显卡 RTX 3060"
+      },
+      {
+        "pattern": "RTX\\s*50[7-9]\\d",
+        "tier": "ultra",
+        "basis": "RTX 50 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060"
+      },
+      {
+        "pattern": "RTX\\s*40[7-9]\\d",
+        "tier": "ultra",
+        "basis": "RTX 40 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060"
+      },
+      {
+        "pattern": "RTX\\s*4060\\b",
+        "tier": "ultra",
+        "basis": "RTX 4060 定位与官方极致配置参考显卡 RTX 3060 同级（技术推断）"
+      },
+      {
+        "pattern": "RTX\\s*30[7-9]\\d",
+        "tier": "ultra",
+        "basis": "RTX 30 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060"
+      },
+      {
+        "pattern": "RX\\s*(?:78|79)\\d\\d",
+        "tier": "ultra",
+        "basis": "Radeon RX 7800/7900 级定位高于官方极致配置参考 RX 7600 XT"
+      },
+      {
+        "pattern": "RX\\s*(?:68|69)\\d\\d",
+        "tier": "ultra",
+        "basis": "Radeon RX 6800/6900 级定位高于官方极致配置参考 RX 7600 XT"
+      },
+      {
+        "pattern": "RX\\s*9070\\b",
+        "tier": "ultra",
+        "basis": "Radeon RX 9070 级定位高于官方极致配置参考 RX 7600 XT（技术推断）"
+      },
+      {
+        "pattern": "RTX\\s*3050\\b",
+        "tier": "refined",
+        "basis": "RTX 3050 桌面版与官方精致配置参考 RTX 3050 Laptop 同级参考（技术推断）"
+      },
+      {
+        "pattern": "RTX\\s*20(?:60|70)\\b",
+        "tier": "refined",
+        "basis": "RTX 2060/2070 级对应官方精致配置参考定位"
+      },
+      {
+        "pattern": "GTX\\s*16(?:50\\s*Super|60)",
+        "tier": "refined",
+        "basis": "GTX 1650 Super / 1660 系列的定位可与平衡和精致参考卡比较，需按具体型号复核",
+        "comparison_only": true
+      },
+      {
+        "pattern": "RX\\s*(?:55|66)\\d\\d",
+        "tier": "refined",
+        "basis": "RX 5500/6600 系介于平衡与精致参考档之间（技术推断）",
+        "comparison_only": true
+      },
+      {
+        "pattern": "RX\\s*7600\\b",
+        "tier": "refined",
+        "basis": "RX 7600 低于官方极致配置参考 RX 7600 XT，参考精致档（技术推断）"
+      },
+      {
+        "pattern": "GTX\\s*1650",
+        "tier": "balanced",
+        "basis": "GTX 1650 系列为入门独显，参考平衡档（技术推断）",
+        "comparison_only": true
+      },
+      {
+        "pattern": "GTX\\s*1050",
+        "tier": "balanced",
+        "basis": "GTX 1050 系列为入门独显，参考平衡档（技术推断）",
+        "comparison_only": true
+      },
+      {
+        "pattern": "RX\\s*570\\b",
+        "tier": "balanced",
+        "basis": "RX 570 可与平衡参考卡对照，需按具体型号复核",
+        "comparison_only": true
+      },
+      {
+        "pattern": "Arc\\s*A310\\b",
+        "tier": "balanced",
+        "basis": "Arc A310 入门独显参考平衡档（技术推断）",
+        "comparison_only": true
+      }
+    ]
+  }
+}

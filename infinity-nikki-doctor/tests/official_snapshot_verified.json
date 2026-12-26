@@ -1,0 +1,71 @@
+{
+  "schema_version": "official_snapshot.v1",
+  "verification_status": "verified",
+  "retrieved_at": "2026-12-25T20:00:00+08:00",
+  "game_version_observed": "3.0",
+  "tier_source_url": "https://infinitynikki.nuanpaper.com/news/1173",
+  "pc_tiers": [
+    {
+      "key": "balanced",
+      "label": "平衡档",
+      "official_config_name": "平衡配置",
+      "cpu": "i5 6600 / R5 1600X",
+      "gpu": "GTX 1060 6GB / RX 580 8GB / Arc A380",
+      "ram_gb": 16,
+      "os": "Windows 10 22H2 及以上"
+    },
+    {
+      "key": "refined",
+      "label": "精致档",
+      "official_config_name": "精致配置",
+      "cpu": "i7 6700 / R5 2600",
+      "gpu": "RTX 2060 / RTX 3050 Laptop / RX 5700 XT / Arc A580",
+      "ram_gb": 16,
+      "os": "Windows 11 24H2 及以上"
+    },
+    {
+      "key": "ultra",
+      "label": "极致档",
+      "official_config_name": "极致配置",
+      "cpu": "i7 10700 / R5 5600",
+      "gpu": "RTX 3060 / RX 7600 XT / Arc A750",
+      "ram_gb": 16,
+      "os": "Windows 11 24H2 及以上"
+    }
+  ],
+  "sources": [
+    {
+      "category": "tier_spec",
+      "title": "《无限暖暖》机型配置说明",
+      "url": "https://infinitynikki.nuanpaper.com/news/1173",
+      "published_at": "2026-11-25",
+      "retrieved_at": "2026-12-25T20:00:00+08:00",
+      "applicable_version": "3.0",
+      "content_access": "full_text",
+      "notes": "官方正文明确 PC 平衡/精致/极致三档门槛：极致参考显卡 RTX 3060 / RX 7600 XT / Arc A750，精致与极致要求 Windows 11 24H2 及以上。"
+    },
+    {
+      "category": "announcement",
+      "title": "《无限暖暖》3.0 版本更新说明",
+      "url": "https://infinitynikki.nuanpaper.com/m/news/1183",
+      "published_at": "2026-11-26",
+      "retrieved_at": "2026-12-25T20:00:00+08:00",
+      "applicable_version": "3.0",
+      "content_access": "full_text",
+      "notes": "3.0 版本更新内容与 PC 资源管理说明。"
+    }
+  ],
+  "online_known_issues": [
+    {
+      "title": "特定场景 PC 客户端异常退出（官方版本说明列明修复）",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "3.0",
+      "game_version": "3.0",
+      "source_url": "https://infinitynikki.nuanpaper.com/m/news/1183",
+      "notes": "示例条目：仅来自官方版本说明正文提及的修复记录。"
+    }
+  ],
+  "customer_service_notes": [],
+  "uncertainty_reasons": [],
+  "user_confirmation_steps": []
+}

@@ -1,0 +1,212 @@
+"""Build a real release in a temporary directory and exercise only its extracted files."""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import io
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOL = ROOT.parent / "tools" / "package_skill.py"
+
+
+def load_packager():
+    spec = importlib.util.spec_from_file_location("package_skill", TOOL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class ReleaseArchiveTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        self.packager = load_packager()
+        self.packager.DIST_DIR = self.tmp / "dist"
+
+    def test_default_cli_ignores_development_files_but_checks_release_depth(self):
+        root = self.tmp / "sample"
+        root.mkdir()
+        self.packager.RELEASE_FILES = self.tmp / "release_files.txt"
+        self.packager.RELEASE_FILES.write_text("SKILL.md\n", encoding="utf-8")
+        (root / "SKILL.md").write_text('---\nversion: "1.2.3"\n---\n', encoding="utf-8")
+        for rel in ("tests/fixtures/a.log", ".state/x/y", "scripts/__pycache__/a.pyc", "scripts/.tmp",
+                    "scripts/debug.py", "assets/private.json", "references/notes.md", "player.log", "scripts/game.log"):
+            path = root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+
+        target = self.packager.DIST_DIR / "sample-1.2.3.zip"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, self.packager.main([str(root)]))
+        with zipfile.ZipFile(target) as archive:
+            self.assertEqual(["sample/SKILL.md"], archive.namelist())
+        original = target.read_bytes()
+        (root / "scripts" / "tests").mkdir()
+        (root / "scripts" / "tests" / "x.py").touch()
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(2, self.packager.main([str(root)]))
+        self.assertEqual(original, target.read_bytes())
+        self.assertFalse(target.with_suffix(".zip.partial").exists())
+
+    def test_missing_release_file_aborts_before_writing(self):
+        self.packager.RELEASE_FILES = self.tmp / "release_files.txt"
+        self.packager.RELEASE_FILES.write_text("SKILL.md\nscripts/missing.py\n", encoding="utf-8")
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(2, self.packager.main([]))
+        self.assertFalse(self.packager.DIST_DIR.exists())
+
+    def test_suffix_cannot_change_destination(self):
+        for suffix in ("../x", r"..\x", "x:y"):
+            with self.subTest(suffix=suffix), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    self.packager.main([str(ROOT), "--suffix", suffix])
+                self.assertEqual(2, error.exception.code)
+        self.assertFalse(self.packager.DIST_DIR.exists())
+
+    def test_zip_matches_source_and_runs_offline_without_source_imports(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, self.packager.main([str(ROOT), "--suffix", "smoke"]))
+        target = self.packager.DIST_DIR / f"{ROOT.name}-{self.packager.read_version(ROOT)}-smoke.zip"
+        # Independent inventory, so a broken shipped_files() cannot validate itself.
+        files = [ROOT / name for name in ("SKILL.md", "LICENSE", "NOTICE")]
+        for folder in ("scripts", "assets", "references"):
+            files.extend(p for p in (ROOT / folder).iterdir() if p.is_file() and not p.name.startswith(".")
+                         and p.suffix in {".py", ".md", ".json"})
+        expected = {p.relative_to(ROOT.parent).as_posix(): p for p in files}
+        with zipfile.ZipFile(target) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertCountEqual(expected, archive.namelist())
+            for entry in archive.infolist():
+                self.assertEqual(zipfile.ZIP_DEFLATED, entry.compress_type)
+                self.assertEqual(expected[entry.filename].read_bytes(), archive.read(entry), entry.filename)
+            archive.extractall(self.tmp / "unpacked")
+
+        extracted = self.tmp / "unpacked" / ROOT.name
+        cwd = self.tmp / "unrelated"
+        cwd.mkdir()
+        # -I ignores PYTHONPATH and the current directory, -S disables site packages.
+        for args in (
+            [str(extracted / "scripts" / "run_diagnosis.py"), "--help"],
+            [str(extracted / "scripts" / "clean_cache.py"), "plan", "--help"],
+            [str(extracted / "scripts" / "matrix_run.py"), "--help"],
+            ["-c", OFFLINE_CHECK, str(extracted)],
+        ):
+            with self.subTest(entry=args[0]):
+                run = subprocess.run(
+                    [sys.executable, "-I", "-S", "-B", "-X", "utf8", *args],
+                    cwd=cwd, capture_output=True, encoding="utf-8", timeout=30,
+                )
+                self.assertEqual(0, run.returncode, run.stderr)
+                self.assertTrue(run.stdout.strip())
+
+
+# Run in a separate interpreter. No test fixtures or repository paths are passed in.
+OFFLINE_CHECK = r"""
+import contextlib, io, json, os, sys
+from pathlib import Path
+from unittest.mock import Mock
+
+root = Path(sys.argv[1])
+sys.path.insert(0, str(root))
+os.environ["LOCALAPPDATA"] = str(Path.cwd())
+
+def offline(event, args):
+    if event == "subprocess.Popen" or event.startswith("socket."):
+        raise AssertionError(event)
+
+sys.addaudithook(offline)
+from scripts import clean_cache, matrix_run, report_i18n, run_diagnosis as diag
+from scripts.actions_approval import approve_plan, start_next, stop_plan
+from scripts.actions_plan import build_cache_plan
+from scripts.report_decision import cache_delivery, prepare_delivery
+from scripts.diagnosis_summary import build_summary
+from scripts.quality_advice import quality_delivery
+from scripts.report_html_report import render_html_report
+
+# Exercise the actual parsers, analysis, redaction and renderers with synthetic data.
+for name, result in {
+    "collect_raw_cim": {"ok": True, "blocks": {"processes": []}},
+    "discover_game_path": {"found": False},
+    "collect_gpu_usage": {},
+    "build_runtime_report": {},
+    "inspect_path_and_storage": {},
+    "scan_shader_caches": [],
+    "inspect_game_layout": {},
+    "inspect_game_config": {},
+    "collect_crash_events": {"ok": True, "events": []},
+    "collect_log_sources": {"status": "not_found"},
+    "collect_wer_files": {},
+}.items():
+    setattr(diag, name, Mock(return_value=result))
+clean_cache.collect_raw_cim = diag.collect_raw_cim
+clean_cache.discover_game_path = diag.discover_game_path
+
+def invoke(entry, *argv):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert entry(list(argv)) == 0, argv
+    return out.getvalue()
+
+assert diag.load_official_links() and diag.load_official_known_issues()
+assert diag.load_tier_map()["tiers"]
+for lang in ("zh-CN", "en"):
+    catalog = report_i18n.load_catalog(lang)
+    info = report_i18n.catalog_completeness(lang)
+    assert catalog and not info["missing"] and not info["extra"]
+    report = json.loads(invoke(diag.main, "--lang", lang, "--format", "json", "--emit-actions"))
+    assert report["lang"] == lang and report["redaction"]["applied"]
+    reviewed = prepare_delivery(report, capabilities={})
+    assert reviewed["analysis"]["cause"] and reviewed["analysis"]["basis"]
+    assert reviewed["repair_plan"]["status"] == "unavailable"
+    assert not [p for p in report["probes"] if p["status"] == "error"]
+    html = invoke(diag.main, "--lang", lang, "--format", "html")
+    assert f'<html lang="{lang}">' in html and catalog["html.title"] in html
+    brand = "Nikki Doctor · 暖暖诊所" if lang == "zh-CN" else "Nikki Doctor"
+    assert brand in html.split("<footer>")[1] and brand in html.split("</title>")[0]
+    assert all(f'id="{key}"' in html for key in ("analysis", "agent-plan", "manual-plan", "mode-professional"))
+    assert 'class="copy-phrase"' not in html
+    markdown = invoke(diag.main, "--lang", lang, "--format", "markdown")
+    assert catalog["ov.title"] in markdown and brand in markdown
+    assert report["repair_plan"]["schema_version"] == "repair_plan.v2"
+    summary = build_summary(reviewed)
+    assert "repair_plan" not in summary and summary["schema_version"] == "diagnosis_summary.v1"
+    compared = prepare_delivery(report, observations={"stability":["bsod"]}, previous=summary)
+    assert not compared["comparison"]["comparable"]
+    assert not compared["repair_plan"]["agent"]
+    assert compared["repair_plan"]["manual"][0]["id"] == "system_support"
+    for goal in ("balanced", "smooth", "visuals"):
+        quality = quality_delivery(goal, lang=lang, resolution="1920x1080", target_fps=60)
+        assert quality["skill_version"] == report["skill_version"]
+        assert not quality["repair_plan"]["agent"] and quality["quality_advice"]["settings"]
+        assert catalog["html.title.quality"] in render_html_report(quality)
+    cache = cache_delivery("offline-cache", lang=lang, allow_write=False)
+    assert cache["skill_version"] == report["skill_version"]
+    assert not cache["repair_plan"]["agent"][0]["allow_write"]
+    assert catalog["html.title.cache_clean"] in render_html_report(cache)
+    pending = build_cache_plan("offline-test", groups=["DirectX"], lang=lang)
+    scope = {"current_plan_id": pending["plan_id"]}
+    active = approve_plan(pending, pending["approval_prompt"], **scope)
+    running = start_next(active, **scope)
+    assert running["agent"][0]["operation"] == "cache_preview"
+    assert stop_plan(running, **scope)["status"] == "stopped"
+matrix = json.loads(invoke(matrix_run.main, "--no-deep", "--json"))
+assert matrix["rows"] and matrix["summary"]["fail"] == 0
+plan = json.loads(invoke(clean_cache.main, "plan", "--format", "json"))
+assert plan["dry_run"] and not plan["write_performed"] and plan["total_files"] == 0
+for name, module in sys.modules.items():
+    if name == "scripts" or name.startswith("scripts."):
+        assert Path(module.__file__).resolve().is_relative_to(root.resolve()), name
+print("OK")
+"""
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,87 @@
+# 画质咨询、稳定性与复测
+
+## 先确定玩家的目标
+
+- 玩家问“画质怎么调”时，先问“你更想画面清晰、运行流畅，还是兼顾两者？” 如果已经选了，直接沿用。优先复用已知的显卡、独立显存、CPU、内存、分辨率、目标帧率和游戏内当前设置。每轮只问一两项会影响配置的缺失信息。没有实测帧率也可以给保守起点。
+- 玩家说开光追就闪退时，先处理这一次故障。若证据支持，先只关闭光追，再观察同一场景。显存压力明确时，可把贴图降低一档作为一次单独的对照。已经试过且无效的步骤从清单中排除。遇系统严重异常先停止游戏测试。
+- 玩家只要清缓存时，按 `references/m4_actions.md` 单独处理。不要追问闪退时间、监测记录或画质目标。
+
+## 画质建议先在对话给出
+
+可以使用玩家主动提供的配置，或在可读取本机的环境用 `run_diagnosis.py --quality-goal balanced`。可选 `--resolution 2560x1440 --target-fps 60 --vram-mb 12288`。选择 `visuals`（画面优先）、`smooth`（流畅优先）或 `balanced`（兼顾两者）。独立咨询无需扫描故障日志、后台进程和事件。只从游戏内核对不可读的 `_XYP_` 配置，不解密或改写文件。
+
+```python
+from scripts.quality_advice import quality_delivery
+
+# 仅示例。未知信息省略，不能把示例数值当作玩家的设备。
+quality = quality_delivery(
+    "balanced", resolution="2560x1440", target_fps=60, vram_mb=12288,
+    hardware={"gpus": [{"Name": "NVIDIA GeForce RTX 3060"}],
+              "cpu": [{"Name": "AMD Ryzen 5 5600", "NumberOfCores": 6}],
+              "computer_system": [{"TotalPhysicalMemory": 16 * 1024**3}]},
+    settings={"values": {"sg.TextureQuality": 2}},
+)
+```
+
+用 `analysis` 和 `repair_plan.manual[0].steps` 在对话中回答。先讲目标和取舍，再按游戏内的名称给出贴图、阴影、反射、特效、视距、光追和可用帧率上限。按玩家实际版本跳过没有的选项，提醒记下原值，给出首个调整项。上例可以这样说。
+
+> 在 2560×1440 下想兼顾服装细节和 60 帧，可以先用高贴图、高特效、高视距，阴影和反射选中，光追先关。帧率上限选 60 FPS。先记下原设置，在常去的场景看看是否流畅。如果掉帧，先把阴影调低一档。实际帧率会随场景变化。
+
+配置档位和具体画质设置分开。显存估值注明来源，不能将 32 位 AdapterRAM 或型号推测当成实测值。不能承诺稳定帧率或预计能释放的显存。仅在玩家要求时，用 `export_delivery(quality, output, game_root=game_root, steam_libraries=steam_libraries)` 导出双模式 HTML。独立画质咨询没有 AI 执行项。
+
+## 结合玩家提供的监测记录
+
+Windows 本身未必能提供可靠的温度、功率或供电情况。只在有帮助时提示“如果你手头有游戏加加、小黑盒等监测记录，可以在对话里发隐去个人信息的截图、记录表或文字。请尽量保留出问题前后的时间和单位。没有也没关系。” 不要求额外安装、联网导入、上传整份日志或重新触发故障。
+
+1. 由 AI 直接看对话中能读清的内容。核实来源、时间、时区、单位及属于哪个部件，分开 GPU 核心和热点温度、显存和内存、实际值和峰值。多个时间点不要拼成一次测量。看不清就略过或询问。优先选离故障最近且最有用的一组。
+2. 仅填下方白名单摘要。报告不嵌入原图、原表、昵称、账号、路径或自由文本。没有可靠时间就省略 `at`。与本次时间相差超过 10 分钟，或时间无法核对时，仅作为背景。即使同期出现，也不能凭一个温度、功耗或占用率断定故障原因。
+3. 核对蓝屏、意外重启、系统事件及近期改动。WHEA-Logger 17/19/47 为纠正记录，18/46 按严重事件处理。事件 41 仅说明异常关机。严重情况先停止刻意复现，保留已有记录并联系设备支持。不要要求跑压力测试、拆电源、加压或自行修改 BIOS。
+4. 怀疑散热时对照厂商限制、风口和同期降频。超频或降压先核对改动和默认值。供电问题检查外部供电、适配器规格和意外断电。内存问题核对 XMP、EXPO 及已有内存诊断结果。没有对应线索时不把所有建议堆给玩家。
+
+```python
+from scripts.report_decision import prepare_delivery
+
+# 每一组、每一项均可省略。caps 必须反映当前宿主真实权限。
+facts = {
+    "monitor": {"source": "gamepp", "at": "2026-12-24T20:07:00+08:00",
+                "readings": {"gpu_c": 78, "gpu_w": 160, "fps": 57}},
+    "stability": ["xmp"],
+    "software": {"gamepp": "enabled", "obs": "no_effect"},
+}
+report = prepare_delivery(snapshot, observations=facts, capabilities=caps)
+```
+
+- `monitor.source` 可用 `gamepp`、`heybox`、`other`。`readings` 只填有限数值。温度为 `cpu_c`、`gpu_c`、`hotspot_c`，频率为 `cpu_mhz`、`gpu_mhz`，功耗为 `cpu_w`、`gpu_w`，占用率为 `cpu_pct`、`gpu_pct`，容量为 `ram_mb`、`vram_mb`，帧率和帧时间为 `fps`、`frame_ms`。
+- `stability` 可用 `cooling`、`overclock`、`undervolt`、`xmp`、`expo`、`power`、`memory`、`bsod`、`reboot`，只填玩家确认的情况。`reboot` 指意外重启。
+- `software` 仅使用 `scripts/player_context.py` 中 `FEATURES` 的键。`enabled` 表示故障发生时功能开启，`disabled` 表示未开启，`improved` 表示暂停后有好转，`confirmed` 表示玩家在同一场景多次对照后只在开启时出现，`no_effect` 表示暂停无效。后两类无须要求玩家继续反复触发。
+- 发现进程只证明检查时在运行。仅窗口标题提及的产品、一次 GPU 占用偏高，都不能证明功能开启。图形问题只核对一个相关悬浮窗或录制功能，先保存工作，由玩家自行操作。网络加速器和代理仅在登录或下载问题时核对线路和错误码。不要批量停程序、关安全软件或改系统代理。
+
+## 每次单独选择是否保存
+
+故障诊断或复测结束后，说明摘要包括设备型号、版本、故障时间、错误类别、必要读数、实际改动和复测情况。问“要把这次的脱敏摘要另存为 JSON，方便下次指定文件对比吗？” 未明确同意就不保存。选择保存只限这一次，不授权任何操作。下次不遍历目录、不读取最近文件、不自动覆盖、不上传，不建立案例库。
+
+```python
+from scripts.collect_summary import load_summary
+from scripts.report_writer import export_summary
+
+# 只有玩家指定上次文件时才读取。仅作比较，无权限或可执行内容。
+roots = dict(game_root=game_root, steam_libraries=steam_libraries)
+old = load_summary(selected_path, **roots)
+test = dict(scenario="teleport", game_version="3.0", test_at="2026-12-25T20:00:00+08:00",
+            minutes=30, runs=1, outcome="recurred", same_scene=True, changes=["overlay_off"])
+report = prepare_delivery(snapshot, capabilities=caps, test=test, previous=old)
+# 只有玩家本次明确选择保存时，才另存至其指定的全新 JSON 文件。
+if player_chose_to_save:
+    export_summary(report, new_path, **roots)
+```
+
+- 只知道场景就只填场景。`--scenario` 对应 `scenario`，值为 `unknown`、`launcher`、`login`、`loading`、`teleport`、`world`、`cutscene`、`wardrobe`、`photo` 或 `exit`。`--game-version` 对应 `game_version`（数字与点）。`--test-at` 对应 `test_at`（带时区的复测开始时间），`--test-minutes` 和 `--test-runs` 分别是 `minutes` 和 `runs`。`--same-scene` 仅在玩家确认同一场景时使用。
+- `--test-result` 对应 `outcome`。使用 `not_tested`、`recurred`、`no_recurrence` 或 `inconclusive`，区分未复测、仍复现、暂未复现和不确定。`--changes` 以逗号分隔本次真实改动，API 用列表。可用 `rt_off`、`texture_down`、`cache_clean`、`cache_restore`、`driver`、`verify_files`、`overlay_off`、`recording_off`、`close_app`、`runtime`、`other`。查看清单或没有文件变动不能记作已清理。
+- 仅 `--summary-out` 写新摘要，`--compare-with` 只比较指定的 `diagnosis_summary.v1` 普通 JSON（不超过 32 KB）。旧 HTML、完整诊断 JSON、截图和任意配置不作为摘要导入。输出到游戏、缓存、系统和受保护目录之外的已有普通目录，禁止链接和覆盖。路径及 stderr 留在本机。
+- 在 `prepare_delivery` 或 `result_delivery` 更新观察或结果时，重新传本次适用的 `test` 和 `previous`。对照场景、设置、版本、时长、硬件及报错时间。仅看干预后的新记录，同一次故障不重复计数。多项改变、时间不明或没有新日志时说明局限。暂未复现不等于已修复。
+
+## 两种模式的用语
+
+标题让玩家一眼看懂目的。可清理时写“清理着色器缓存”，只能查时写“查看可清理的着色器缓存”。步骤里再说明“先列出文件数量和占用空间。你再次确认后，AI 才会备份并清理。” 不用内部阶段名代替任务名。
+
+普通模式写“游戏在加载时没有响应，暂时无法判断原因”。专业模式可写“Windows 事件 1002 记录了游戏无响应。还没有同一时段的显卡报错。” 原始错误码、日志摘录和官方标题按原文保留。不要在正文写脚本键名、假设分数或把占用率说成故障概率。区分未检查、无法读取、未发现和已确认。

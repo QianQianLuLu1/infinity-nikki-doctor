@@ -1,0 +1,59 @@
+# Nikki Doctor 暖暖诊所 · 模拟报告
+
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.6.1 发布说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1) · [下载安装包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/infinity-nikki-doctor-0.6.1.zip)
+
+点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
+
+**22 份报告全部使用模拟数据**，未对真实设备执行操作。部分样例使用测试快照，无法反映最新公告。按钮只会复制确认语，不能发送消息或执行操作。
+
+All 22 reports use simulated data. Select **English report** below, choose **Download raw file** on GitHub and open the HTML locally. The buttons only copy text.
+
+## 清理与恢复
+
+| 样例 | 重点 |
+|---|---|
+| [只想清理着色器缓存](cache-only.html) | 已明确选择 DirectX 和 NVIDIA 缓存。先列出 A1 清理项和 U1 准备步骤，首次确认只查看文件清单 |
+| [只能查看缓存](cache-readonly.html) | 只看 DirectX 缓存数量和大小，不提供删除步骤 |
+| [从备份恢复](restore.html) | 核对备份，另行确认后只补回缺失的文件 |
+| [着色器报错](cache.html) | 同样是清理缓存，故障诊断会另外解释编译失败的依据和局限。清理前仍须核对目标和备份，再次确认 |
+
+## 独立画质咨询
+
+三份报告使用同一模拟配置，桌面 RTX 3060 12 GB、Ryzen 5 5600 和 16 GB 内存，目标为 2560×1440、60 FPS。实际使用时默认先在对话中给出设置，需要时才导出报告。
+
+| 样例 | 重点 |
+|---|---|
+| [画面优先](quality-visuals.html) | 保留服装贴图和场景细节 |
+| [兼顾两者](quality-balanced.html) | 贴图、特效和视距选高，阴影和反射选中 |
+| [流畅优先](quality-smooth.html) | 降低阴影和反射，缩短视距。三个方案都保留同一硬件参考档位，不承诺实际帧率 |
+
+## 闪退、无响应和系统稳定性
+
+| 样例 | 重点 |
+|---|---|
+| [P1 游玩中闪退](P1.html) | 5 份图形崩溃记录涉及不同驱动版本，其中 3 份可用内存低于 8%。区分渲染中断与可能的内存压力 |
+| [P3 两次故障](P3.html) | 较早的设备移除与较新的内存分配失败分开判断。后者显存占用 15320 MB，预算 14200 MB。只调整一项画质 |
+| [游戏无响应](hang.html) | 事件 1002 能确认窗口无响应。具体原因和最后是否恢复仍需玩家反馈 |
+| [卡在加载界面](loading.html) | 先问停在哪个界面、等待时长和进度变化。缺少对应记录时不建议清理缓存 |
+| [系统异常](system.html) | 蓝屏或整机重启和严重 WHEA 事件触发暂停复测。两种模式均只引导查看已有记录、联系设备支持 |
+| [监测数据与硬件检查](stability.html) | 对照游戏加加读数、WHEA 19 已纠正事件、降压与 EXPO 反馈。单次温度不能确定是否过热 |
+| [悬浮窗与录制](software.html) | 已知游戏加加悬浮窗开启，暂停 OBS 录制没有改善。只核对一项相关功能 |
+| [下载与加速器](network.html) | 核对下载失败时的线路和错误码，不改系统代理或关闭安全软件 |
+| [证据不足](empty.html) | 说明缺少的信息，两栏都没有合适操作时不要求确认 |
+| [英文界面 · English report](english.html) | 与 P3 对应的英文说明和确认语。原始引文保留原语言 |
+
+## 复测与结果
+
+| 样例 | 重点 |
+|---|---|
+| [与上次诊断对比](comparison.html) | 两份合成摘要比较同一场景、版本、时长和故障时间。明确关闭悬浮窗后仍出现问题。展开详细依据可看两次的读数 |
+| [仍然闪退](still.html) | 避免重复刚做过且无效的操作 |
+| [暂未复现](improved.html) | 记录观察时长，不宣称已修复 |
+| [客服草稿](support.html) | 当前没有可执行权限。玩家自行检查隐私并决定是否提交 |
+| [只确认 A1 的结果](result.html) | 对应 P1 的模拟结果。A1 采样完成、A2 跳过，保持原编号且不再显示授权按钮。检查完成不等于游戏问题解决 |
+
+## 如何验证样例
+
+[生成器](../../tools/render_samples.py) 使用测试数据和正式的诊断、授权与渲染代码生成上述报告。[自动化测试](../../infinity-nikki-doctor/tests/test_release_06.py)检查双模式内容、授权状态和安全提示。[浏览器检查](../../tools/check_reports.py)在 Chromium 和 Firefox 中离线验证桌面与手机宽度下的交互，并在 Chromium 下检查 A4 打印效果。运行方法见[贡献指南](../../CONTRIBUTING.md)。
+
+这些检查只验证报告内容和交互。玩家仍需在相同场景下复测，才能判断某项调整是否有帮助。

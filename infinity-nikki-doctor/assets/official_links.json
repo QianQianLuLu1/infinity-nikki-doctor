@@ -1,0 +1,195 @@
+{
+  "game_help_official": {
+    "label": "《无限暖暖》官方帮助中心（PC 闪退排查三步）",
+    "url": "https://infinitynikki.nuanpaper.com/proj/help2.html",
+    "evidence_level": "官方确认"
+  },
+  "game_config_announcement": {
+    "label": "《无限暖暖》1.0 公测初设配置与安装/SSD/60G 说明（历史基线：支持/推荐配置，2024-12-03）",
+    "url": "https://infinitynikki.nuanpaper.com/news/67",
+    "evidence_level": "官方确认"
+  },
+  "game_tier_spec_3_0": {
+    "label": "《无限暖暖》3.0 机型配置说明（内置基线，2026-11-25）",
+    "url": "https://infinitynikki.nuanpaper.com/news/1173",
+    "evidence_level": "官方确认"
+  },
+  "game_tier_spec_2_5": {
+    "label": "《无限暖暖》2.5 机型配置说明（平衡/精致/极致三档调整起点，2026-04-23）",
+    "url": "https://infinitynikki.nuanpaper.com/news/854",
+    "evidence_level": "官方确认"
+  },
+  "game_1_5_optimization": {
+    "label": "《无限暖暖》1.5 优化动向官方文章（极致配置参考图、精致/极致画面设置、光追与 DLSS/帧生成说明）",
+    "url": "https://infinitynikki.nuanpaper.com/news/317",
+    "evidence_level": "官方确认"
+  },
+  "game_1_0_faq": {
+    "label": "《无限暖暖》1.0 版本 FAQ（初设配置与常见问题官方解答，2024-12-03）",
+    "url": "https://infinitynikki.nuanpaper.com/news/76",
+    "evidence_level": "官方确认"
+  },
+  "game_customer_service_official": {
+    "label": "官方客服提交入口（官网右上角客服图标，help2 指定路径；客服口径非正式公告条文）",
+    "url": "https://infinitynikki.nuanpaper.com/home",
+    "evidence_level": "官方确认"
+  },
+  "game_1_0_patch_notes": {
+    "label": "《无限暖暖》官方版本说明（光追/奇想星/关卡闪退修复记录）",
+    "url": "https://infinitynikki.nuanpaper.com/news/109",
+    "evidence_level": "官方确认"
+  },
+  "game_1_5_statement": {
+    "label": "《无限暖暖》1.5 官方账号历史专栏（Bilibili，非本次官网核验来源）",
+    "url": "https://www.bilibili.com/read/cv41507111",
+    "evidence_level": "官方账号历史声明（第三方平台）"
+  },
+  "nvidia_drivers_official": {
+    "label": "NVIDIA 官方 GeForce 驱动下载页",
+    "url": "https://www.nvidia.cn/geforce/drivers/",
+    "evidence_level": "官方确认"
+  },
+  "amd_drivers_official": {
+    "label": "AMD 官方驱动与支持下载页",
+    "url": "https://www.amd.com/zh-cn/support",
+    "evidence_level": "官方确认"
+  },
+  "intel_drivers_official": {
+    "label": "Intel 官方驱动与支持下载中心",
+    "url": "https://www.intel.cn/content/www/cn/zh/download-center/home.html",
+    "evidence_level": "官方确认"
+  },
+  "steam_verify_integrity": {
+    "label": "Steam 官方：验证游戏文件完整性说明",
+    "url": "https://help.steampowered.com/zh-cn/faqs/view/0C48-FCBD-DA71-93EB",
+    "evidence_level": "官方确认"
+  },
+  "epic_gpu_crash_guide": {
+    "label": "Epic 官方文档：Dealing with a GPU Crash When Using Unreal Engine",
+    "url": "https://dev.epicgames.com/documentation/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine",
+    "evidence_level": "官方确认"
+  },
+  "epic_gpu_crash_guide_en": {
+    "label": "Epic 官方文档（英文原版）：Dealing with a GPU Crash（LogD3D12RHI / Device Removed 口径）",
+    "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine",
+    "evidence_level": "官方确认"
+  },
+  "epic_crash_reporting_zh": {
+    "label": "Epic 官方文档：Unreal Engine 崩溃报告（CrashContext.runtime-xml 说明）",
+    "url": "https://dev.epicgames.com/documentation/zh-cn/unreal-engine/crash-reporting-in-unreal-engine",
+    "evidence_level": "官方确认"
+  },
+  "ue_issue_afterburner_rtss": {
+    "label": "UE 官方 Issue UE-148289：MSI Afterburner / RivaTuner 与 GPU Crashed 关联记录",
+    "url": "https://issues.unrealengine.com/issue/UE-148289",
+    "evidence_level": "官方确认"
+  },
+  "ms_dxgi_error_doc": {
+    "label": "Microsoft Learn：DXGI_ERROR 官方错误码表（DEVICE_REMOVED / HUNG / RESET / OUT_OF_MEMORY）",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dxgi-error",
+    "evidence_level": "官方确认"
+  },
+  "ms_com_dxgi_error_zh": {
+    "label": "Microsoft Learn：COM 错误码说明（DXGI_ERROR_DEVICE_RESET 多由其他应用命令导致）",
+    "url": "https://learn.microsoft.com/zh-cn/windows/win32/com/com-error-codes-10",
+    "evidence_level": "官方确认"
+  },
+  "ms_ntstatus_erref_doc": {
+    "label": "Microsoft Learn：MS-ERREF NTSTATUS 官方错误码表（0xC000007B 等）",
+    "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-erref/596a1078-e883-4972-9bbc-49e60bebca55",
+    "evidence_level": "官方确认"
+  },
+  "ms_c000007b_diag_blog": {
+    "label": "Microsoft 开发者支持博客：诊断 0xC000007B (STATUS_INVALID_IMAGE_FORMAT) 运行库位数错配",
+    "url": "https://learn.microsoft.com/en-nz/archive/blogs/dsvc/diagnosing-status_invalid_image_format-c000007b-errors",
+    "evidence_level": "官方确认"
+  },
+  "ms_live_dump_0x141_doc": {
+    "label": "Microsoft Learn：Live Dump 0x141 VIDEO_ENGINE_TIMEOUT_DETECTED",
+    "url": "https://learn.microsoft.com/en-us/WINDOWS-HARDWARE/DRIVERS/DEBUGGER/bug-check-0x141---video-engine-timeout-detected",
+    "evidence_level": "官方确认"
+  },
+  "ms_live_dump_0x117_doc": {
+    "label": "Microsoft Learn：Live Dump 0x117 VIDEO_TDR_TIMEOUT_DETECTED（超频/散热/供电/后台负载诱因）",
+    "url": "https://learn.microsoft.com/zh-cn/windows-hardware/drivers/debugger/bug-check-0x117---video-tdr-timeout-detected",
+    "evidence_level": "官方确认"
+  },
+  "ms_live_dump_codes_ref": {
+    "label": "Microsoft Learn：内核实时转储（Live Kernel Dump）代码参考总表",
+    "url": "https://learn.microsoft.com/zh-cn/windows-hardware/drivers/debugger/kernel-live-dump-code-reference",
+    "evidence_level": "官方确认"
+  },
+  "ms_whea_doc": {
+    "label": "Microsoft Learn：WHEA（Windows 硬件错误架构）错误记录与事件说明",
+    "url": "https://learn.microsoft.com/zh-cn/windows-hardware/drivers/whea/",
+    "evidence_level": "官方确认"
+  },
+  "ms_get_winevent_doc": {
+    "label": "Microsoft Learn：Get-WinEvent 只读事件日志查询官方参考",
+    "url": "https://learn.microsoft.com/en-us/powerShell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-5.1",
+    "evidence_level": "官方确认"
+  },
+  "ms_learn_launch_settings_doc": {
+    "label": "Microsoft Learn：ms-settings: URI 官方支持列表（深链文本依据）",
+    "url": "https://learn.microsoft.com/en-us/windows/apps/develop/launch/launch-settings",
+    "evidence_level": "官方确认"
+  },
+  "ms_graphics_settings_uri": {
+    "label": "Windows 图形设置 URI 文本（按应用指定高性能 GPU；仅文本展示）",
+    "url": "ms-settings:display-advancedgraphics",
+    "scheme_type": "ms-settings",
+    "evidence_level": "官方确认"
+  },
+  "ms_display_settings_uri": {
+    "label": "Windows 显示设置 URI 文本（显示与图形设置入口；仅文本展示）",
+    "url": "ms-settings:display",
+    "scheme_type": "ms-settings",
+    "evidence_level": "官方确认"
+  },
+  "ms_about_settings_uri": {
+    "label": "Windows 系统关于页 URI 文本（高级系统设置/虚拟内存手动入口；仅文本展示）",
+    "url": "ms-settings:about",
+    "scheme_type": "ms-settings",
+    "evidence_level": "官方确认"
+  },
+  "ms_vc_redist_official_doc": {
+    "label": "Microsoft Learn：最新受支持的 Visual C++ Redistributable 官方下载与修复页",
+    "url": "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170",
+    "evidence_level": "官方确认"
+  },
+  "ms_vc_redist_download_direct": {
+    "label": "Microsoft 官方直链：Visual C++ 2015-2022 x64 运行库（vc_redist.x64.exe）",
+    "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+    "evidence_level": "官方确认"
+  },
+  "ms_tdr_doc": {
+    "label": "Microsoft Learn：Timeout Detection and Recovery (TDR) 机制与注册表键说明（TdrDelay/TdrDdiDelay）",
+    "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/display/timeout-detection-and-recovery",
+    "evidence_level": "官方确认"
+  },
+  "game_pc_required_guide": {
+    "label": "《无限暖暖》官方《PC&笔记本必读指南》（一键修复、运行库缺失、引擎驱动黑名单提示）",
+    "url": "https://infinitynikki.nuanpaper.com/news/80",
+    "evidence_level": "官方确认"
+  },
+  "game_3_0_update_notes": {
+    "label": "《无限暖暖》3.0 版本更新预告（含资源管理优化）",
+    "url": "https://infinitynikki.nuanpaper.com/m/news/1183",
+    "evidence_level": "官方确认"
+  },
+  "game_help_official_en": {
+    "label": "《无限暖暖》官方英文帮助中心（PC 崩溃排查三步）",
+    "url": "https://infinitynikki.infoldgames.com/proj/help2.html",
+    "evidence_level": "官方确认"
+  },
+  "game_2_5_update_notes": {
+    "label": "《无限暖暖》2.5 版本更新内容（含「修复内容」段落：推荐搭配闪退、PC 教学界面卡住等）",
+    "url": "https://infinitynikki.infoldgames.com/zh-TW/news/115",
+    "evidence_level": "官方确认"
+  },
+  "game_2_5_update_notice_en": {
+    "label": "Infinity Nikki Version 2.5 Update Notice（官方英文版，含移动端存储优化与修复项）",
+    "url": "https://infinitynikki.infoldgames.com/en/m/news/499",
+    "evidence_level": "官方确认"
+  }
+}

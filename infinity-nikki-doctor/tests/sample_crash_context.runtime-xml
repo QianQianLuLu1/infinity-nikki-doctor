@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FGenericCrashContext>
+	<RuntimeProperties>
+		<CrashVersion>3</CrashVersion>
+		<CrashType>GPUCrash</CrashType>
+		<ErrorMessage>Assertion failed: Result == S_OK [File:../../../Engine/Source/Runtime/D3D12RHI/Private/D3D12RHI.cpp] [Line: 1024] D3D12 device removed: DXGI_ERROR_DEVICE_REMOVED (0x887A0005)</ErrorMessage>
+		<TimeOfCrash>134426131650000000</TimeOfCrash>
+		<EngineVersion>5.4.4-0+++UE5+Release-5.4</EngineVersion>
+		<BuildVersion>X6Game-Win64-Shipping</BuildVersion>
+		<MiscPrimaryGPUBrand>NVIDIA GeForce RTX 3080</MiscPrimaryGPUBrand>
+		<UserName>SecretUserName99</UserName>
+		<MachineId>0123456789abcdef0123456789abcdef</MachineId>
+		<EpicAccountId>9876543210abcdef9876543210abcdef</EpicAccountId>
+		<CommandLine>-windowed -AUTH_TOKEN=SuperSecretToken_ABC123XYZ player_secret_12345@example.com</CommandLine>
+		<GameData>{"token":"SuperSecretToken_ABC123XYZ","contact":"player_secret_12345@example.com"}</GameData>
+		<CallStack>X6Game-Win64-Shipping.exe!0x00007ff612345678 X6Game!Render (0x1) nvwgf2umx.dll!0x00007ff911223344 ntdll.dll!0x00007ff955556666 KERNELBASE.dll!RaiseException (0x5) D:\SecretDir\PrivateTool.exe!0x12</CallStack>
+	</RuntimeProperties>
+</FGenericCrashContext>

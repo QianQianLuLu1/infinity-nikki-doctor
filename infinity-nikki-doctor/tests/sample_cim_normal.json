@@ -1,0 +1,69 @@
+{
+  "os": {
+    "Caption": "Microsoft Windows 11 Pro",
+    "Version": "10.0.22631",
+    "BuildNumber": "22631",
+    "OSArchitecture": "64-bit",
+    "TotalVisibleMemorySize": 33439232,
+    "FreePhysicalMemory": 20971520
+  },
+  "computer_system": {
+    "TotalPhysicalMemory": 34359738368,
+    "AutomaticManagedPagefile": true,
+    "Manufacturer": "SyntheticOEM",
+    "Model": "SyntheticDesktop"
+  },
+  "physical_memory": [
+    {"Capacity": 17179869184, "Speed": 6000, "Manufacturer": "SyntheticRAM"},
+    {"Capacity": 17179869184, "Speed": 6000, "Manufacturer": "SyntheticRAM"}
+  ],
+  "gpus": [
+    {
+      "Name": "NVIDIA GeForce RTX 4070",
+      "PNPDeviceID": "PCI\\VEN_10DE&DEV_2786&SUBSYS_00000000&REV_A1\\4&SYNTH0001&0&0008",
+      "DriverVersion": "32.0.15.6590",
+      "DriverDate": "/Date(1766505600000)/",
+      "AdapterRAM": 4293918720,
+      "VideoProcessor": "NVIDIA GeForce RTX 4070"
+    },
+    {
+      "Name": "Intel(R) UHD Graphics 770",
+      "PNPDeviceID": "PCI\\VEN_8086&DEV_4680&SUBSYS_00000000&REV_0C\\3&SYNTH0002&0&10",
+      "DriverVersion": "32.0.101.6790",
+      "DriverDate": "/Date(1763856000000)/",
+      "AdapterRAM": 2147479552,
+      "VideoProcessor": "Intel(R) UHD Graphics Family"
+    }
+  ],
+  "logical_disks": [
+    {"DeviceID": "C:", "FileSystem": "NTFS", "Size": 512110190592, "FreeSpace": 204010946560},
+    {"DeviceID": "D:", "FileSystem": "NTFS", "Size": 1000204886016, "FreeSpace": 536870912000}
+  ],
+  "volumes": [
+    {"DriveLetter": "C", "FileSystemType": "NTFS", "Size": 512110190592, "SizeRemaining": 204010946560, "HealthStatus": "Healthy"},
+    {"DriveLetter": "D", "FileSystemType": "NTFS", "Size": 1000204886016, "SizeRemaining": 536870912000, "HealthStatus": "Healthy"}
+  ],
+  "partitions": [
+    {"DriveLetter": "C", "DiskNumber": 0},
+    {"DriveLetter": "D", "DiskNumber": 0}
+  ],
+  "physical_disks": [
+    {"DeviceId": "0", "FriendlyName": "Synthetic NVMe SSD 1TB", "MediaType": "SSD", "BusType": "NVMe", "Size": 1000204886016, "HealthStatus": "Healthy"}
+  ],
+  "pagefile_setting": [],
+  "pagefile_usage": {
+    "Name": "C:\\pagefile.sys",
+    "AllocatedBaseSize": 16384,
+    "CurrentUsage": 1024,
+    "PeakUsage": 2048
+  },
+  "processes": [
+    {"ProcessName": "explorer", "Id": 1234},
+    {"ProcessName": "nvcontainer", "Id": 2345},
+    {"ProcessName": "steam", "Id": 3456}
+  ],
+  "gpu_preferences": {
+    "D:\\Games\\Infinity Nikki\\X6Game\\Binaries\\Win64\\X6Game-Win64-Shipping.exe": "GpuPreference=2;"
+  },
+  "steam_install": "C:/Program Files (x86)/Steam"
+}

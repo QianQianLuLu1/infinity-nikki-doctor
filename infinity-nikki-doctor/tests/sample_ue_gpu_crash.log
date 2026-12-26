@@ -1,0 +1,14 @@
+Log file open, 12/24/26 19:10:01
+[2026.12.24-19.10.01:005][  0]LogInit: Engine Version: 5.4.4
+[2026.12.24-19.10.01:120][  0]LogD3D12RHI: Found D3D12 adapter 0: NVIDIA GeForce RTX 3080 (VendorId: 10de, DeviceId: 2206, SubSysId: 38901462, Revision: 00a1)
+[2026.12.24-19.10.01:125][  0]LogD3D12RHI:   Adapter has 10067MB of dedicated video memory, 0MB of dedicated system memory, and 130990MB of shared system memory, 3 output[s]
+[2026.12.24-19.10.01:130][  0]LogD3D12RHI:   Driver Version: 546.17 (internal:31.0.15.4617, unified:546.17)
+[2026.12.24-19.10.01:131][  0]LogD3D12RHI:      Driver Date: 11-9-2023
+[2026.12.24-19.10.05:000][  0]LogRayTracing: Display: Ray tracing enabled. RTShadows=1 RTAO=1
+[2026.12.24-19.10.06:000][  0]LogOnline: Info: Session debug contact player_secret_12345@example.com id 0123456789abcdef0123456789abcdef
+[2026.12.24-19.10.08:000][  0]LogPakFile: Display: Mounted Pak ../../../X6Game/Content/Paks/X6Game-WindowsClient.pak
+[2026.12.24-19.12.44:900][ 42]LogD3D12RHI: Error: 	Local Used:	9820.00 MB
+[2026.12.24-19.12.45:010][ 43]LogD3D12RHI: Error: GPU Crashed or D3D Device Removed.
+[2026.12.24-19.12.45:100][ 44]LogD3D12RHI: Error: ExecuteCommandList failed, DXGI_ERROR_DEVICE_REMOVED (0x887A0005)
+[2026.12.24-19.12.45:110][ 45]LogWindows: Error: appError called: Assertion failed: Result == S_OK
+[2026.12.24-19.12.45:120][ 46]LogExit: Executing StaticShutdownAfterError

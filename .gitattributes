@@ -1,0 +1,6 @@
+* text=auto eol=lf
+
+# Preserve the original bytes of simulated Windows logs and parser fixtures.
+infinity-nikki-doctor/tests/sample_* -text !eol whitespace=cr-at-eol
+*.wer binary !eol
+*.zip binary !eol

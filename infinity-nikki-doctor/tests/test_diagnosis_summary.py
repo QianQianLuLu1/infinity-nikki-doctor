@@ -1,0 +1,171 @@
+"""Only player-selected JSON summaries cross sessions. All file writes use temporary folders."""
+from contextlib import redirect_stderr, redirect_stdout
+from copy import deepcopy
+import io
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import Mock, patch
+
+from scripts import run_diagnosis as cli
+from scripts.collect_summary import load_summary
+from scripts.diagnosis_summary import (attach_comparison, build_summary, compare_summaries,
+                                       test_info as make_test_info, validate_summary)
+from scripts.report_decision import prepare_delivery
+from scripts.report_html_report import render_html_report
+from scripts.report_markdown_report import render_markdown_report
+from scripts.report_writer import export_summary
+from scripts.validate import ValidationError
+
+
+def case(day=22, changes=(), scenario="teleport", outcome="recurred"):
+    date = f"2026-12-{day}"
+    return prepare_delivery({
+        "schema_version": "m2.v1", "generated_at_utc": date + "T16:00:00Z",
+        "redaction": {"applied": True},
+        "triage": {"branch": "crash_in_play"}, "input": {"symptom_hint": "private_name"},
+        "system": {"total_ram_gb": 32, "os_build": "26100"}, "cpu": {"name": "AMD Ryzen 5 5600"},
+        "gpu": {"adapters": [{"name": "NVIDIA GeForce RTX 3060", "gpu_kind": "discrete", "driver_version": "32.0.15.1234"}]},
+        "game_discovery": {"install_dir": r"C:\Users\Secret\Games"},
+        "crash_evidence": {"incident_records": [{"kind": "ue_log", "matched_rule_ids": ["dxgi_device_removed"],
+            "time_utc": date + "T15:10:00Z", "excerpt": "CLEAN-Secret", "game": True}]},
+        "support_bundle": None,
+    }, observations={"monitor": {"at": date + "T15:10:05Z", "source": "heybox", "readings": {"gpu_c": 72}}},
+       test=dict(scenario=scenario, test_at=date + "T15:00:00Z", minutes=20, runs=1, changes=changes,
+                 outcome=outcome, same_scene=True, game_version="3.0.1"))
+
+
+class SummaryTests(unittest.TestCase):
+    def test_no_private_data_or_consent(self):
+        data = case()
+        data["repair_plan"]["agent"][0].update(status="succeeded", result="Secret", operation="test")
+        summary = build_summary(data)
+        self.assertEqual(summary["checks"], ["deep_check"])
+        self.assertEqual(summary["device"]["gpu"], "RTX3060")
+        self.assertEqual(summary["device"]["cpu"], "RYZEN5-5600")
+        for key in ("Secret", "private_name", "CLEAN-", "approval", "执行", "agent", "user", "screenshot",
+                    "plan_id", "monitoring_path", "操作成功", "advice", "heybox", "excerpt"):
+            self.assertNotIn(key, str(summary))
+        self.assertEqual(summary["monitor"]["readings"], {"gpu_c": 72})
+        data["redaction"]["applied"] = False
+        with self.assertRaises(ValidationError):
+            build_summary(data)
+
+    def test_not_tested_is_not_an_improvement(self):
+        before, after = case(), case(23, outcome="not_tested")
+        original = deepcopy(after)
+        data = attach_comparison(after, build_summary(before))
+        self.assertEqual(after, original)
+        self.assertEqual(after["repair_plan"], data["repair_plan"])
+        self.assertIn("尚未复测", data["comparison"]["summary"])
+        self.assertFalse(data["comparison"]["comparable"])
+        self.assertNotIn("comparison", build_summary(data))
+
+    def test_changed_context_and_repeated_old_error(self):
+        before = build_summary(case())
+        after = build_summary(case(23, ["rt_off", "texture_down"], "world", "no_recurrence"))
+        after["device"]["driver_version"] = "32.0.15.1235"
+        after["test"].update(minutes=10, game_version="3.0.2")
+        after["incident_at"] = before["incident_at"]
+        comparison = compare_summaries(before, after)
+        self.assertFalse(comparison["comparable"])
+        for term in ("不重复计数", "场景", "时长", "多项", "版本", "驱动"):
+            self.assertIn(term, str(comparison["limitations"]))
+        self.assertIn("暂未复现", comparison["summary"])
+        self.assertNotIn("已修复", str(comparison))
+
+    def test_other_time_windows_do_not_count_as_a_new_error(self):
+        before = build_summary(case())
+        for instant in ("2026-12-23T14:59:59Z", "2026-12-23T15:20:01Z"):
+            after = build_summary(case(23, ["rt_off"]))
+            after["incident_at"] = instant
+            comparison = compare_summaries(before, after)
+            self.assertFalse(comparison["comparable"])
+            self.assertIn("未计入复测", str(comparison["details"]))
+            self.assertNotIn("本次记录 · DXGI", str(comparison["details"]))
+            self.assertIn("不在复测时段", str(comparison["limitations"]))
+        conflict = compare_summaries(before, build_summary(case(23, outcome="no_recurrence")))
+        self.assertFalse(conflict["comparable"])
+        self.assertIn("复测时段仍有故障记录", str(conflict["limitations"]))
+
+    def test_matching_tests_and_rendering(self):
+        data = attach_comparison(case(23, ["rt_off"]), build_summary(case()))
+        self.assertTrue(data["comparison"]["comparable"])
+        html = render_html_report(data)
+        self.assertGreaterEqual(html.count("与上次诊断对比"), 2)
+        for text in (html, render_markdown_report(data)):
+            self.assertIn("关闭光追", text)
+            self.assertIn("仍然复现", text)
+            self.assertIn("72 °C", text)
+            self.assertNotIn("2026-12-22T15:10:05", text)
+
+    def test_unsafe_and_unrecognized_data(self):
+        summary = build_summary(case())
+        for changes in ({"schema_version": "repair_plan.v2"}, {"approval": True}, {"signals": ["raw"]},
+                        {"device": dict(summary["device"], gpu="other")}, {"diagnosed_at": "today"},
+                        {"test": dict(summary["test"], changes=["执行 A1"])}, {"system_stop": 1},
+                        {"test": dict(summary["test"], minutes=True)}, {"monitor": {"path": "Private"}}):
+            with self.assertRaises(ValidationError):
+                validate_summary({**summary, **changes})
+        for opts in ({"scenario": "Private"}, {"changes": ["rt_off", "rt_off"]}, {"runs": 0}):
+            with self.assertRaises(ValidationError):
+                make_test_info(**opts)
+
+    def test_exclusive_json_and_read_guard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            path = base / "session.json"
+            data = case()
+            export_summary(data, path)
+            self.assertEqual(load_summary(path), build_summary(data))
+            original = path.read_bytes()
+            with self.assertRaises(ValidationError):
+                export_summary(case(23), path)
+            self.assertEqual(original, path.read_bytes())
+            for folder in ("X6Game", "EasyAntiCheat", "steamapps", "Games"):
+                dest = base / folder
+                dest.mkdir()
+                with self.assertRaises(ValidationError):
+                    export_summary(data, dest / "out.json", game_root=base / "Games")
+                self.assertEqual(list(dest.iterdir()), [])
+            with self.assertRaises(ValidationError):
+                export_summary(data, base / "file.html")
+            second = base / "hardlinked.json"
+            os.link(path, second)
+            with self.assertRaises(ValidationError):
+                load_summary(second)
+            for content in (b" " * 33000, b"{}", b"[0]", b"\xff", b'{"branch":"unknown",' + original[1:]):
+                (base / "bad.json").write_bytes(content)
+                with self.assertRaises(ValidationError):
+                    load_summary(base / "bad.json")
+
+    def test_cli_never_scans_or_inherits_consent(self):
+        def run(*args):
+            with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+                status = cli.main(["--format", "json", *args])
+                return status, output.getvalue()
+        fixtures = {k: Mock(return_value=v) for k, v in {
+            "collect_raw_cim": {"ok": True, "blocks": {}}, "collect_gpu_usage": {}, "discover_game_path": {},
+            "collect_log_sources": {}, "build_runtime_report": {}, "scan_shader_caches": [], "inspect_game_layout": {},
+            "inspect_game_config": {}, "collect_crash_events": {}, "collect_wer_files": {},
+        }.items()}
+        with tempfile.TemporaryDirectory() as tmp, patch.multiple(cli, **fixtures):
+            path = Path(tmp) / "record.json"
+            with patch.object(cli, "load_summary", side_effect=AssertionError()) as read:
+                self.assertEqual(run()[0], 0)
+                self.assertFalse(list(Path(tmp).iterdir()))
+                self.assertEqual(run("--summary-out", str(path), "--scenario", "loading")[0], 0)
+                read.assert_not_called()
+            before = path.read_bytes()
+            self.assertEqual(load_summary(path)["test"]["scenario"], "loading")
+            status, text = run("--compare-with", str(path))
+            self.assertEqual(status, 0)
+            self.assertIn("comparison", json.loads(text))
+            self.assertNotIn(str(path), text)
+            self.assertEqual(run("--summary-out", str(path), "--force"), (2, ""))
+            self.assertEqual(run("--summary-out", str(path), "--no-redact"), (2, ""))
+            self.assertEqual(run("--compare-with", str(path), "--quality-goal", "smooth"), (2, ""))
+            self.assertEqual(before, path.read_bytes())
+            self.assertEqual(list(Path(tmp).iterdir()), [path])

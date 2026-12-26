@@ -1,0 +1,170 @@
+"""Rebuild the public, simulated examples offline without querying the host or running fixes."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+SKILL = ROOT / "infinity-nikki-doctor"
+FIXTURES = SKILL / "tests"
+OUTPUT = ROOT / "evidence" / "quality-review"
+sys.path.insert(0, str(SKILL))
+
+from scripts import run_diagnosis as diag
+from scripts.actions_approval import approve_plan, record_result, start_next
+from scripts.report_decision import cache_delivery, prepare_delivery, result_delivery
+from scripts.quality_advice import quality_delivery
+from scripts.diagnosis_summary import build_summary
+from scripts.report_html_report import render_html_report
+from scripts.report_redact import Redactor
+
+
+def contexts():
+    rows = []
+    for day, free, version in ((21, 780, "560.94"), (22, 4400, "560.94"), (23, 610, "561.09"),
+                               (24, 3500, "561.09"), (25, 525, "565.90")):
+        ts = f"2026-12-{day}T12:31:04+00:00"
+        xml = f"""<FGenericCrashContext><RuntimeProperties>
+        <TimeOfCrash>{ts}</TimeOfCrash><CrashType>GPUCrash</CrashType>
+        <MemoryStats.TotalPhysicalGB>32</MemoryStats.TotalPhysicalGB>
+        <MemoryStats.AvailablePhysical>{free * 1024**2}</MemoryStats.AvailablePhysical>
+        <MemoryStats.bIsOOM>0</MemoryStats.bIsOOM>
+        <RHI.AdapterName>NVIDIA GeForce RTX 4070</RHI.AdapterName>
+        <RHI.UserDriverVersion>{version}</RHI.UserDriverVersion>
+        <RHI.InternalDriverVersion>32.0.15.{version.replace(".", "")[-4:]}</RHI.InternalDriverVersion>
+        </RuntimeProperties></FGenericCrashContext>"""
+        rows.append({"xml_raw": xml.encode(), "path": f"simulated/{day}/CrashContext.runtime-xml"})
+    return rows
+
+
+def diagnose(case, lang="zh-CN", *, extra_args=()):
+    blocks = json.loads((FIXTURES / "sample_cim_normal.json").read_text("utf-8"))
+    reports = contexts() if case == "P1" else []
+    args = ["--lang", lang, "--official-snapshot", str(FIXTURES / "official_snapshot_verified.json")]
+    names = []
+    events = []
+    if case in ("hang", "loading", "stability", "system", "software", "network"):
+        symptom = {"hang": "游戏窗口提示未响应", "loading": "传送后卡在加载界面", "stability": "黑屏后恢复",
+                   "system": "游戏卡死后整机重启", "software": "游戏窗口无响应", "network": "启动器下载失败"}[case]
+        args += ["--symptom-hint", symptom]
+        if case in ("hang", "software"):
+            events.append({"ProviderName": "Application Hang", "Id": 1002, "TimeCreated": "2026-12-25T12:31:04Z",
+                           "HangApp": "X6Game-Win64-Shipping.exe", "Message": ""})
+        if case in ("stability", "system"):
+            reports = contexts()[-1:]
+            events.append({"ProviderName": "Microsoft-Windows-WHEA-Logger", "Id": 19 if case == "stability" else 18,
+                           "TimeCreated": "2026-12-25T12:31:10Z", "Message": ""})
+        if case in ("software", "network"):
+            names_by_case = {"software": ["GamePP", "OBS64", "UU"], "network": ["UU", "Discord"]}
+            blocks["processes"] = [{"ProcessName": name} for name in names_by_case[case]]
+    elif case == "P3":
+        args += ["--no-triage", "--emit-actions"]
+        # The older and newer logs are from different GPUs. Do not mix them.
+        names = ["gpu_crash", "oom"]
+        blocks["gpus"][0].update(Name="NVIDIA GeForce RTX 4070 Ti SUPER", DriverVersion="32.0.15.6094")
+    elif case == "cache":
+        args += ["--symptom", "launch_fail"]
+        names = ["cache_corrupt"]
+    else:
+        args += ["--symptom", "crash_in_play"]
+    logs = []
+    for name in names:
+        content = (FIXTURES / f"sample_ue_{name}.log").read_bytes()
+        if case == "cache":
+            content = b"\n".join(line for line in content.splitlines() if b"LogPakFile" not in line)
+        logs.append({"head_raw": content, "path": name + ".log", "source_kind": "ue_log"})
+    data = {"logs": logs, "contexts": reports, "dumps": [], "status": "ok" if reports or logs else "not_found",
+            "stats": {"logs_read": len(logs), "candidate_log_files": len(logs), "context_files_read": len(reports)}}
+    install = r"D:\Games\Infinity Nikki"
+    fixtures = {
+        "collect_raw_cim": {"ok": True, "blocks": blocks},
+        "discover_game_path": {"found": True, "source": "candidate", "install_dir": install, "steam_libraries": []},
+        "collect_gpu_usage": {"available": False, "contention_detected": False},
+        "build_runtime_report": {"available": False, "status": "unavailable"},
+        "scan_shader_caches": [], "inspect_game_layout": {"available": False},
+        "inspect_game_config": {"available": False},
+        "collect_crash_events": {"ok": True, "events": events}, "collect_log_sources": data,
+        "collect_wer_files": {}, "collect_deep_profile": {},
+    }
+    with patch.multiple(diag, **{name: Mock(return_value=v) for name, v in fixtures.items()}):
+        result = diag.run_diagnostic(diag.build_parser().parse_args([*args, *extra_args]))
+    failures = [p for p in result["probes"] if p["status"] == "error"]
+    if failures:
+        raise RuntimeError(failures)
+    return Redactor(game_root=install).redact_data(result)
+
+
+def examples():
+    gpu = diagnose("P1")
+    oom = diagnose("P3")
+    yield "P1", gpu
+    yield "P3", oom
+    yield "empty", diagnose("empty")
+    yield "cache", diagnose("cache")
+    yield "english", diagnose("P3", "en")
+    yield "cache-only", cache_delivery("example-clean", groups=["DirectX", "NVIDIA"])
+    yield "cache-readonly", cache_delivery("example-list", groups=["DirectX"], allow_write=False)
+    yield "restore", cache_delivery("example-restore", restore=True)
+    yield "hang", diagnose("hang")
+    yield "loading", diagnose("loading")
+    yield "system", diagnose("system")
+    yield "stability", prepare_delivery(diagnose("stability"), observations={
+        "monitor": {"source": "gamepp", "at": "2026-12-25T20:31:03+08:00",
+                    "readings": {"gpu_c": 78, "gpu_w": 160, "gpu_mhz": 2400, "fps": 56}},
+        "stability": ["undervolt", "expo"]})
+    yield "software", prepare_delivery(diagnose("software"), observations={"software": {"gamepp": "enabled", "obs": "no_effect"}})
+    yield "network", diagnose("network")
+    hardware = {"gpus": [{"Name": "NVIDIA GeForce RTX 3060"}], "cpu": [{"Name": "AMD Ryzen 5 5600", "NumberOfCores": 6}],
+                "computer_system": [{"TotalPhysicalMemory": 16 * 1024**3}],
+                "os": [{"Caption": "Microsoft Windows 11", "BuildNumber": "26100"}]}
+    for goal in ("visuals", "balanced", "smooth"):
+        yield "quality-" + goal, quality_delivery(goal, hardware=hardware, resolution="2560x1440", target_fps=60,
+            vram_mb=12288, settings={"values": {"sg.TextureQuality": 2, "sg.ShadowQuality": 3,
+                                               "sg.ReflectionQuality": 2, "sg.EffectsQuality": 2, "sg.ViewDistanceQuality": 2}},
+            official_snapshot=json.loads((FIXTURES / "official_snapshot_verified.json").read_text("utf-8")))
+    # Both records are simulated and passed in memory. Never read or persist player history here.
+    earlier = prepare_delivery(dict(gpu, generated_at_utc="2026-12-24T13:00:00Z",
+        input=dict(gpu["input"], incident_at="2026-12-24T12:31:04Z")),
+        test={"scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1,
+              "test_at": "2026-12-24T12:05:00Z", "outcome": "recurred"})
+    yield "comparison", prepare_delivery(dict(gpu, generated_at_utc="2026-12-25T13:00:00Z"),
+        test={"scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1, "same_scene": True,
+              "test_at": "2026-12-25T12:05:00Z", "outcome": "recurred", "changes": ["overlay_off"]},
+        previous=build_summary(earlier))
+    for name, summary, next_step in (
+        ("still", "玩家反馈，退出一个后台应用后，同一场景仍然闪退。", "不重复刚才的操作。请记下新报错和时间，用它核对这次闪退。"),
+        ("improved", "玩家反馈，退出一个后台应用后游玩 30 分钟暂未复现。", "保持设置不变，再观察相同时长。一次改善还不能证明已修复。"),
+    ):
+        yield name, prepare_delivery(gpu, exclude_ids=["background_apps_close", "deep_check"],
+                                     follow_up={"summary": summary, "next_step": next_step})
+    yield "support", prepare_delivery(oom, capabilities={}, exclude_ids=["quality_tier_adjust", "background_apps_close"],
+                                      follow_up={"summary": "玩家反馈，多次复测仍在同一地点闪退，已要求整理工单。",
+                                                 "next_step": "请在手动操作区展开客服草稿，核对版本、时间和复现路径。"})
+    # Pure transitions only. No command is dispatched in this example.
+    plan = gpu["repair_plan"]
+    ctx = {"current_plan_id": plan["plan_id"]}
+    live = approve_plan(plan, plan["approval_example"], **ctx)
+    live = start_next(live, **ctx)
+    assert live["agent"][0]["operation"] == "deep_check"
+    live = record_result(live, "A1", "succeeded", "模拟采样 5 秒，可用内存最低 3.2 GB。该读数仅反映采样期间。", **ctx)
+    yield "result", result_delivery(gpu, live, follow_up={
+        "summary": "仅批准了 A1，完成一项检查。没有更改设置，效果待复测。",
+        "next_step": "请在原场景观察一次并记下时间。未批准的检查不会执行。"})
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    for name, report in examples():
+        report["sample_note"] = ("Simulated example · No real changes made" if name == "english"
+                                 else "演示样例 · 模拟数据，未对真实设备执行操作")
+        html = render_html_report(report)
+        (OUTPUT / f"{name}.html").write_text(html, encoding="utf-8")
+        plan = report["repair_plan"]
+        print(name, report["analysis"]["cause"], [(i["code"], i["id"], i["status"]) for i in plan["agent"] + plan["manual"]])
+
+
+if __name__ == "__main__":
+    main()
