@@ -267,8 +267,13 @@ class CacheApprovalTests(unittest.TestCase):
         pin = {"current_plan_id": plan["plan_id"]}
         plan = start_next(approve_plan(plan, plan["approval_prompt"], **pin), **pin)
         preview = _preview(groups=["DirectX", "NVIDIA"])
+        with self.assertRaises(ApprovalError):
+            record_preview(plan, "A1", preview, **pin)
+        preview["targets"] = [t for t in preview["targets"] if t["target_rel_posix"] in ("D3DSCache", "NVIDIA/DXCache")]
+        preview.update(total_files=4, total_bytes=200)
         done = record_preview(plan, "A1", preview, **pin)
-        self.assertIn("NVIDIA/GLCache", done["agent"][0]["result"])
+        self.assertIn("NVIDIA/DXCache", done["agent"][0]["result"])
+        self.assertNotIn("GLCache", done["agent"][0]["result"])
         self.assertEqual(done["status"], "completed")
         with self.assertRaises(ApprovalError):
             confirm_preview(done, "确认清理缓存 A1", preview, **pin)

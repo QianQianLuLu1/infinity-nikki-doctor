@@ -720,12 +720,15 @@ class TestCleanRedlines(unittest.TestCase):
 
         # Cleaner also refuses to unlink a file whose current lstat is a reparse link.
         good_manifest = {
+            "groups": ["DirectX"],
+            "total_bytes": len(b"SHOULD_BE_SKIPPED_AS_LINK"),
             "schema_version": "m1.manifest.v1",
             "status": "verified",
             "local_appdata": str(self.la),
             "total_files": 1,
             "targets": [{
                 "target_key": safety.ALLOWED_TARGET_KEY_BY_REL["D3DSCache"],
+                "backed_up_bytes": len(b"SHOULD_BE_SKIPPED_AS_LINK"),
                 "target_rel_posix": "D3DSCache",
                 "target_root": str(d3d_root),
                 "scan_status": "ok",

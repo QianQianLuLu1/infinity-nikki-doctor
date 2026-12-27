@@ -7,6 +7,7 @@ No source code is copied and no deletion code exists in this module.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import stat as stat_module
 import time
@@ -14,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from scripts.validate import is_protected_dirname, is_protected_path
+from scripts.validate import CLEAN_WHITELIST, is_protected_dirname, is_protected_path
 
 _REPARSE_POINT_FLAG = 0x400
 DEFAULT_MAX_ENTRIES = 50000
@@ -34,10 +35,19 @@ def _iso_utc_from_ts(ts: float | None) -> str | None:
         return None
 
 
+def inventory_fingerprint(entries):
+    """Order-independent preview of file names, lengths and modification stamps. Keep names local."""
+    digest = hashlib.sha256()
+    for rel, size, modified in sorted(entries):
+        digest.update(f"{rel}\0{size}\0{modified}\0".encode("utf-8", "surrogatepass"))
+    return digest.hexdigest()
+
+
 def scan_directory_readonly(
     root_dir: Path | str,
     max_entries: int = DEFAULT_MAX_ENTRIES,
     time_budget_sec: float = DEFAULT_TIME_BUDGET_SEC,
+    *, fingerprint=False,
 ) -> dict[str, Any]:
     """Walk a directory read-only with strict link/reparse-point and budget guards.
 
@@ -77,6 +87,7 @@ def scan_directory_readonly(
     result["exists"] = True
     had_errors = False
     latest_ts: float | None = None
+    inventory = []
     processed_entries = 0
 
     stack = [root]
@@ -97,7 +108,8 @@ def scan_directory_readonly(
                         if entry.is_symlink():
                             result["skipped_links"] += 1
                             continue
-                        st = entry.stat(follow_symlinks=False)
+                        # Windows DirEntry.stat may report zero links. Read handle metadata for M1.
+                        st = Path(entry.path).lstat() if fingerprint else entry.stat(follow_symlinks=False)
                     except OSError:
                         result["errors_count"] += 1
                         had_errors = True
@@ -111,6 +123,11 @@ def scan_directory_readonly(
                     if stat_module.S_ISDIR(st.st_mode):
                         stack.append(Path(entry.path))
                     elif stat_module.S_ISREG(st.st_mode):
+                        if fingerprint and st.st_nlink != 1:
+                            result["skipped_links"] += 1
+                            continue
+                        if fingerprint:
+                            inventory.append((Path(entry.path).relative_to(root).as_posix(), st.st_size, st.st_mtime_ns))
                         result["file_count"] += 1
                         result["total_bytes"] += st.st_size
                         if latest_ts is None or st.st_mtime > latest_ts:
@@ -125,6 +142,8 @@ def scan_directory_readonly(
             had_errors = True
             continue
 
+    if fingerprint:
+        result["inventory"] = inventory_fingerprint(inventory)
     result["latest_mtime_utc"] = _iso_utc_from_ts(latest_ts)
     if result["truncated"]:
         result["status"] = "truncated"
@@ -150,55 +169,10 @@ def build_shader_cache_targets(
     """
     la = Path(local_appdata)
     targets: list[dict[str, Any]] = [
-        {
-            "vendor_group": "DirectX",
-            "name": "DirectX 通用着色器缓存 (D3DSCache)",
-            "path": str(la / "D3DSCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
-        {
-            "vendor_group": "NVIDIA",
-            "name": "NVIDIA DirectX 着色器缓存 (DXCache)",
-            "path": str(la / "NVIDIA" / "DXCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
-        {
-            "vendor_group": "NVIDIA",
-            "name": "NVIDIA Vulkan 着色器缓存 (VkCache)",
-            "path": str(la / "NVIDIA" / "VkCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
-        {
-            "vendor_group": "NVIDIA",
-            "name": "NVIDIA OpenGL 着色器缓存 (GLCache)",
-            "path": str(la / "NVIDIA" / "GLCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
-        {
-            "vendor_group": "AMD",
-            "name": "AMD DirectX 着色器缓存 (DXCache)",
-            "path": str(la / "AMD" / "DXCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
-        {
-            "vendor_group": "AMD",
-            "name": "AMD OpenGL 着色器缓存 (GLCache)",
-            "path": str(la / "AMD" / "GLCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
-        {
-            "vendor_group": "Intel",
-            "name": "Intel 着色器缓存 (ShaderCache)",
-            "path": str(la / "Intel" / "ShaderCache"),
-            "steam_lib_index": None,
-            "cleanable": True,
-        },
+        {"vendor_group": group, "name": label, "path": str(la / rel), "steam_lib_index": None, "cleanable": True}
+        for rel, (_, group, label) in CLEAN_WHITELIST.items()
+    ]
+    targets.append(
         {
             "vendor_group": "UnrealEngine",
             "name": "Unreal Engine 本地派生数据缓存 (DDC)",
@@ -206,8 +180,8 @@ def build_shader_cache_targets(
             "steam_lib_index": None,
             "cleanable": False,
             "note": "仅列出：DDC 由引擎共享给多个 UE 项目，本工具不删除",
-        },
-    ]
+        }
+    )
 
     seen_paths = {os.path.normcase(os.path.normpath(t["path"])) for t in targets}
 

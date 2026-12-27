@@ -12,6 +12,7 @@ from scripts.validate import ValidationError
 
 COUNTERS = {
     **METRICS,
+    "gpu_busy_ms": ("GPU 工作时长", "GPU busy time", "ms", 60000),
     "available_mb": ("可用内存", "Available RAM", "MB", 4194304),
     "pages_sec": ("换页速率", "Paging", "pages/s", 1e9),
     "disk_queue": ("磁盘队列", "Disk queue", "", 1e6),

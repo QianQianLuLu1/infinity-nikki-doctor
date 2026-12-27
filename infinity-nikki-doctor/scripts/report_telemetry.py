@@ -15,9 +15,14 @@ _FRAMES = {
     "cpu": ("CPU 帧间隔（帧类型未知）", "CPU frame intervals (unclassified)"),
     "generated": ("生成帧的显示时长", "Generated frame display durations"),
 }
-_SOURCES = {**SOURCES, "table": ("监测表", "Sensor table"), "hwinfo": ("HWiNFO", "HWiNFO"),
+_SOURCES = {**SOURCES, "lhm": ("LibreHardwareMonitor 实时", "Live LibreHardwareMonitor"),
+            "lhm_csv": ("LibreHardwareMonitor 表格", "LibreHardwareMonitor CSV"),
+            "ohm": ("OpenHardwareMonitor 实时", "Live OpenHardwareMonitor"),
+            "table": ("监测表", "Sensor table"), "hwinfo": ("HWiNFO", "HWiNFO"),
             "presentmon": ("PresentMon", "PresentMon"), "windows": ("Windows 系统计数器", "Windows system counters")}
 _WARNINGS = {
+    "incomplete": ("传感器采样提前结束，已保留有效读数。", "Sensor sampling ended early. Only available samples are shown."),
+    "sensor_unavailable": ("未读取到可识别的传感器，确认已有工具和本机 WMI 可用，或导入已有记录。", "No supported sensors found. Check the running tool and WMI or import an existing export."),
     "relative": ("只有相对时间，无法定位到故障时刻。", "Relative time only. No incident alignment."),
     "gap": ("故障前后 5 秒内没有读数，已省略故障标记。", "No samples within five seconds. Incident marker omitted."),
     "ambiguous": ("已跳过不能区分设备的同名读数。", "Ambiguous device readings were omitted."),
@@ -25,7 +30,7 @@ _WARNINGS = {
     "frame_type": ("记录未标明帧类型，CPU 帧间隔不代表实际显示帧。", "Unknown frame type. CPU intervals do not measure display cadence."),
     "unavailable": ("未获得有效样本，请检查系统计数器能否读取。", "No valid samples. Check counter availability."),
 }
-_ORDER = ("fps", "frame_ms", "gpu_pct", "engine_pct", "gpu_c", "hotspot_c", "gpu_mhz", "gpu_w", "vram_mb",
+_ORDER = ("fps", "frame_ms", "gpu_busy_ms", "gpu_pct", "engine_pct", "gpu_c", "hotspot_c", "gpu_mhz", "gpu_w", "vram_mb",
           "cpu_pct", "cpu_c", "cpu_mhz", "cpu_w", "available_mb", "ram_mb", "pages_sec", "pagefile_pct", "disk_queue")
 
 

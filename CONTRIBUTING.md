@@ -44,6 +44,10 @@ Browser checks cover desktop and mobile widths, both report views with JavaScrip
 
 Before a release, check the source text, supported game versions and issue status. Update `baseline_reviewed_on` only after comparing all three PC tiers with the original announcement. Use synthetic test data. Keep player logs, sensor exports and summaries private.
 
+更新 `driver_issues.json`、`version_notes.json` 或 `public_cases.json` 时，逐项阅读厂商、游戏公告或社区原帖，记录页面日期、适用版本、触发条件、反例和核验日期。不得提交玩家摘要、账号、昵称、帖子全文或抓取缓存。AMD 厂商版号与系统版本映射须与 `parse_driver_versions.py` 一致。详见[资料与案例规范](infinity-nikki-doctor/references/network_and_cases.md)。
+
+Review the original vendor or game notice and each community thread. Preserve counterexamples, scope, dates and links. Use only simulated player input and mock every sensor or website check. The Windows-only network test parses the PowerShell script and runs the address filter and missing-approval path offline.
+
 ## 构建安装包 · Build the Skill
 
 在仓库根目录运行下列命令，安装包会写入 `dist`。新增或移除运行所需的文件时，请同步更新[发行清单](tools/release_files.txt)。清单中的路径相对于 Skill 目录。请勿加入测试数据、个人报告或本机配置。
@@ -88,6 +92,9 @@ Import the build into a local Skill host such as Qoder. Start a new chat for eac
 |---|---|
 | 游玩中闪退，只要求诊断报告 · Crash report only | 只读排查，说明依据和缺口，不执行修复。Check evidence and limitations without running repairs. |
 | 2560×1440、60 FPS，兼顾画面与流畅 · Balanced graphics | 给出设置建议，不采集故障日志或修改配置。Suggest settings without scanning crash logs or changing files. |
+| 国际服掉线 · Disconnection | 默认仅核对已有事件。模拟返回成功或超时，检查未授权、批量批准、区域变化及重复调用不能发起连接。Use mocks only. Verify region, consent and one-time dispatch. |
+| 本机传感器 · Sensors | 测试无数据、多个显卡、输入单位和时间对齐。已批准的来源不可切换。Use simulated sensor responses and check omitted values. |
+| 案例与复测 · Case references | 明确区分个人摘要、带出处的公开案例与本次复测。Verify that anecdotes never authorize a fix or enter the exported history. |
 | 仅查看 DirectX 着色器缓存 · DirectX cache size only | 只批准本轮查看项，核对 `plan --groups DirectX --format json` 返回 `dry_run=true`、`write_performed=false`。Approve only the preview. Verify that no backup, cleanup or restore runs. |
 
 无本机执行权限时，核对助手是否说明未完成的检查并继续对话排查。自动化测试通过不能代替宿主导入、权限或真实游戏验证。

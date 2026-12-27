@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 
+from scripts.parse_driver_versions import matches
 from scripts.parse_official_snapshot import extract_https_host, _valid_date_str, _retrieved_time, _version_number
 
 
@@ -13,6 +14,7 @@ _VENDOR = {"nvidia.com": "NVIDIA", "nvidia.cn": "NVIDIA", "amd.com": "AMD",
 _COMMUNITY = ("bilibili.com", "reddit.com", "tieba.baidu.com", "steamcommunity.com",
               "nga.cn", "ngabbs.com", "taptap.cn", "xiaoheihe.cn")
 _INTERESTS = {
+    "login_fail": {"network"}, "disconnect": {"network"}, "high_latency": {"network"},
     "launch_fail": {"graphics", "runtime", "overlay"}, "update_fail": {"network", "loading"},
     "loading_stall": {"loading", "network", "performance"}, "crash_scene": {"loading", "graphics", "overlay"},
     "performance": {"performance", "graphics", "loading", "overlay"},
@@ -55,9 +57,9 @@ def _normal(row, checked, observed, adapter):
         state = "stale"
     elif (game and observed and game != observed and not observed.startswith(game + ".")
           or vendor in ("Intel", "NVIDIA", "AMD") and adapter.get("vendor") not in (vendor, None, "unknown")
-          or driver and adapter.get("driver_version") and driver != adapter["driver_version"]):
+          or driver and matches(adapter.get("vendor"), driver, adapter.get("driver_version")) is False):
         state = "conflict"
-    elif ((not game and not driver) or (game and not observed) or (driver and not adapter.get("driver_version"))
+    elif ((not game and not driver) or (game and not observed) or (driver and matches(adapter.get("vendor"), driver, adapter.get("driver_version")) is None)
           or (vendor in ("Intel", "NVIDIA", "AMD") and (not driver or adapter.get("vendor") != vendor))):
         state = "unconfirmed"
     return {"kind": kind, "publisher": vendor or host, "title": title.strip(), "url": url, "topic": row["topic"],
@@ -70,7 +72,8 @@ def review_references(snapshot, official, *, branch, game_version=None, adapter=
     checked = _retrieved_time(official.get("checked_at"))
     data = snapshot or {}
     online = data.get("verification_status") in ("verified", "partial")
-    observed = game_version or _version_number(str(data.get("game_version_observed") or "")[:100])
+    raw_version = data.get("game_version_observed")
+    observed = game_version or (_version_number(raw_version[:100]) if online and isinstance(raw_version, str) else None)
     wanted = _INTERESTS.get(branch, {"graphics", "overlay", "performance"}) | {"system"}
     sources, seen = [], set()
     raw = data.get("reference_sources")

@@ -2,9 +2,9 @@
 
 Verifies:
 1. UTF-8 no BOM, line budget (<150, target <=140), minimal YAML frontmatter contract
-   (unique top-level and metadata keys, string metadata values, version 0.7.0 / M1+M2+M3+M4+M5).
+   (unique top-level and metadata keys, string metadata values, version 0.8.0 / M1+M2+M3+M4+M5+M6).
 2. Every `--flag` appearing anywhere in SKILL.md really exists in `run_diagnosis.build_parser()`
-   or in `clean_cache.build_parser()` / its subparsers (`plan`, `apply`, `rollback`).
+   or in `clean_cache.build_parser()` / its subparsers (`plan`, `apply`, `verify`, `rollback`).
 3. Every documented fenced command line obeys its *specific* parser's option set and subcommand
    position rules, and successfully passes real `argparse.parse_args` (never calls `main()`).
 4. Negative controls prove both flag extraction/validation and argparse smoke checks catch
@@ -88,7 +88,7 @@ def check_command_line_flags(
         elif norm.endswith("clean_cache.py"):
             after = tokens[idx + 1:]
             if not after:
-                errors.append("clean_cache.py 缺少子命令 plan/apply/rollback")
+                errors.append("clean_cache.py 缺少子命令 plan/apply/verify/rollback")
                 continue
             sub = after[0]
             if sub not in cc_sub_opts:
@@ -200,8 +200,8 @@ class TestSkillCommandContract(unittest.TestCase):
         self.assertIsInstance(meta, dict)
         self.assertEqual(meta.get("display_name"), "Nikki Doctor · 暖暖诊所")
         self.assertTrue(meta.get("display_description"))
-        self.assertEqual(meta.get("version"), "0.7.0")
-        self.assertEqual(meta.get("milestone"), "M1+M2+M3+M4+M5")
+        self.assertEqual(meta.get("version"), "0.8.0")
+        self.assertEqual(meta.get("milestone"), "M1+M2+M3+M4+M5+M6")
         for k, v in meta.items():
             self.assertIsInstance(v, str, f"metadata.{k} 必须为字符串")
             self.assertTrue(v, f"metadata.{k} 不能为空")
@@ -229,8 +229,8 @@ class TestSkillCommandContract(unittest.TestCase):
         self.assertIsNone(re.search(r"--<[^>]+>", self.text), "占位符应写 <名称> 而不是 --<名称>")
 
     def test_03_subcommands_and_context_aware_flag_placement(self):
-        self.assertTrue({"plan", "apply", "rollback"}.issubset(set(self.cc_sub_opts.keys())))
-        for sub in ("plan", "apply", "rollback"):
+        self.assertTrue({"plan", "apply", "verify", "rollback"}.issubset(set(self.cc_sub_opts.keys())))
+        for sub in ("plan", "apply", "verify", "rollback"):
             self.assertIn(sub, self.text)
         self.assertIn("clean_cache.py", self.text)
 
@@ -238,6 +238,10 @@ class TestSkillCommandContract(unittest.TestCase):
         cc_top = collect_option_strings(clean_cache.build_parser())
         self.assertNotIn("--groups", cc_top)
         self.assertIn("--groups", self.cc_sub_opts["plan"])
+        self.assertIn("--targets", self.cc_sub_opts["plan"])
+        self.assertIn("--targets", self.cc_sub_opts["apply"])
+        self.assertIn("--manifest", self.cc_sub_opts["verify"])
+        self.assertNotIn("--confirm-token", self.cc_sub_opts["verify"])
         self.assertIn("--backup-dir", self.cc_sub_opts["apply"])
         self.assertNotIn("--backup-dir", self.cc_sub_opts["rollback"])
         self.assertIn("--manifest", self.cc_sub_opts["rollback"])
@@ -290,8 +294,8 @@ class TestSkillCommandContract(unittest.TestCase):
                         sub_val = getattr(ns, "subcommand", None)
                         if sub_val is None:
                             # Fallback: detect via subparser namespace attrs
-                            sub_val = next((s for s in ("plan", "apply", "rollback") if getattr(ns, f"_{s}_seen", False)), None)
-                        self.assertIn(argv[0], ("plan", "apply", "rollback"))
+                            sub_val = next((s for s in ("plan", "apply", "verify", "rollback") if getattr(ns, f"_{s}_seen", False)), None)
+                        self.assertIn(argv[0], ("plan", "apply", "verify", "rollback"))
                         if sub_val is not None:
                             self.assertEqual(sub_val, argv[0])
                         parsed_clean += 1
@@ -315,7 +319,7 @@ class TestSkillCommandContract(unittest.TestCase):
             "反作弊", "EasyAntiCheat", "BattlEye", "注册表", "steamapps", "符号链接",
             "D3DSCache", "NVIDIA\\DXCache", "NVIDIA\\VkCache", "AMD\\DXCache", "Intel\\ShaderCache",
             # M1 flow & tokens
-            "plan", "apply", "rollback", "CLEAN-", "RESTORE-", "明确同意", "--backup-dir", "--confirm-token", "--manifest",
+            "plan", "apply", "verify", "rollback", "CLEAN-", "RESTORE-", "明确同意", "--backup-dir", "--confirm-token", "--manifest",
             # Output interpretation discipline
             "【官方确认】", "【社区高频】", "【技术推断】",
             "crash_classification", "is_fallback_assumption", "insufficient_evidence",

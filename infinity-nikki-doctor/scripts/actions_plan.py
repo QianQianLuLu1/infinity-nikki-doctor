@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from scripts.actions_approval import new_plan
 from scripts.actions_catalog import build_actions
-from scripts.clean_safety import normalize_groups
+from scripts.clean_safety import normalize_groups, selected_targets
 from scripts.report_i18n import normalize_lang
 from scripts.player_context import software_check, stability_steps
 from scripts.triage_evidence import (
-    TDR_KEYS, build_evidence_flags, driver_target, missing_system_dlls,
+    TDR_KEYS, build_evidence_flags, cache_targets, driver_target, missing_system_dlls,
     missing_vc_arches, policy_codes,
 )
 
@@ -59,7 +59,7 @@ def _prepare_cache(lang, *, restore=False):
     )
 
 
-def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=False):
+def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=False, targets=None):
     def t(zh, en):
         return en if lang == "en" else zh
 
@@ -81,7 +81,7 @@ def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=Fals
             t("没有更改文件。", "No files change."),
             kind="preview", risk="medium" if allow_write else "low", allow_write=allow_write,
         )
-    scope = (", " if lang == "en" else "、").join(groups)
+    scope = (", " if lang == "en" else "、").join(targets or groups)
     steps = [t(f"统计 {scope} 缓存的文件数量、占用空间和备份所需空间。",
                f"Count {scope} cache files and check their size and backup space requirements.")]
     if allow_write:
@@ -106,16 +106,37 @@ def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=Fals
         (t("如果出现新问题，可以请求从备份恢复。再次确认后只补回缺失文件。", "If problems appear, request a restore. It needs separate consent and replaces only missing files.")
          if allow_write else t("没有更改文件。", "No files change.")),
         kind="preview", risk="medium" if allow_write else "low", groups=groups, allow_write=allow_write,
+        **({"targets": targets} if targets else {}),
     )
 
 
-def build_cache_plan(request_id, *, groups=("DirectX",), restore=False, lang=None, allow_write=True):
+def build_cache_plan(request_id, *, groups=None, targets=None, restore=False, verify=False, lang=None, allow_write=True):
     """Create a standalone cache task without diagnosing or scanning anything."""
     if not isinstance(request_id, str) or not request_id.strip():
         raise ValueError("A new request ID is required")
     lang = normalize_lang(lang)
+    if verify:
+        if restore or groups is not None or targets is not None:
+            raise ValueError("Select only the existing backup manifest to verify.")
+        def t(zh, en):
+            return en if lang == "en" else zh
+        item = _item(
+            "cache_verify", t("校验已有缓存备份", "Verify an existing shader cache backup"),
+            t("核对选定清单和备份文件的大小及 SHA-256。", "Check file sizes and SHA-256 against the selected manifest."),
+            [t("只选择你自己保存的 manifest.json。", "Choose your own saved manifest.json."),
+             t("逐项检查备份，区分缺失、已有和冲突的目标文件。", "Check each copy and distinguish missing, matching and conflicting files.")],
+            t("只读，不清理、不恢复、不生成恢复令牌。", "Read only. No cleanup, restore or restore token."),
+            t("核对不可用项和冲突项的数量。", "Review the unavailable and conflicting counts."),
+            t("没有更改文件。", "No files change."), kind="check", allow_write=False)
+        return new_plan([item], [], lang, request_id, purpose=item["id"])
+    if targets is not None:
+        if groups is not None or restore:
+            raise ValueError("Select groups or exact targets for cleanup. Restore uses the manifest.")
+        targets, groups = selected_targets(targets)
+    if groups is None:
+        groups = ("DirectX",)
     item = _cache_item([] if restore else normalize_groups(groups), lang, restore=restore,
-                       requested=True, allow_write=allow_write is True)
+                       requested=True, allow_write=allow_write is True, targets=targets)
     tasks = [_prepare_cache(lang, restore=restore)] if item["allow_write"] else []
     return new_plan([item], tasks, lang, request_id, purpose=item["id"])
 
@@ -202,17 +223,54 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
                                 manual_reason=t("只有你能确认当时使用了哪些功能。", "Only you can verify which features were active.")))
         return bool(details)
 
+    if scope.get("network"):
+        from scripts.network_advice import SITES
+        details = _dict(report.get("network"))
+        region = details.get("region")
+        if caps.get("network_check") is True and region in SITES and not details.get("check"):
+            site = SITES[region]
+            agent.append(_item(
+                "network_check", t("检查官网连接", "Check the official website connection"),
+                t(f"仅检查 {site} 的域名解析和一次 TCP 443 连接。", f"Check DNS and one TCP 443 connection to {site} only."),
+                [t(f"仅解析 {site}，向公网地址发起一次 TCP 443 连接。", f"Resolve {site} only and connect once to a public address on TCP 443.")],
+                t("域名解析服务和目标网站可看到正常连接信息。不发送日志、账号或网页请求。",
+                  "DNS and website providers can see ordinary connection metadata. No logs, accounts or web requests are sent."),
+                t("结果仅反映官网可达性，不能衡量游戏内延迟。", "This does not measure in-game latency."),
+                t("不修改设置。", "No settings are changed."), region=region, kind="check", individual=True))
+        manual.append(_item(
+            "network_context", t("核对当时的网络情况", "Review the connection at the time"),
+            analysis["cause"], [analysis["direction"],
+            t("核对所选区服当时是否维护，保留脱敏错误码。", "Check maintenance for your region and note the redacted error code.")],
+            t("不修改 DNS、代理或系统安全设置。", "Leave DNS, proxy and security settings unchanged."),
+            t("对照同一时段其他应用和游戏的表现。", "Compare other apps over the same interval."),
+            t("没有更改设置。", "No change to undo."),
+            manual_reason=t("需要你核对当时使用的区服和连接方式。", "Only you can identify the region and connection used.")))
+        check_feature(network=True)
+        return finish()
     if scope.get("performance"):
         if caps.get("diagnostics") is True and not report.get("monitoring") and not _dict(report.get("deep_profile")).get("enabled"):
-            agent.append(_item(
-                "monitor_check", t("观察两分钟的系统负载", "Observe system load for two minutes"),
-                t("卡顿可能很短，需要对照连续读数。", "A time series can show brief changes in load."),
-                [t("你准备好后再确认。在你正常游玩时，约每两秒查看 CPU、内存、显卡和磁盘。",
-                   "Confirm when ready. Check CPU, memory, GPU and disk about every two seconds during normal play.")],
-                t("采样会占用少量资源，120 秒后停止。不启动游戏，不记录逐帧画面。",
-                  "Sampling adds some load and stops after 120 seconds. No game launch or frame capture."),
-                t("对照实际卡顿时间。内置计数器无法测量游戏帧率。", "Match the stutter time. System counters do not measure game FPS."),
-                t("可以随时取消，不保存原始记录。", "Cancel at any time. No raw trace is saved."), seconds=120, kind="check"))
+            source = caps.get("monitor_source", "windows")
+            if source in ("lhm", "ohm") and caps.get("sensor_read") is True:
+                name = "LibreHardwareMonitor" if source == "lhm" else "OpenHardwareMonitor"
+                agent.append(_item(
+                    "monitor_check", t(f"从已运行的 {name} 读取两分钟传感器数据", f"Read sensors from running {name} for two minutes"),
+                    t("对照负载、温度、频率和功耗。", "Compare load, temperatures, clocks and power."),
+                    [t("仅通过本机 WMI 每约两秒读取一次可用传感器。不启动软件，不安装驱动。",
+                       "Read available local WMI sensors about every two seconds. No software starts or driver installation.")],
+                    t("无法获取游戏逐帧数据。缺少传感器的项目会跳过。", "No game frame timing. Missing sensors are skipped."),
+                    t("按同一时刻核对温度和频率。", "Check temperatures and clocks at matching times."),
+                    t("可随时取消，不保存原始记录。", "Cancel at any time. No raw recordings are saved."),
+                    seconds=120, kind="check", sensor_source=source, individual=True))
+            elif source == "windows":
+                agent.append(_item(
+                    "monitor_check", t("观察两分钟的系统负载", "Observe system load for two minutes"),
+                    t("卡顿可能很短，需要对照连续读数。", "A time series can show brief changes in load."),
+                    [t("你准备好后再确认。在你正常游玩时，约每两秒查看 CPU、内存、显卡和磁盘。",
+                       "Confirm when ready. Check CPU, memory, GPU and disk about every two seconds during normal play.")],
+                    t("采样会占用少量资源，120 秒后停止。不启动游戏，不记录逐帧画面。",
+                      "Sampling adds some load and stops after 120 seconds. No game launch or frame capture."),
+                    t("对照实际卡顿时间。内置计数器无法测量游戏帧率、温度和功耗。", "Match the stutter time. System counters do not measure game FPS, temperatures or power."),
+                    t("可以随时取消，不保存原始记录。", "Cancel at any time. No raw trace is saved."), seconds=120, kind="check"))
         shadows = scope.get("performance_step") == "shadow_down"
         manual.append(_item(
             "performance_check", t("只降低一档阴影质量", "Lower shadows by one step") if shadows else
@@ -290,13 +348,12 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
             no_undo, kind="check",
         ))
     if "cache_clean" in by_id and "cache_clean" not in excluded and caps.get("cache_preview") is True:
-        groups = ["DirectX"]
-        target = driver_target(incident)
-        if target:
-            groups.append({"nvidia": "NVIDIA", "amd": "AMD", "intel": "Intel"}[target[1]])
-        agent.append(_cache_item(groups, lang, allow_write=caps.get("cache_apply") is True))
-        if caps.get("cache_apply") is True:
-            manual.append(_prepare_cache(lang))
+        keys = cache_targets(incident)
+        if keys:
+            keys, groups = selected_targets(keys)
+            agent.append(_cache_item(groups, lang, targets=keys, allow_write=caps.get("cache_apply") is True))
+            if caps.get("cache_apply") is True:
+                manual.append(_prepare_cache(lang))
     if loading and "sfc_scan" in by_id:
         may_verify = caps.get("sfc_verify") is True
         dlls = ", ".join(missing_system_dlls(incident))
@@ -394,6 +451,7 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
             t("客户端可能下载或替换文件。", "The client may download or replace files."), retest,
             t("没有通用撤销功能，若问题加重请保留结果并联系渠道客服。", "No universal undo. Keep the result and contact launcher support if symptoms worsen."),
             manual_reason=t("游戏文件只能通过你的官方客户端操作。", "Only your official client should manage game files."),
+            launcher="steam" if steam else "official" if discovery.get("install_dir") else "unknown",
         ))
     if "resource_manage" in by_id:
         manual.append(_item(

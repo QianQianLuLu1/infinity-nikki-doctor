@@ -1,6 +1,6 @@
 # Nikki Doctor · 暖暖诊所｜诊断、缓存与复测数据格式
 
-0.7.0 保留 `m2.v1` 与 `m1.clean.v1`。对比文件升级为 `diagnosis_summary.v2`，读取 v1 时在内存中补上空历史和空性能指标。旧报告、历史摘要及快照均不能授权。
+0.8.0 保留 `m2.v1` 与 `m1.clean.v1`。对比文件升级为 `diagnosis_summary.v2`，读取 v1 时在内存中补上空历史和空性能指标。旧报告、历史摘要及快照均不能授权。
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
@@ -14,7 +14,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `schema_version` | string | 固定 `"m2.v1"`（保留历史字段，向后兼容） |
-| `skill_version` | string | 固定 `"0.7.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
+| `skill_version` | string | 固定 `"0.8.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
 | `analysis` | object | 本次判断，字段见下文 |
 | `repair_plan` | object | 默认提供两类清单，与是否传入 `--emit-actions` 无关 |
 | `mode` | string | 固定 `"M2_READ_ONLY"` |
@@ -40,7 +40,7 @@
 | `guide_cards` | array | 官方/技术引导步骤卡列表，见 §2.6 |
 | `official_known_issues` | array | 来自 `assets/official_known_issues.json` 的内置版本化官方已知问题目录，见 §2.7；**最新是否有新增已知问题以 `official_verification` 联网核验结果为准** |
 | `probes` | array | 检查记录 `{name, status, elapsed_ms, note}`。状态包括 `ok`、`partial`、`not_found`、`unavailable`、`error`、`timeout`、`skipped`。区分未找到记录、无法取得读数和按分支跳过 |
-| `scope_notice` | object | `{covered, not_covered}` 明确当前已实现范围与未覆盖项（含脚本自身不联网、`_XYP_` 不解密、内核 ETW 未做、`.dmp` 仅结构解析、联网检索由执行 Agent 完成后经 `--official-snapshot` 传入等说明） |
+| `scope_notice` | object | `{covered, not_covered}` 明确当前已实现范围与未覆盖项（含基础诊断离线、`_XYP_` 不解密、内核 ETW 未做、`.dmp` 仅结构解析、联网检索由执行 Agent 完成后经 `--official-snapshot` 传入等说明） |
 | `runtime_libs` | object | `{available, status, vc_runtime, dotnet, system_dlls[], missing_critical[], note, ...}`。只读检查运行库和系统 DLL |
 | `game_config` | object | `{available, read_only: true, psoversion, user_settings, user_engine_ini, warnings[], note, ...}`；详见下方 `.ini` 结构说明 |
 | `deep_profile` | object | `{enabled, status, duration_sec, sample_count, counters[], findings[], note}`；CIM 计数器统计（无管理员、不加载内核驱动、不落盘 ETL） |
@@ -67,7 +67,7 @@
 
 - `analysis` 含 `cause`、`confidence`（high / medium / low）、`basis[]`、`factors[]`、`limitations[]`、`direction`、`incident_at`、`status`（likely / historical / insufficient / observed / reported）、`dimension`、`rule_ids[]` 和 `scope`。后两项限定能用于本次处理的实际报错、适配器和显存样本。`reported` 表示根据玩家反馈暂未复现，不能由此判定问题已修复。用户提供的时间存于 `input.incident_at`。
 - `crash_evidence.incident_records[]` 保留各来源事件的时间与对应规则。专业模式全窗口分类和单次故障可能不同。直接签名优先于全局评分。
-- `repair_plan.v2` 含 `purpose`（`diagnosis`、`cache_clean`、`cache_restore`、`quality`）、`plan_id`、`status`、`agent[]`、`manual[]`、`approval_prompt`、`approval_example`。条目包括 `code`、`id`、`title`、`kind`、`why`、`steps[]`、`impact`、`risk`、`verify[]`、`rollback[]`、`manual_reason`、`status`、`result`。无支持证据时可为空。A/U 编号仅在所示清单内有效。`context_id`、`state_id` 只能辅助校验本轮状态，不能从报告中恢复授权。旧版仅供查阅。真实改变缓存文件时在结果项标记 `files_changed=true`。
+- `repair_plan.v2` 含 `purpose`（`diagnosis`、`cache_clean`、`cache_restore`、`cache_verify`、`quality`）、`plan_id`、`status`、`agent[]`、`manual[]`、`approval_prompt`、`approval_example`。条目包括 `code`、`id`、`title`、`kind`、`why`、`steps[]`、`impact`、`risk`、`verify[]`、`rollback[]`、`manual_reason`、`status`、`result`。无支持证据时可为空。A/U 编号仅在所示清单内有效。`context_id`、`state_id` 只能辅助校验本轮状态，不能从报告中恢复授权。旧版仅供查阅。真实改变缓存文件时在结果项标记 `files_changed=true`。
 - 复核或结果版可附 `follow_up`（`summary`、`next_step`）。初始诊断的 `write_policy` 始终描述采集阶段。执行进度由当前对话管理，仅把实际结论写到相应 A 编号下。不能从导入文件恢复授权。
 
 #### 2.1 `pagefile` 与 `adapters[]`
@@ -91,7 +91,7 @@
 - `evidence_available`、`corroborated_signature_count`、`window_minutes`、`sources_summary`（含 `_XYP_` 观测 `obfuscated_log_observed`/`obfuscated_line_ratio`）。
 - `signatures[]`：`{rule_id, category, title, evidence_level, weight, source_link_key, total_count, first_seen_utc, last_seen_utc, source_types[], source_labels[], sources_detail[], excerpts[], corroborated, source_link_url}`。
 - `adapter_runtime_info`（UE `LogD3D12RHI` 真实显存/驱动/构建日期）、`memory_budget`（`local_used_mb`/`local_budget_mb` 等）与 `vram_over_subscription`。
-- `driver_comparison` / `driver_changed_since_log`：`{driver_changed_since_log, comparison_basis, log_driver_version, log_driver_tail, current_wmi_driver_version, current_driver_tail, note}`，按末两段版本号比对；`true` 表示日志生成之后驱动版本已变化，不等于新驱动导致旧崩溃。
+- `driver_comparison` / `driver_changed_since_log`：`{driver_changed_since_log, comparison_basis, log_driver_version, log_driver_tail, current_wmi_driver_version, current_driver_tail, note}`，核对同一显卡的厂商编号及已核实的编号映射，tail 字段仅为兼容旧版保留；`true` 表示日志生成之后驱动版本已变化，不等于新驱动导致旧崩溃。
 - `crash_context_insights.rhi_summary.multi_driver_recurrence`：跨多个不同显卡驱动版本仍复现的标记（为 `true` 时候选动作不再生成驱动重装项）。
 - `timeline[]`、`clusters[]`、`official_issue_matches[]`（`fixed_in_version_notes` 与 `acknowledged_in_statement`，后者 `fixed_in_version` 恒 `null`，报告显示“无（原文未标修复版本）”）、`symptom_hints_matched[]`、`dumps_metadata`、`privacy_and_time_notes[]`。
 - `dumps_metadata` 统计转储文件的数量、大小与时间。`dumps_metadata.structure` 单列有界结构解析的状态、结果及拒绝原因，不含转储内存和线程上下文。
@@ -184,23 +184,36 @@
 | `2` | 参数、路径安全或快照文件结构校验失败（导出路径需用已发现的游戏目录复核） | 空 | `参数校验失败：...` |
 | `3` | 未预期的致命内部错误或文件写入异常 | 空（不输出半截内容） | 经脱敏的错误摘要 |
 
+### 0.8.0 附加诊断字段
+
+| 字段 | 读取规则 |
+|---|---|
+| `network` | 仅网络分支。`region` 为 `cn`、`global` 或空。`near` 为同期 `wifi`、`dns_cn` 或 `dns_global` 计数，另见 `events_available`、`incomplete`。仅单项获批后产生 `check`，含 `region`、`dns`、`tcp`、`elapsed_ms`，无 IP、网络名称或原文 |
+| `stability_history` | `whea.corrected` 和 `whea.severe` 为所读事件中的计数。`memory` 为 90 天内最近一次 Windows 内存诊断摘要，跟本轮 `observations.stability` 分开 |
+| `knowledge` | 分诊开启的故障报告按需显示 `drivers`、`versions`、`public`、`personal`、`refresh`。来源、时间与适用条件见[版本与案例](network_and_cases.md)。系统异常时隐藏。历史导出及客服草稿不包含案例 |
+| `monitoring` | 新增 `lhm`、`ohm` 和 `lhm_csv` 来源，`metrics.gpu_busy_ms` 为 PresentMon 指标。多份记录存在绝对时间时，`analysis.scope.trace_overlap_s` 为共同覆盖区间秒数，各来源保持独立 |
+
+`--case-summary` 每次最多选择 8 份不同的脱敏摘要。`--region` 只用于网络三分支。`--stability` 只填玩家已确认的枚举值。`--monitor-source windows|lhm|ohm` 与 `--monitor-seconds` 同用，CLI 主动指定即开始读取，宿主代操作需另获批准。主动网络检查没有诊断 CLI 开关。主接口和双重确认示例见[动作契约](m4_actions.md)。
+
 ## 二、缓存清理命令 `scripts/clean_cache.py`（M1 独立 CLI）
 
-清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.7.0"`。
+清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.8.0"`。
 
 ### 1. 子命令与参数契约
-- `plan`：`--groups`（`DirectX,NVIDIA,AMD,Intel` 逗号子集，默认全部）。三个子命令均支持 `--format`（默认 `markdown` 或 `json`），可用 `--output` 导出脱敏 Markdown、`--force` 确认覆盖。仅本机调试 JSON 且不导出才可用 `--no-redact`。预览只读扫描，输出 `CLEAN-` 确认令牌。
+- `plan` 与 `apply` 可使用 `--targets` 精确选择允许的目录编号，不能同时使用 `--groups`。恢复范围来自清单，不接受上述参数。
+- `verify` 只接受 `--manifest` 和可选 `--format markdown|json`。只读，不发令牌，不导出，不查询游戏进程。返回 `status=verified|unavailable`、`total_files`、`would_restore`、`already_ok`、`conflict_count`、`unavailable_count`、`per_target`。结构无效退出 2，有不可用项退出 4。已有冲突文件保留，完整性通过不代表可以覆盖它。
+- `plan`：`--groups`（`DirectX,NVIDIA,AMD,Intel` 逗号子集，默认全部）。`plan`、`apply`、`rollback` 均支持 `--format`（默认 `markdown` 或 `json`），可用 `--output` 导出脱敏 Markdown、`--force` 确认覆盖。仅本机调试 JSON 且不导出才可用 `--no-redact`。预览只读扫描，输出 `CLEAN-` 确认令牌。
 - `apply`：必填 `--backup-dir`（已存在的普通非链接安全父目录）与 `--confirm-token`（匹配实时重算的 `CLEAN-` 令牌）。另支持 `--groups`、`--format`、`--output`、`--force`。
 - `rollback`：必填 `--manifest`。**不传 `--confirm-token` 时为只读预览**（输出 `restore_token`，`RESTORE-...`）；带匹配 `--confirm-token` 时执行纯增量恢复。
 
 ### 2. 清理与回滚 JSON 关键字段
-三种操作的 JSON 结果都包含 `schema_version`、`skill_version`、`action`、`generated_at_utc`、`game_process_check`、`exit_code` 和 `redaction`。其余字段按阶段读取。
+`plan`、`apply`、`rollback` 的 JSON 结果都包含 `schema_version`、`skill_version`、`action`、`generated_at_utc`、`game_process_check`、`exit_code` 和 `redaction`。其余字段按阶段读取。
 
 | 阶段 | 可用字段与含义 |
 |---|---|
 | `plan` | `dry_run=true`、`write_performed=false`。包含 `local_appdata`、`groups`、`targets[]`、`total_files`、`total_bytes`、`required_backup_space_bytes`、`scan_degraded` 和 `confirm_token`。默认对本机路径脱敏 |
 | `apply` 早期结束 | `status=noop` 表示当前无文件可清，`clean_result=null`。`status=backup_failed` 时检查 `error` 和 `backup_created`，未进入删除阶段 |
-| `apply` 备份通过后 | `backup_summary` 记录 `backed_up_files`、`backed_up_bytes` 和 `status=verified`。`clean_result` 记录实际删除、保留与回滚结果。状态可为 `ok`、`partial`、`aborted_rolled_back` 或 `aborted_rollback_incomplete` |
+| `apply` 备份通过后 | `backup_summary` 记录 `backed_up_files`、`backed_up_bytes` 和 `status=verified`。`clean_result` 记录实际删除、保留与回滚结果。状态可为 `ok`、`partial`、`process_recheck_failed`、`aborted_rolled_back` 或 `aborted_rollback_incomplete`。进程复查失败时保留备份和全部源文件，退出 4。已回滚时 `freed_bytes` 为 0，回滚不完整时为 null |
 | `rollback` 预览 | `mode=preview`、`dry_run=true`、`write_performed=false`。查看 `restore_token`、`would_restore`、`already_ok`、`conflict_count`、`unavailable_count`、`can_execute` 和 `per_target[]`。预览不返回执行状态 `status` |
 | `rollback` 执行 | `mode=execute`、`dry_run=false`，`status` 为 `ok` 或 `partial`。`restored_count` 大于 0 时 `write_performed=true`。`already_ok` 统计相同文件，`conflict_count` 统计保留的冲突，`failed_count` 统计失败项 |
 
@@ -231,8 +244,9 @@
 | 入口 | 数据与边界 |
 |---|---|
 | `scripts.quality_advice.quality_delivery` | `quality.v1`，`mode=quality`。`input` 含目标、分辨率、帧率、显存，`quality_advice` 含 `goal`、`settings` 和 `ray_tracing`。只有手动项。默认对话回复，按需导出 HTML |
-| `scripts.report_decision.cache_delivery` | `cache_task.v1`，`mode=cache`。只生成清理或恢复清单，不探测设备或访问缓存。实际预览、清理与恢复使用 `m1.clean.v1` |
+| `scripts.report_decision.cache_delivery` | `cache_task.v1`，`mode=cache`。只生成清理、校验或恢复清单，不探测设备或访问缓存。实际预览、清理、校验与恢复使用 `m1.clean.v1` |
 | `prepare_delivery` | `observations` 可含 `monitor`、`stability`、`software`。`monitor_samples` 接受同一来源 1–300 组带时区读数。`test` 转成规范化 `test_info`。`previous` 只接收脱敏摘要，用于对比和筛选新的建议 |
+| `network_delivery` | 单独批准 `network_check` 后，按原区服执行一次官网检查。返回 `network.check`，含 `region`、`dns`、`tcp`、`elapsed_ms`。连接未成功时本项标为 `failed`，不重试 |
 | `monitor_delivery` | 本轮唯一的 `monitor_check` 经批准并进入运行状态后才可调用，直接返回原编号的监测结果 |
 | `retest_delivery` | `mode=feedback`，同一对话中只有新反馈时使用，传入上轮报告和实际 `test`，其中 `test_at` 须晚于上次诊断且不晚于当前时间，`outcome` 须为实际复测结果。不重新采集或继承上轮操作 |
 | `result_delivery` | 同一方案原编号下的结果，清除之前的复测结论，可重新传入 `test` 和 `previous`。`comparison` 含 `summary`、`details[]`、`limitations[]`、`rounds[]` 和 `comparable` |

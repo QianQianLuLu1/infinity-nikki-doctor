@@ -7,6 +7,7 @@ reads state from an old report. Agent additions are plain text, never operation 
 from __future__ import annotations
 
 import re
+from threading import Lock
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -27,7 +28,7 @@ def ensure_decision(report: dict, lang: str | None = None) -> dict:
     plan = data.get("repair_plan")
     if isinstance(plan, dict) and plan.get("purpose") == "quality":
         return data
-    if isinstance(plan, dict) and plan.get("purpose") in ("cache_clean", "cache_restore"):
+    if isinstance(plan, dict) and plan.get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         data["analysis"] = _cache_assessment(plan, code)
         return data
     if not isinstance(data.get("analysis"), dict) or not data["analysis"].get("cause"):
@@ -44,12 +45,13 @@ def safety_context(data):
     """A system stop also overrides generic testing instructions in the technical view."""
     scope = data["analysis"].get("scope") or {}
     if not (scope.get("system_stop") or scope.get("fatal_hardware_error")):
-        if scope.get("performance"):
+        if scope.get("performance") or scope.get("network"):
             data["top_reasons"] = []
             data["guide_cards"] = []
             data["advice_summary"] = {"immediate": [data["analysis"]["direction"]],
                                       "needs_confirmation": [], "official": []}
         return data
+    data.pop("knowledge", None)
     notice = ("Pause game tests. Contact device support and review existing records only."
               if data.get("lang") == "en" else "请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。")
     en = data.get("lang") == "en"
@@ -117,7 +119,7 @@ def _cache_assessment(plan: dict, lang: str) -> dict:
 
     item = plan["agent"][0]
     restore = plan["purpose"] == "cache_restore"
-    scope = (", " if lang == "en" else "、").join(item.get("groups") or [])
+    scope = (", " if lang == "en" else "、").join(item.get("targets") or item.get("groups") or [])
     why = (t("只恢复缺失的文件，保留已经存在的文件。", "Only missing files can be restored. Existing files are kept.")
            if restore else t(f"本次只涉及 {scope} 的通用缓存，不会修改游戏文件。",
                             f"Only the shared {scope} caches are in scope. Game files are untouched."))
@@ -125,6 +127,11 @@ def _cache_assessment(plan: dict, lang: str) -> dict:
         why = t("当前只能查看缓存信息，不会改动文件。", "Only a read-only check is available. No files will change.")
     state = item.get("status")
     code = item["code"]
+    if plan["purpose"] == "cache_verify":
+        message = (t(f"选定自己的备份清单，回到对话发送「执行 {code}」。",
+                     f'Select your own manifest and send “Run {code}” in chat.') if state == "pending" else
+                   t("请查看下方校验结果。", "Review the verification result below."))
+        return {"status": "task", "cause": item["title"], "basis": [item["why"]], "direction": message, "rule_ids": []}
     direction = t(f"请保存进度，退出游戏和启动器。回到对话发送「执行 {code}」，先查看文件清单。",
                   f"Save your progress and close the game and launcher. Send “Run {code}” in chat to see the file list.")
     if state == "waiting_confirmation":
@@ -136,9 +143,9 @@ def _cache_assessment(plan: dict, lang: str) -> dict:
     return {"status": "task", "cause": item["title"], "basis": [why], "rule_ids": [], "direction": direction}
 
 
-def cache_delivery(request_id, *, groups=("DirectX",), restore=False, lang="zh-CN", allow_write=True):
+def cache_delivery(request_id, *, groups=None, targets=None, restore=False, verify=False, lang="zh-CN", allow_write=True):
     """Build a standalone request. Never read cache files or launch diagnostics."""
-    plan = build_cache_plan(request_id, groups=groups, restore=restore, lang=lang, allow_write=allow_write)
+    plan = build_cache_plan(request_id, groups=groups, targets=targets, restore=restore, verify=verify, lang=lang, allow_write=allow_write)
     return ensure_decision({"lang": plan["lang"], "repair_plan": plan, "redaction": {"applied": True},
                             "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             "schema_version": "cache_task.v1", "mode": "cache", "skill_version": SKILL_VERSION})
@@ -159,10 +166,51 @@ def _check_input(report: dict) -> None:
         raise ValueError("只允许使用已脱敏的诊断结果")
 
 
+# A host must pin the latest round. Also reject replay and races inside a running
+# process. No player details, replies, report text or permissions are persisted.
+_DISPATCH_LOCK = Lock()
+_DISPATCHED: set[str] = set()
+
+
+def _claim_dispatch(plan_id):
+    from scripts.actions_approval import ApprovalError
+    with _DISPATCH_LOCK:
+        if plan_id in _DISPATCHED:
+            raise ApprovalError("这次授权已使用。再次检查需要新的清单和确认。")
+        _DISPATCHED.add(plan_id)
+
+
+def network_delivery(report, running, *, current_plan_id):
+    """Only a pinned proposal and a fresh, separately approved action can call the helper."""
+    from scripts import actions_approval as gate
+    from scripts.collect_win_cim import check_official_connection
+    from scripts.network_advice import public_check, check_text
+
+    _check_input(report)
+    item = gate.active_network(running, presented=report["repair_plan"], current_plan_id=current_plan_id)
+    incident = (report.get("input") or {}).get("incident_at")
+    scope = build_analysis(report, incident_at=incident)["scope"]
+    region = (report.get("network") or {}).get("region")
+    if (scope.get("system_stop") or scope.get("fatal_hardware_error") or not scope.get("network")
+            or item["region"] != region or report["network"].get("check")):
+        raise gate.ApprovalError("检查范围变化，请重新列出本轮网络检查")
+    _claim_dispatch(current_plan_id)
+    public = public_check(check_official_connection(region), region)
+    status = "succeeded" if public["tcp"] == "ok" else "failed"
+    finished = gate.record_result(running, item["code"], status, check_text(public, report.get("lang") == "en"),
+                                  current_plan_id=current_plan_id)
+    result = result_delivery(report, finished)
+    result["network"] = dict(report["network"], check=public)
+    result["analysis"] = build_analysis(result, incident_at=incident)
+    if result.get("support_bundle"):
+        result["support_bundle"] = build_support_bundle(result)
+    return result
+
+
 def monitor_delivery(report, running, *, current_plan_id):
     """The host passes its current, pinned in-memory round after approval and start_next."""
     from scripts import actions_approval as gate
-    from scripts.collect_monitor import collect_live
+    from scripts.collect_monitor import collect_live, collect_sensors
 
     _check_input(report)
     item = gate.active_monitor(running, presented=report["repair_plan"], current_plan_id=current_plan_id)
@@ -170,9 +218,14 @@ def monitor_delivery(report, running, *, current_plan_id):
     scope = analysis["scope"]
     if scope.get("system_stop") or scope.get("fatal_hardware_error") or not scope.get("performance"):
         raise gate.ApprovalError("暂停采样，重新核对当前情况")
-    trace = collect_live(item["seconds"])
+    source = item.get("sensor_source")
+    _claim_dispatch(current_plan_id)
+    trace = (collect_sensors(source, item["seconds"], incident_at=(report.get("input") or {}).get("incident_at"))
+             if source else collect_live(item["seconds"]))
     count = trace["sample_count"]
     message = (f"Received {count} system samples." if report.get("lang") == "en" else f"获得 {count} 组系统读数。")
+    if source:
+        message = (f"Received {count} sensor samples." if report.get("lang") == "en" else f"获得 {count} 组传感器读数。")
     finished = gate.record_result(running, item["code"], "succeeded" if count else "failed",
                                   message, current_plan_id=current_plan_id)
     result = result_delivery(report, finished)
@@ -276,19 +329,47 @@ def retest_delivery(report, *, test, observations=None, monitor_samples=None):
     return result
 
 
+def _update_references(data, previous):
+    if "knowledge" not in data:
+        return
+    from scripts.knowledge import knowledge_for
+    current, prior = data.get("test_info") or {}, previous.get("test_info") or {}
+    if current.get("game_version") != prior.get("game_version"):
+        # A match on a previous build is no longer applicable.
+        from scripts.parse_references import review_references
+        review = review_references(None, data.get("official_verification") or {},
+                                   branch=(data.get("triage") or {}).get("branch"),
+                                   game_version=current.get("game_version"))
+        review["sources"] = [row for row in (data.get("reference_review") or {}).get("sources", [])
+                             if not row.get("game_version")]
+        data["reference_review"] = review
+    elif current.get("scenario") == prior.get("scenario"):
+        return
+    data["knowledge"] = knowledge_for(data)
+
+
 def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: dict | None = None,
                      exclude_ids=(), follow_up: dict | None = None, observations: dict | None = None,
                      test: dict | None = None, previous: dict | None = None,
-                     monitor_samples: list | None = None) -> dict:
+                     monitor_samples: list | None = None, monitor_source: str = "windows") -> dict:
     """Review a redacted CLI snapshot before presenting it. Rebuild, never inherit approval."""
+    if monitor_source not in ("windows", "lhm", "ohm"):
+        raise ValueError("未知的监测来源")
+    if capabilities is not None:
+        capabilities = dict(capabilities, monitor_source=monitor_source)
+    if monitor_source != "windows" and ((capabilities or {}).get("sensor_read") is not True
+                                        or capabilities.get("diagnostics") is not True):
+        raise ValueError("宿主缺少本机传感器读取权限")
     _check_input(report)
     data = dict(report)
     if data.get("mode") == "quality" or (data.get("repair_plan") or {}).get("purpose") == "quality":
         raise ValueError("请用 quality_delivery 更新画质建议，独立咨询不提供故障操作授权")
-    if (data.get("repair_plan") or {}).get("purpose") in ("cache_clean", "cache_restore"):
+    if (data.get("repair_plan") or {}).get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         raise ValueError("请用 cache_delivery 创建本轮缓存清单，不能从旧报告恢复授权")
     if observations is not None or "observations" in data:
         data["observations"] = normalize_observations(observations if observations is not None else data["observations"])
+        if (report.get("analysis") or {}).get("scope", {}).get("system_stop"):
+            data["input"] = dict(data.get("input") or {}, system_stop=True)
     if monitor_samples is not None:
         from scripts.collect_monitor import summarize_observations
         from scripts.player_context import SOURCES
@@ -326,6 +407,7 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
         data.pop("comparison", None)
         data.pop("prior_rounds", None)
     data = prioritize_retest(data, previous)
+    _update_references(data, report)
     if data.get("support_bundle"):
         data["support_bundle"] = build_support_bundle(data)
     return safety_context(align_graphics_advice(data))
@@ -364,4 +446,5 @@ def result_delivery(report: dict, finished_plan: dict, *, follow_up: dict | None
         data["follow_up"] = {key: _note(follow_up[key]) for key in ("summary", "next_step")}
     if data.get("support_bundle"):
         data["support_bundle"] = build_support_bundle(data)
+    _update_references(data, report)
     return ensure_decision(data)

@@ -13,7 +13,7 @@
 使用 `scripts/actions_approval.py` 的纯函数，重新出具故障清单时调用 `prepare_delivery`，单独处理缓存时调用 `cache_delivery` 生成新的轮次标识。展示后在当前会话保留原始 `report`、展示时的 `current_plan_id` 和最新返回的 `plan`。摘要校验用于发现状态或计划变化，用户身份与批准上下文只能由宿主核实。不得信任文件自报的授权状态。不要将进度写成自动加载的历史。丢失上下文后须重新展示清单。
 
 1. 在对话中列出本轮适用的 A、U 编号和操作内容，按需附 HTML。只有实际执行 A 项（包括额外检查、采样和 M1 预览）前才需要本轮授权。没有 A 项时无需请求执行。可以继续解释已有证据、回答问题和整理建议。
-2. 只接受展示后用户本人的独立回复。按 `repair_plan.v2` 核对全文。**执行 A1** 或 **执行 A1、A3** 只批准指定编号。**执行全部 A 项** 批准本轮全部 A 项。英文用 `Run A1`、`Run A1, A3` 或 `Run all AI actions`。旧版只供查阅，需要操作时重新生成清单，不承接旧确认语。直接把原文传给校验函数，不能提取子串、补齐编号或替用户改写。引用、否定、含糊同意、未知编号、U 编号、重复编号和历史消息均不授权。用户取消时立即停止后续操作。
+2. 只接受展示后用户本人的独立回复。按 `repair_plan.v2` 核对全文。**执行 A1** 或 **执行 A1、A3** 只批准指定编号。**执行全部 A 项** 批准本轮允许批量处理的 A 项。官网连接与本机传感器必须单列且仅接受当前项的精确单项确认语。英文用 `Run A1`、`Run A1, A3` 或 `Run all AI actions`。旧版只供查阅，需要操作时重新生成清单，不承接旧确认语。直接把原文传给校验函数，不能提取子串、补齐编号或替用户改写。引用、否定、含糊同意、未知编号、U 编号、重复编号和历史消息均不授权。用户取消时立即停止后续操作。
 3. 宿主以最新返回值为准。仅在预期转换成功后处理唯一的 running 项。按报告顺序操作，不并行、不添加项目、不跨过未满足的前提。逐项说明编号、动作、真实结果、影响与下一步。失败或取消后不执行剩余项。变更范围、参数、风险或环境时重新列出方案并取得确认。
 4. 不要把用户先前批准的某项静默换成新操作。`ApprovalError` 时不发起操作。若编号不清，提示用户按有效编号重新回复。若复测尚未完成，等待用户。若清单变更，保留已经发生的结果，重新生成本轮待选项。
 
@@ -33,10 +33,12 @@ row = next(item for item in plan["agent"] if item["status"] == "running")
 
 | operation | 宿主动作与完成条件 |
 |---|---|
-| `monitor_check` | 仅在本轮清单单列这项检查、玩家已准备好并明确批准后，按下方流程观察 120 秒系统负载。若出现系统严重异常就停止，不启动游戏或其他工具 |
+| `network_check` | 仅在指定区服、宿主有 `network_check=True` 且玩家已单独批准后，按[网络排查](network_and_cases.md)调用 `network_delivery`，本轮到此结束，不再调用 `record_result` |
+| `monitor_check` | 仅在本轮清单单列这项检查、玩家已准备好并明确批准后，按下方流程观察约 120 秒的系统负载或选定的传感器读数。若出现系统严重异常就停止，不启动游戏或其他工具 |
 | `deep_check` | 仅调用 `scripts.collect_deep_sampler.collect_deep_profile(5)`，据实际计数器回报当前余量、换页和 GPU 峰值。无读数记为未完成。当前采样不能还原崩溃现场 |
 | `diagnostics_compare` | 收到本次故障的时间、时区和现象或玩家复测记录后，按原渠道与选项重新只读诊断，传入对应时间。只有本次故障时间时可核对历史记录，不能声称已复测。按分诊规范对齐前后记录，不再执行新报告提出的操作 |
 | `sfc_verify` | 已拥有管理员权限且系统 DLL 检查有依据时，宿主只使用 Windows 系统目录的 `sfc.exe /verifyonly`。不提权，不替换为修复参数。核对真实退出结果 |
+| `cache_verify` | 仅按本轮指定的清单执行只读 `verify`，用 `record_cache_result` 回填真实输出，不执行其他子命令 |
 | `cache_preview` / `restore_preview` | 独立 M1，按下节预览。仅当该项进入 `waiting_confirmation` 时请求二次确认 |
 | `cache_apply` / `cache_restore` | 只有第二次确认成功并满足 M1 全部条件后才可执行对应的写操作。禁止自行改删任何文件 |
 
@@ -55,7 +57,9 @@ if new_html_path:
     export_delivery(result, new_html_path, game_root=game_root, steam_libraries=steam_libraries)
 ```
 
-`monitor_delivery` 会检查本轮编号、原方案、运行状态和系统异常，再调用 Windows 计数器，并在原编号下回报样本数或失败。它已调用 `record_result` 及 `result_delivery`，本轮到此结束。不要再次调用、继续使用传入的旧 `plan` 或自动重试。未获批准、当前方案已变或玩家取消时不启动采样。运行中被中断则如实回报中止，不能把空数据当作低负载。
+`monitor_delivery` 会检查本轮编号、原方案、运行状态和系统异常，再调用 Windows 计数器或已获批的单一本机传感器来源，并在原编号下回报样本数或失败。它已调用 `record_result` 及 `result_delivery`，本轮到此结束。不要再次调用、继续使用传入的旧 `plan` 或自动重试。未获批准、当前方案已变或玩家取消时不启动采样。运行中被中断则如实回报中止，不能把空数据当作低负载。
+
+监测来源默认为 `windows`。读取已运行的 LibreHardwareMonitor 或 OpenHardwareMonitor 时，先用 `prepare_delivery(report, capabilities={"diagnostics": True, "sensor_read": True}, monitor_source="lhm")` 或 `monitor_source="ohm"` 列出来源、时长和范围。任何能力标记都不能替代本人批准。没有可用读数时只提示导入已有记录。官网和监测的每轮执行标识在进程内只能使用一次。跨进程及会话的授权仍由宿主核实。
 
 ### 缓存清理和恢复的二次确认
 
@@ -65,13 +69,15 @@ if new_html_path:
 from uuid import uuid4
 from scripts.report_decision import cache_delivery
 
-report = cache_delivery(uuid4().hex, groups=["DirectX"], allow_write=can_back_up_and_clean)
+report = cache_delivery(uuid4().hex, targets=["DirectX:D3DSCache"], allow_write=can_back_up_and_clean)
 ```
 
-1. 在 Skill 根目录运行 `python -B .\scripts\clean_cache.py plan --groups "<本项分组>" --format json` 预览清理，或用 `python -B .\scripts\clean_cache.py rollback --manifest "<本机清单>" --format json` 预览恢复。将占位符替换为获批分组或指定清单路径。预览无需确认令牌或导出文件。核对 `game_process_check`，只读预览可报告游戏运行中或状态未知。按 `references/m1_clean_safety.md` 在写入前确认游戏与启动器均已退出。
+1. 在 Skill 根目录运行 `python -B .\scripts\clean_cache.py plan --targets "<本项目录编号>" --format json` 预览清理，或用 `python -B .\scripts\clean_cache.py rollback --manifest "<本机清单>" --format json` 预览恢复。用本项 `targets` 中的目录编号以逗号连接。只有本轮明确选择完整分组且未指定目录编号时才用 `--groups`。恢复只用指定清单路径。预览无需确认令牌或导出文件。核对 `game_process_check`，只读预览可报告游戏运行中或状态未知。按 `references/m1_clean_safety.md` 在写入前确认游戏与启动器均已退出。
 2. 用实际 JSON 调用 `plan = gate.record_preview(plan, row["code"], preview, local_target=target, **scope)`。准备写入时，`target` 是本机核对过的备份父目录或恢复清单绝对路径，校验函数仅保留它与预览的联合摘要。展示脱敏摘要、目标、数量和风险。清理时说明体积、所需备份空间、拟用位置和重新编译影响，恢复时说明缺失、冲突和不可用项。只有 `waiting_confirmation` 时才展示返回的 `confirmation_prompt` 并等待本人答复，例如「确认清理缓存 A1」或「确认恢复缓存 A1」。只读、零项或预检失败时不再请求写入。
-3. 在 `waiting_confirmation` 状态调用 `plan = gate.confirm_preview(plan, second_reply, preview, local_target=target, **scope)`。确认语、分组、预览和本机目标须与展示时一致。成功后检查返回的 `running` 项及其 `operation`，用相同范围和本机令牌执行对应的 `apply` 或 `rollback`。令牌不写入交付报告。预览或目标改变时重新预览并确认，不直接使用 stderr 返回的令牌重试。
+3. 在 `waiting_confirmation` 状态调用 `plan = gate.confirm_preview(plan, second_reply, preview, local_target=target, **scope)`。确认语、目标编号、分组、预览和本机位置须与展示时一致。成功后检查返回的 `running` 项及其 `operation`，用相同范围和本机令牌执行对应的 `apply` 或 `rollback`。令牌不写入交付报告。预览或目标改变时重新预览并确认，不直接使用 stderr 返回的令牌重试。
 4. `plan = gate.record_cache_result(plan, row["code"], outcome, **scope)` 记录该次命令实际 JSON。删除中止会尝试自动回滚，核对 `clean_result.rollback_result` 是否仍有未恢复文件。未取得有效输出时用 record_result 报失败，说明能核实或尚不能核实的影响。禁止猜测已成功或删除失败时自行补删。
+
+只需核对现有备份时，用 `cache_delivery(uuid4().hex, verify=True)` 单独列出校验项。由宿主绑定玩家明确指定的清单，批准后只运行 `clean_cache.py verify --manifest "<本机清单>" --format json`。用 `gate.record_cache_result(plan, row["code"], outcome, **scope)` 记录检查结果，再用 `result_delivery` 交付。没有有效 JSON 时用 `record_result` 报失败。核对完整性不授权恢复。发生不可用项时停在校验结果，不用自动恢复替代。只有诊断中实际清除了文件，才提醒等待着色器重建后同场景复测，记录时长和是否复现。单独查看或校验到此结束。
 
 ### 结束与交付
 

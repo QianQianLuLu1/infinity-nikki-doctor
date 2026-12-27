@@ -81,6 +81,14 @@ def is_within(child: Path, parent: Path) -> bool:
         return False
 
 
+def local_path(raw: str) -> Path:
+    """Reject explicit network shares and device paths before the first filesystem lookup."""
+    path = Path(raw).expanduser()
+    if any(value.replace("\\", "/").startswith("//") for value in (raw, str(path))):
+        raise ValidationError("仅支持本机文件和目录，不接受共享路径或设备路径")
+    return path
+
+
 def validate_game_path(raw: str) -> Path:
     """Validate --game-path and normalize an X6Game folder to its install root."""
     if not isinstance(raw, str) or not raw.strip():
@@ -93,7 +101,7 @@ def validate_game_path(raw: str) -> Path:
         raise ValidationError(f"--game-path 被拒绝：{reason}")
 
     try:
-        resolved = Path(raw).expanduser().resolve()
+        resolved = local_path(raw).resolve()
     except (OSError, RuntimeError) as exc:
         raise ValidationError("--game-path 路径解析失败") from exc
 
@@ -136,13 +144,7 @@ def build_forbidden_output_roots(
     la = Path(local_appdata) if local_appdata else Path(
         os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))
     )
-    for sub in (
-        "D3DSCache",
-        "NVIDIA/DXCache",
-        "NVIDIA/VkCache",
-        "AMD/DXCache",
-        "Intel/ShaderCache",
-    ):
+    for sub in CLEAN_WHITELIST:
         _add(la / sub, "通用着色器缓存目录")
 
     system_root = Path(os.environ.get("SystemRoot", r"C:\Windows"))
@@ -167,9 +169,9 @@ def validate_output_target(
     if "\x00" in raw or _has_control_chars(raw):
         raise ValidationError("--output 不能包含控制字符")
 
-    candidate = Path(raw).expanduser()
+    candidate = local_path(raw)
     if fmt in ("summary", "monitor"):
-        if (is_protected_path(candidate)[0] or str(candidate).startswith(("\\\\", "//"))
+        if (is_protected_path(candidate)[0]
                 or any(":" in part for part in candidate.parts if part != candidate.anchor)
                 or ".." in candidate.parts):
             raise ValidationError("摘要请使用本机普通目录下的 JSON 文件")
@@ -209,8 +211,8 @@ def validate_output_target(
             raise ValidationError(f"--output 不能写入{label}内")
 
     if resolved.exists():
-        if not resolved.is_file():
-            raise ValidationError("--output 目标已存在且不是普通文件")
+        if not resolved.is_file() or resolved.lstat().st_nlink != 1 or is_reparse_or_link(candidate):
+            raise ValidationError("--output 已存在且不是独立的普通文件")
         if not force:
             if fmt == "summary":
                 raise ValidationError("摘要文件已存在，请指定新文件名，不会覆盖旧摘要")
@@ -259,6 +261,17 @@ def validate_deep_seconds(value: int | str | None) -> int:
 # ---------------------------------------------------------------------------
 
 _REPARSE_POINT_FLAG = 0x400
+
+# target_rel_posix -> (target_key, group, human_name)
+CLEAN_WHITELIST: dict[str, tuple[str, str, str]] = {
+    "D3DSCache": ("DirectX:D3DSCache", "DirectX", "DirectX 通用着色器缓存 (D3DSCache)"),
+    "NVIDIA/DXCache": ("NVIDIA:DXCache", "NVIDIA", "NVIDIA DirectX 着色器缓存 (DXCache)"),
+    "NVIDIA/VkCache": ("NVIDIA:VkCache", "NVIDIA", "NVIDIA Vulkan 着色器缓存 (VkCache)"),
+    "NVIDIA/GLCache": ("NVIDIA:GLCache", "NVIDIA", "NVIDIA OpenGL 着色器缓存 (GLCache)"),
+    "AMD/DXCache": ("AMD:DXCache", "AMD", "AMD DirectX 着色器缓存 (DXCache)"),
+    "AMD/GLCache": ("AMD:GLCache", "AMD", "AMD OpenGL 着色器缓存 (GLCache)"),
+    "Intel/ShaderCache": ("Intel:ShaderCache", "Intel", "Intel 着色器缓存 (ShaderCache)"),
+}
 
 DEFAULT_CLEAN_GROUPS = ("DirectX", "NVIDIA", "AMD", "Intel")
 
@@ -317,7 +330,7 @@ def validate_log_path(raw: str, system_root: str | Path | None = None) -> Path:
     if protected:
         raise ValidationError(f"--log-path 被拒绝：{reason}")
 
-    raw_p = Path(raw).expanduser()
+    raw_p = local_path(raw)
     if is_reparse_or_link(raw_p):
         raise ValidationError("--log-path 指向不存在的路径或本身是符号链接/Junction（为安全起见不跟随）")
 
@@ -368,6 +381,7 @@ SYMPTOM_CHOICES = (
     "gpu_timeout",
     "app_hang",
     "loading_stall",
+    "login_fail", "disconnect", "high_latency",
     "performance",
     "unknown",
 )
@@ -416,6 +430,10 @@ def validate_answers(raw: str | None) -> dict[str, str]:
             raise ValidationError(f"--answer 的值不能超过 {ANSWER_VALUE_MAX} 个字符")
         if _has_control_chars(value) or _has_control_chars(key):
             raise ValidationError("--answer 不能包含换行、制表符等控制字符")
+        if key in ("network_env", "connection_scope"):
+            choices = {"on", "off", "unsure"} if key == "network_env" else {"all", "game", "unsure"}
+            if key in out or value not in choices:
+                raise ValidationError("网络回答请使用题目提供的选项，不要填写地址、账号或口令")
         out[key] = value
     if len(out) > ANSWER_COUNT_MAX:
         raise ValidationError(f"--answer 一次最多提交 {ANSWER_COUNT_MAX} 组回答")
@@ -441,6 +459,15 @@ def parse_groups_arg(raw: str, allowed: tuple[str, ...] = DEFAULT_CLEAN_GROUPS) 
     return [a for a in allowed if a in selected]
 
 
+def _local_backup_path(raw: str) -> Path:
+    path = local_path(raw)
+    if (".." in path.parts
+            or any(":" in part for part in path.parts if part != path.anchor)
+            or any(is_reparse_or_link(parent) for parent in reversed(path.absolute().parents))):
+        raise ValidationError("备份和清单只支持本机普通目录，不接受链接或共享路径")
+    return path
+
+
 def validate_backup_base_path(
     raw: str,
     game_root: Path | str | None = None,
@@ -458,7 +485,7 @@ def validate_backup_base_path(
     if protected:
         raise ValidationError(f"--backup-dir 被拒绝：{reason}")
 
-    raw_p = Path(raw).expanduser()
+    raw_p = _local_backup_path(raw)
     if is_reparse_or_link(raw_p):
         raise ValidationError("--backup-dir 不存在或本身是符号链接/Junction（拒绝向链接目录写入备份）")
 
@@ -509,7 +536,7 @@ def validate_manifest_file_path(raw: str) -> Path:
     if protected:
         raise ValidationError(f"--manifest 被拒绝：{reason}")
 
-    raw_p = Path(raw).expanduser()
+    raw_p = _local_backup_path(raw)
     if is_reparse_or_link(raw_p):
         raise ValidationError("--manifest 不存在或为符号链接/Junction")
 
@@ -524,7 +551,10 @@ def validate_manifest_file_path(raw: str) -> Path:
         raise ValidationError("--manifest 指向的文件不存在或不是普通文件")
 
     try:
-        size = resolved.stat().st_size
+        meta = resolved.lstat()
+        if meta.st_nlink != 1 or meta.st_size == 0:
+            raise ValidationError("--manifest 不能为空或硬链接")
+        size = meta.st_size
     except OSError as exc:
         raise ValidationError("--manifest 文件读取状态失败") from exc
     if size > MANIFEST_MAX_BYTES:
@@ -546,7 +576,7 @@ def validate_official_snapshot_path(raw: str) -> Path:
     if protected:
         raise ValidationError(f"--official-snapshot 被拒绝：{reason}")
 
-    raw_p = Path(raw).expanduser()
+    raw_p = local_path(raw)
     if is_reparse_or_link(raw_p):
         raise ValidationError("--official-snapshot 不存在或本身是符号链接/Junction（不跟随链接）")
 

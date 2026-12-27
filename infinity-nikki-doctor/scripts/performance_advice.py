@@ -66,14 +66,16 @@ def add_monitoring(result, report, en=False):
         return eng if en else zh
 
     scope = result["scope"]
-    if scope.get("system_stop") or scope.get("fatal_hardware_error"):
+    if scope.get("system_stop") or scope.get("fatal_hardware_error") or scope.get("network"):
         return result
     goal = report.get("performance_goal") or {}
     character = (report.get("triage") or {}).get("performance_pattern")
     incident = timestamp(result.get("incident_at"))
-    offsets, signals = [], set()
+    offsets, signals, spans = [], set(), []
     for number, trace in enumerate(report.get("monitoring") or [], 1):
         start = timestamp(trace.get("start_utc"))
+        if start and trace.get("sample_count"):
+            spans.append((start.timestamp() + trace.get("first_s", 0), start.timestamp() + trace["duration_s"]))
         offset = (incident - start).total_seconds() if incident and start else None
         covered = (offset is not None and trace.get("first_s", 0) <= offset <= trace["duration_s"]
                    and "gap" not in trace.get("warnings", []))
@@ -110,13 +112,22 @@ def add_monitoring(result, report, en=False):
             continue
         if notes:
             prefix = t("故障前时段，", "Pre-incident interval, ") if aligned else ""
-            result["factors"].append(label + prefix + t("末段与开头相比，", "Last third vs first, ") + t("，", ", ").join(notes))
+            measured = label + prefix + t("末段与开头相比，", "Last third vs first, ") + t("，", ", ").join(notes)
+            if "thermal" in flags and not {"ambiguous", "mixed_gpu"}.intersection(trace["warnings"]):
+                result["factors"].insert(0, measured)
+            else:
+                result["factors"].append(measured)
         if {"ambiguous", "mixed_gpu"}.intersection(trace["warnings"]):
             flags.discard("thermal")
             flags.discard("gpu")
         signals.update(flags)
         if "gpu" in flags and "below" in flags and "gpu_fps" in segment.get("aligned_pairs", []):
             signals.add("gpu_trial")
+    if len(spans) > 1:
+        common = round(max(0, min(end for _, end in spans) - max(first for first, _ in spans)), 3)
+        scope["trace_overlap_s"] = common
+        result["factors"].append(t(f"有绝对时间的有效记录共同覆盖 {common:g} 秒。各来源独立统计，只对照相同时间段。",
+                                   f"Traces with absolute times overlap by {common:g} s. Compare matching periods only. Statistics stay separate."))
     if goal:
         size = " × ".join(map(str, goal.get("resolution") or []))
         fps = goal.get("target_fps")

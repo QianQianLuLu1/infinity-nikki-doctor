@@ -40,7 +40,9 @@ def _validate_rel_path(rel: Any, kind_label: str = "relpath") -> str:
         raise ValidationError(f"manifest 中的 {kind_label} 包含控制字符，拒绝执行")
     parts = rel.split("/")
     for seg in parts:
-        if seg in ("", ".", "..") or is_protected_dirname(seg):
+        if (seg in ("", ".", "..") or seg.endswith((" ", ".")) or is_protected_dirname(seg)
+                or any(ch in seg for ch in '<>"|?*')
+                or re.fullmatch(r"(?:CON|AUX|PRN|NUL|COM[1-9]|LPT[1-9])(?:\..*)?", seg, flags=re.I)):
             raise ValidationError(f"manifest 中的 {kind_label} 包含非法路径段或反作弊目录名，整单拒绝")
     return "/".join(parts)
 
@@ -64,21 +66,15 @@ def validate_manifest(manifest: dict, local_appdata: str, backup_root: Path) -> 
     la_root = Path(local_appdata).resolve()
 
     m_la = manifest.get("local_appdata")
-    if m_la:
-        try:
-            m_la_res = Path(str(m_la)).resolve()
-        except (OSError, RuntimeError) as exc:
-            raise ValidationError("manifest 中记录的 local_appdata 无法解析") from exc
-        if os.path.normcase(str(m_la_res)) != os.path.normcase(str(la_root)):
-            raise ValidationError("manifest 记录的 local_appdata 与当前 LOCALAPPDATA 环境不一致（拒绝跨环境恢复）")
+    # Untrusted manifest fields never become input to a filesystem lookup.
+    if not isinstance(m_la, str) or Path(m_la) != la_root:
+        raise ValidationError("manifest 记录的 local_appdata 与当前 LOCALAPPDATA 环境不一致（拒绝跨环境恢复）")
 
     prot_b, reason_b = is_protected_path(str(backup_root))
     if prot_b:
         raise ValidationError(f"备份目录路径被拒绝：{reason_b}")
-    b_root = Path(backup_root).resolve()
-
     raw_targets = manifest.get("targets")
-    if not isinstance(raw_targets, list):
+    if not isinstance(raw_targets, list) or not raw_targets or len(raw_targets) > len(safety.CLEAN_WHITELIST):
         raise ValidationError("manifest.targets 不是数组")
 
     seen_targets: set[str] = set()
@@ -89,7 +85,7 @@ def validate_manifest(manifest: dict, local_appdata: str, backup_root: Path) -> 
         if not isinstance(t, dict):
             raise ValidationError("manifest.targets 元素不是对象")
         rel_root = t.get("target_rel_posix")
-        if rel_root not in safety.CLEAN_WHITELIST:
+        if not isinstance(rel_root, str) or rel_root not in safety.CLEAN_WHITELIST:
             raise ValidationError("manifest.target_rel_posix 不在白名单通用缓存相对路径内，整单拒绝")
 
         expected_key = safety.ALLOWED_TARGET_KEY_BY_REL[rel_root]
@@ -99,15 +95,11 @@ def validate_manifest(manifest: dict, local_appdata: str, backup_root: Path) -> 
             raise ValidationError("manifest 中出现重复的目标缓存根，整单拒绝")
         seen_targets.add(rel_root)
 
-        expected_root = (la_root / rel_root).resolve()
+        expected_root = safety.trusted_cache_root(la_root, rel_root)
         t_root_raw = t.get("target_root")
         if not isinstance(t_root_raw, str) or not t_root_raw:
             raise ValidationError("manifest.target_root 缺失")
-        try:
-            t_root_res = Path(t_root_raw).resolve()
-        except (OSError, RuntimeError) as exc:
-            raise ValidationError("manifest.target_root 解析失败") from exc
-        if os.path.normcase(os.path.normpath(str(t_root_res))) != os.path.normcase(os.path.normpath(str(expected_root))):
+        if Path(t_root_raw) != expected_root:
             raise ValidationError("manifest.target_root 解析后不是当前 LOCALAPPDATA 下的对应白名单目录，拒绝越界写入")
 
         scan_status = t.get("scan_status") or "ok"
@@ -125,26 +117,26 @@ def validate_manifest(manifest: dict, local_appdata: str, backup_root: Path) -> 
             if not isinstance(f, dict):
                 raise ValidationError("manifest 文件条目格式无效")
             rel_f = _validate_rel_path(f.get("relpath"), "relpath")
-            if rel_f in seen_rel_files:
+            if rel_f.casefold() in seen_rel_files:
                 raise ValidationError("manifest 目标内存在重复 relpath，整单拒绝")
-            seen_rel_files.add(rel_f)
+            seen_rel_files.add(rel_f.casefold())
             size_b = f.get("size_bytes")
             if isinstance(size_b, bool) or not isinstance(size_b, int) or size_b < 0:
                 raise ValidationError("manifest 文件 size_bytes 必须为非负整数")
             sha = f.get("sha256")
-            if not isinstance(sha, str) or not _SHA256_RE.match(sha):
+            if not isinstance(sha, str) or not _SHA256_RE.fullmatch(sha):
                 raise ValidationError("manifest 文件 sha256 不是合法的 64 位十六进制字符串")
 
-            # Destination lexical containment check (defense in depth).
-            dest_full = expected_root / Path(rel_f)
-            try:
-                if not os.path.normcase(str(dest_full.resolve())).startswith(os.path.normcase(str(expected_root.resolve())) + os.sep):
-                    raise ValidationError("manifest 文件目标路径解析后逃逸出白名单缓存根")
-            except (OSError, RuntimeError) as exc:
-                raise ValidationError("manifest 文件目标路径解析失败") from exc
+            # Never resolve untrusted subpaths through a link. Check the parent chain
+            # before inspecting the file, then repeat immediately before any write.
+            if not _chain_is_safe(la_root, (expected_root / rel_f).parent):
+                raise ValidationError("manifest 文件目标的父目录不是安全的普通目录")
 
             norm_files.append({"relpath": rel_f, "size_bytes": int(size_b), "sha256": sha.lower()})
             b_bytes += int(size_b)
+
+        if type(t.get("backed_up_bytes")) is not int or t["backed_up_bytes"] != b_bytes:
+            raise ValidationError("manifest 目标体积与实际文件条目不符")
 
         raw_subdirs = t.get("subdirs") or []
         if not isinstance(raw_subdirs, list):
@@ -155,6 +147,7 @@ def validate_manifest(manifest: dict, local_appdata: str, backup_root: Path) -> 
             "target_key": expected_key,
             "target_rel_posix": rel_root,
             "target_root": str(expected_root),
+            "local_root": str(la_root),
             "scan_status": "ok",
             "files": norm_files,
             "subdirs": norm_subdirs,
@@ -165,9 +158,17 @@ def validate_manifest(manifest: dict, local_appdata: str, backup_root: Path) -> 
     norm_targets.sort(key=lambda x: x["target_rel_posix"])
 
     declared_total = manifest.get("total_files")
-    if declared_total is not None and declared_total != count_sum:
+    if type(declared_total) is not int or declared_total != count_sum:
         raise ValidationError("manifest.total_files 与实际文件条目数不一致（清单可能被篡改），整单拒绝")
 
+    if (type(manifest.get("total_bytes")) is not int
+            or manifest["total_bytes"] != sum(t["backed_up_bytes"] for t in norm_targets)):
+        raise ValidationError("manifest 总体积与实际文件条目不符")
+    groups = manifest.get("groups")
+    expected_groups = {safety.CLEAN_WHITELIST[rel][1] for rel in seen_targets}
+    if (not isinstance(groups, list) or not all(isinstance(group, str) for group in groups)
+            or set(groups) != expected_groups or len(groups) != len(expected_groups)):
+        raise ValidationError("manifest 分组与选定缓存目录不一致")
     return norm_targets
 
 
@@ -209,6 +210,22 @@ def _chain_is_safe(root: Path, leaf: Path) -> bool:
     return True
 
 
+def backup_issue(b_root: Path, backup_file: Path, item: dict[str, Any]) -> str | None:
+    # Check backup integrity first (never restore unverified backup data).
+    if not _chain_is_safe(b_root, backup_file.parent):
+        return "备份目录链不是普通目录"
+    b_st = _lstat_plain_file(backup_file)
+    if b_st is None or b_st.st_nlink != 1:
+        return "备份副本不存在或为非普通文件"
+    try:
+        b_sha = backup.compute_sha256(backup_file)
+    except OSError:
+        return "无法读取备份内容"
+    if b_sha != item["sha256"] or b_st.st_size != item["size_bytes"]:
+        return "备份副本 SHA-256 或体积与 manifest 不符"
+    return None
+
+
 def _classify_item(norm_target: dict[str, Any], item: dict[str, Any], b_root: Path) -> dict[str, Any]:
     troot = Path(norm_target["target_root"])
     rel_root = norm_target["target_rel_posix"]
@@ -222,28 +239,26 @@ def _classify_item(norm_target: dict[str, Any], item: dict[str, Any], b_root: Pa
         "size_bytes": item["size_bytes"],
     }
 
-    # Check backup integrity first (never restore unverified backup data).
-    b_st = _lstat_plain_file(backup_file)
-    if b_st is None:
-        return {**base_info, "action": "unavailable", "reason": "备份副本不存在或为非普通文件"}
-    b_sha = backup.compute_sha256(backup_file)
-    if b_sha != item["sha256"] or b_st.st_size != item["size_bytes"]:
-        return {**base_info, "action": "unavailable", "reason": "备份副本 SHA-256 或体积与 manifest 不符"}
-
+    issue = backup_issue(b_root, backup_file, item)
+    if issue:
+        return {**base_info, "action": "unavailable", "reason": issue}
+    if not _chain_is_safe(Path(norm_target["local_root"]), dest_file.parent):
+        return {**base_info, "action": "unavailable", "reason": "目标父目录包含符号链接/Junction 或非目录节点，为安全跳过"}
     # Inspect destination current state (lstat only, never follow symlink).
     try:
         d_st = dest_file.lstat()
     except FileNotFoundError:
-        if not _chain_is_safe(troot, dest_file.parent):
-            return {**base_info, "action": "unavailable", "reason": "目标父目录包含符号链接/Junction 或非目录节点，为安全跳过"}
         return {**base_info, "action": "restore_missing", "reason": None}
     except OSError:
         return {**base_info, "action": "unavailable", "reason": "无法读取目标文件状态（权限或 I/O 限制）"}
 
-    if _is_reparse_stat(d_st) or not stat_module.S_ISREG(d_st.st_mode):
+    if _is_reparse_stat(d_st) or d_st.st_nlink != 1 or not stat_module.S_ISREG(d_st.st_mode):
         return {**base_info, "action": "conflict", "reason": "目标位置已被符号链接、目录或特殊节点占用，绝不覆盖"}
 
-    d_sha = backup.compute_sha256(dest_file)
+    try:
+        d_sha = backup.compute_sha256(dest_file)
+    except OSError:
+        return {**base_info, "action": "conflict", "reason": "无法读取已有目标文件，予以保留"}
     if d_sha == item["sha256"]:
         return {**base_info, "action": "already_ok", "reason": None}
     return {**base_info, "action": "conflict", "reason": "目标已存在同名但内容不同的文件，绝不覆盖（保留现状）"}
@@ -254,7 +269,7 @@ def _manifest_digest(manifest: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def preview_restore(manifest: dict, local_appdata: str, backup_root: Path) -> dict[str, Any]:
+def preview_restore(manifest: dict, local_appdata: str, backup_root: Path, *, verify_only=False) -> dict[str, Any]:
     """Read-only preview of additive restore. Zero writes, returns `RESTORE-` token."""
     norm_targets = validate_manifest(manifest, local_appdata, backup_root)
     b_root = Path(backup_root).resolve()
@@ -271,7 +286,7 @@ def preview_restore(manifest: dict, local_appdata: str, backup_root: Path) -> di
         "manifest_digest": _manifest_digest(manifest),
         "items": all_items,
     }
-    token = safety.compute_restore_token(token_core)
+    token = None if verify_only else safety.compute_restore_token(token_core)
 
     # Group compact summary per target
     per_target: list[dict[str, Any]] = []
@@ -359,12 +374,12 @@ def restore_from_manifest(
             try:
                 # Ensure target root exists via mkdir only if chain from local_appdata is safe.
                 la_root = Path(local_appdata).resolve()
-                if not _chain_is_safe(la_root, troot):
+                if not _chain_is_safe(la_root, dest_file.parent):
                     _record_failure(label, "目标缓存根或其上级包含非目录/链接节点，已安全跳过")
                     continue
                 dest_file.parent.mkdir(parents=True, exist_ok=True)
                 # Re-verify chain and non-existence immediately before copy (TOCTOU guard).
-                if not _chain_is_safe(troot, dest_file.parent):
+                if not _chain_is_safe(la_root, dest_file.parent) or not _chain_is_safe(b_root, backup_file.parent):
                     _record_failure(label, "目标父目录安全复核未通过，已跳过")
                     continue
                 try:
@@ -377,7 +392,15 @@ def restore_from_manifest(
                 except FileNotFoundError:
                     pass
 
-                shutil.copyfile(str(backup_file), str(dest_file))
+                # A file may be regenerated between lstat and open. Exclusive creation keeps it intact.
+                try:
+                    with open(backup_file, "rb") as source, open(dest_file, "xb") as destination:
+                        shutil.copyfileobj(source, destination, length=1024 * 1024)
+                except FileExistsError:
+                    conflict_total += 1
+                    if len(conflicts) < _MAX_ITEMS_LISTED:
+                        conflicts.append({"path": label, "reason": "恢复时已有新文件，未覆盖"})
+                    continue
                 # Verify copied result hash matches manifest sha256.
                 after_sha = backup.compute_sha256(dest_file)
                 if after_sha != item["sha256"]:

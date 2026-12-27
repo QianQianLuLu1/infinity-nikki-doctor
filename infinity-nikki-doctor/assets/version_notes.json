@@ -1,0 +1,65 @@
+{
+  "schema_version": "v1",
+  "reviewed_on": "2026-12-27",
+  "items": [
+    {
+      "id": "official_1_0_raytracing_crash",
+      "published_at": "2024-12-08",
+      "game_version": "1.0",
+      "branches": [
+        "crash_rt"
+      ],
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "1.0",
+      "source_link_key": "game_1_0_patch_notes",
+      "zh": "部分 PC 开启光追后闪退。",
+      "en": "Crashes on some PCs with ray tracing enabled."
+    },
+    {
+      "id": "official_1_0_login_server_disconnect",
+      "published_at": "2024-12-08",
+      "game_version": "1.0",
+      "branches": [
+        "login_fail",
+        "disconnect"
+      ],
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "1.0",
+      "source_link_key": "game_1_0_patch_notes",
+      "zh": "部分机型在登录界面与服务器断开。",
+      "en": "Some devices disconnected at the sign-in screen."
+    },
+    {
+      "id": "official_2_5_recommend_outfit_crash",
+      "published_at": "2026-04-22",
+      "game_version": "2.5",
+      "branches": [
+        "crash_in_play",
+        "crash_scene"
+      ],
+      "scenario": "wardrobe",
+      "status": "fixed_in_version_notes",
+      "fixed_in_version": "2.5",
+      "source_link_key": "game_2_5_update_notes",
+      "zh": "搭配比拼时使用「推荐搭配」偶发闪退。需核对是否在使用该功能时发生。",
+      "en": "Occasional crashes when using Recommended Outfit during a styling contest. Check the exact interaction."
+    },
+    {
+      "id": "maintenance_30",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "login_fail",
+        "disconnect"
+      ],
+      "status": "maintenance",
+      "source_link_key": "game_3_0_update_notes",
+      "region": "cn",
+      "start": "2026-11-27T01:30:00+08:00",
+      "end": "2026-11-27T11:00:00+08:00",
+      "zh": "国服 3.0 预告的计划维护时段为 11 月 27 日 01:30 至 11:00（UTC+8）。实际开服时间需另核对。",
+      "en": "The CN 3.0 notice scheduled maintenance on Nov 27, 01:30–11:00 UTC+8. Check when service actually resumed."
+    }
+  ],
+  "through_version": "3.0"
+}

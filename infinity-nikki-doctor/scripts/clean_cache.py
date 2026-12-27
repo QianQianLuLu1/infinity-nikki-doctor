@@ -1,4 +1,4 @@
-"""CLI entry point for M1 safe general shader-cache cleaning (plan / apply / rollback).
+"""CLI entry point for M1 safe general shader-cache cleaning (plan / apply / verify / rollback).
 
 Exit codes:
   0 = success (clean done, idempotent noop, dry-run preview, or fully verified restore)
@@ -56,7 +56,7 @@ def _load_links() -> dict:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build argparse parser with required subcommands plan / apply / rollback."""
+    """Build argparse parser with required subcommands plan / apply / verify / rollback."""
     parser = argparse.ArgumentParser(
         prog="clean_cache.py",
         description=f"Nikki Doctor · 暖暖诊所 v{SKILL_VERSION}｜《无限暖暖》通用着色器缓存管理。先预览，确认并校验备份后才清理。恢复时只补回缺失文件。",
@@ -69,9 +69,11 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("--output", default=None, help="额外导出一份脱敏 Markdown 文件路径（不自动建父目录）")
     common.add_argument("--force", action="store_true", help="允许覆盖已存在的 --output Markdown 文件（不影响 manifest 排他写入）")
     common.add_argument("--no-redact", action="store_true", help="仅允许配合 --format json 且无 --output 的本机终端查看模式")
-    common.add_argument(
+    scope = common.add_mutually_exclusive_group()
+    scope.add_argument("--targets", help="选择确切的白名单目录编号，逗号分隔，例如 DirectX:D3DSCache,NVIDIA:DXCache")
+    scope.add_argument(
         "--groups",
-        default=",".join(DEFAULT_CLEAN_GROUPS),
+        default=None,
         help=f"要处理的缓存分组（逗号分隔，大小写不敏感），可选：{', '.join(DEFAULT_CLEAN_GROUPS)}",
     )
 
@@ -84,7 +86,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_rb = sub.add_parser("rollback", parents=[common], help="按 manifest.json 纯增量恢复（不带 --confirm-token 时仅预览）")
     p_rb.add_argument("--manifest", default=None, help="名为 manifest.json 的备份清单路径（必填）")
     p_rb.add_argument("--confirm-token", default=None, help="预览输出的 RESTORE- 令牌（不提供则只做 Dry-Run 预览）")
-    for _p in (p_plan, p_apply, p_rb):
+    p_verify = sub.add_parser("verify", help="只检查现有备份，不生成恢复令牌或写入文件")
+    p_verify.add_argument("--manifest", required=True, help="已验证备份内的 manifest.json")
+    p_verify.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p_verify.set_defaults(output=None, force=False, no_redact=False)
+    for _p in (p_plan, p_apply, p_rb, p_verify):
         _p.set_defaults(_is_clean_subparser=True)
     return parser
 
@@ -94,24 +100,38 @@ def _now_iso() -> str:
 
 
 def _read_manifest_json(manifest_path: Path) -> dict:
+    def unique_fields(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("duplicate manifest field")
+        return dict(pairs)
+
     try:
         raw = manifest_path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         raise ValidationError("--manifest 文件读取失败（需为 UTF-8 JSON 普通文件）") from exc
     try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        data = json.loads(raw, object_pairs_hook=unique_fields)
+    except (ValueError, RecursionError) as exc:
         raise ValidationError("--manifest 文件不是合法的 JSON 文本") from exc
     if not isinstance(data, dict):
         raise ValidationError("--manifest 顶层不是 JSON 对象")
     return data
 
 
-def _collect_context(args: argparse.Namespace) -> dict[str, Any]:
+def _collect_context(args: argparse.Namespace, *, processes_only=False) -> dict[str, Any]:
+    if processes_only:
+        check = collect_raw_cim(timeout=10.0, processes_only=True)
+        blocks = check.get("blocks") if check.get("ok") else None
+        return {"game_proc": safety.check_game_not_running(blocks)}
+
     local_appdata = os.environ.get("LOCALAPPDATA") or ""
     if not local_appdata.strip():
         raise ValidationError("环境变量 LOCALAPPDATA 为空，无法确定通用缓存白名单根目录")
-    groups = safety.normalize_groups(str(args.groups))
+    if args.targets is not None:
+        targets, groups = safety.selected_targets(args.targets)
+    else:
+        targets = None
+        groups = safety.normalize_groups(args.groups if args.groups is not None else DEFAULT_CLEAN_GROUPS)
 
     explicit_game = None
     if args.game_path:
@@ -127,6 +147,7 @@ def _collect_context(args: argparse.Namespace) -> dict[str, Any]:
     return {
         "local_appdata": local_appdata,
         "groups": groups,
+        "selected_targets": targets,
         "explicit_game": explicit_game,
         "cim_ok": bool(cim_res.get("ok")),
         "has_proc_block": has_proc_block,
@@ -215,7 +236,7 @@ def _cmd_plan(args: argparse.Namespace) -> int:
     ctx = _collect_context(args)
     _validate_output_if_given(args, ctx)
 
-    scan = safety.scan_clean_candidates(ctx["local_appdata"], ctx["groups"])
+    scan = safety.scan_clean_candidates(ctx["local_appdata"], ctx["groups"], targets=ctx.get("selected_targets"))
     result = {
         "schema_version": SCHEMA_VERSION,
         "skill_version": SKILL_VERSION,
@@ -225,6 +246,7 @@ def _cmd_plan(args: argparse.Namespace) -> int:
         "write_performed": False,
         "local_appdata": scan["local_appdata"],
         "groups": scan["groups"],
+        "selected_targets": ctx.get("selected_targets"),
         "targets": scan["targets"],
         "total_files": scan["total_files"],
         "total_bytes": scan["total_bytes"],
@@ -242,6 +264,20 @@ def _cmd_plan(args: argparse.Namespace) -> int:
         ],
     }
     return _emit_result(args, result, ctx, 0)
+
+
+def _check_saved_backup(result: dict, local: str) -> None:
+    """Use the same path, parser and integrity checks as a later rollback, before any deletion."""
+    root = Path(result["backup_root"])
+    path = validate_manifest_file_path(str(root / "manifest.json"))
+    saved = _read_manifest_json(path)
+    if path.parent != root or saved != result["manifest"]:
+        raise ValidationError("落盘清单与刚生成的备份记录不一致")
+    for target in restore.validate_manifest(saved, local, root):
+        for item in target["files"]:
+            issue = restore.backup_issue(root, root / target["target_rel_posix"] / item["relpath"], item)
+            if issue:
+                raise ValidationError(issue)
 
 
 def _cmd_apply(args: argparse.Namespace) -> int:
@@ -273,13 +309,16 @@ def _cmd_apply(args: argparse.Namespace) -> int:
     )
 
     # 4. Re-scan live cache state and compare stateless token BEFORE any write.
-    scan = safety.scan_clean_candidates(ctx["local_appdata"], ctx["groups"])
+    scan = safety.scan_clean_candidates(ctx["local_appdata"], ctx["groups"], targets=ctx.get("selected_targets"))
     live_token = scan["confirm_token"]
     if token_in != live_token:
         raise ValidationError(
             f"--confirm-token 与当前实时缓存状态不匹配（缓存文件数/体积/状态在预览后已变化）。"
             f"请先重新运行 clean_cache.py plan 查看最新计划。当前状态对应的预期令牌：{live_token}"
         )
+
+    if scan["scan_degraded"] or any(t["status"] not in ("ok", "not_found") for t in scan["targets"]):
+        raise ValidationError("本次目录扫描不完整，请缩小范围并重新预览")
 
     # 5. Game running precheck (still zero write if triggered).
     gc = ctx["game_proc"]
@@ -319,6 +358,13 @@ def _cmd_apply(args: argparse.Namespace) -> int:
     bres = backup.create_verified_backup(scan["targets"], backup_base, ctx["groups"], local_appdata=ctx["local_appdata"])
     stderr_notes: list[str] = []
     events = list(bres.get("events") or [])
+    if bres.get("ok"):
+        try:
+            _check_saved_backup(bres, ctx["local_appdata"])
+        except (ValidationError, OSError) as exc:
+            bres["ok"] = False
+            bres["error"] = "删除前未能通过清单回读或备份副本复核，请保留原缓存并重新预览。"
+            events.append({"time_utc": _now_iso(), "event": "backup_recheck_failed", "reason_type": type(exc).__name__})
 
     if not bres.get("ok"):
         br_root = bres.get("backup_root")
@@ -339,7 +385,7 @@ def _cmd_apply(args: argparse.Namespace) -> int:
             "error": bres.get("error"),
             "summary_note": "备份或双向 SHA-256 校验未全部通过，已中止在删除之前；源缓存文件未被删除。",
             "backup_created": bool(bres.get("backup_root")),
-            "manifest_created": False,
+            "manifest_created": bres.get("manifest") is not None,
             "game_process_check": gc,
             "targets": scan["targets"],
         }
@@ -357,8 +403,16 @@ def _cmd_apply(args: argparse.Namespace) -> int:
         f"  回滚预览命令：clean_cache.py rollback --manifest \"{manifest_json_real}\""
     )
 
-    # 8. Cleaner execution (self-contained rollback on mid-delete failure).
-    cres = cleaner.execute_clean_after_backup(manifest, ctx["local_appdata"], br_root_path)
+    # 8. A large backup may take minutes. Recheck just process names before deletion.
+    gc = _collect_context(args, processes_only=True)["game_proc"]
+    if gc.get("is_running") is not False or not gc.get("checked"):
+        cres = {
+            "status": "process_recheck_failed", "exit_code_hint": 4, "aborted": True,
+            "deleted_file_count": 0, "deleted_bytes": 0, "cache_roots_preserved": True,
+            "summary_note": "备份已校验。删除前无法确认游戏和启动器均已退出，已保留所有源文件。确认退出后重新预览。",
+        }
+    else:
+        cres = cleaner.execute_clean_after_backup(manifest, ctx["local_appdata"], br_root_path)
     events.append({
         "time_utc": _now_iso(),
         "event": "clean_finished",
@@ -375,7 +429,7 @@ def _cmd_apply(args: argparse.Namespace) -> int:
         audit_written = False
 
     exit_code = int(cres.get("exit_code_hint") or 0)
-    post_scan = safety.scan_clean_candidates(ctx["local_appdata"], ctx["groups"])
+    post_scan = safety.scan_clean_candidates(ctx["local_appdata"], ctx["groups"], targets=ctx.get("selected_targets"))
 
     result = {
         "schema_version": SCHEMA_VERSION,
@@ -397,12 +451,28 @@ def _cmd_apply(args: argparse.Namespace) -> int:
         "targets": post_scan["targets"],
         "remaining_total_files": post_scan["total_files"],
         "remaining_total_bytes": post_scan["total_bytes"],
-        "freed_bytes": int(cres.get("deleted_bytes") or 0),
+        "freed_bytes": (None if cres.get("status") == "aborted_rollback_incomplete" else
+                        0 if cres.get("aborted") else int(cres.get("deleted_bytes") or 0)),
     }
     return _emit_result(args, result, ctx, exit_code, stderr_notes=stderr_notes)
 
 
+def _cmd_verify(args: argparse.Namespace) -> int:
+    manifest_path = validate_manifest_file_path(args.manifest)
+    local = os.environ.get("LOCALAPPDATA") or ""
+    summary = restore.preview_restore(_read_manifest_json(manifest_path), local, manifest_path.parent, verify_only=True)
+    result = {key: summary[key] for key in ("total_files", "would_restore", "already_ok", "conflict_count",
+                                            "unavailable_count", "per_target")}
+    intact = not result["unavailable_count"]
+    result.update(schema_version=SCHEMA_VERSION, skill_version=SKILL_VERSION, action="verify",
+                  status="verified" if intact else "unavailable", generated_at_utc=_now_iso(),
+                  dry_run=True, write_performed=False)
+    return _emit_result(args, result, {"local_appdata": local}, 0 if intact else 4)
+
+
 def _cmd_rollback(args: argparse.Namespace) -> int:
+    if args.targets is not None or args.groups is not None:
+        raise ValidationError("恢复范围由备份清单决定，不能指定 --targets 或 --groups")
     if not args.manifest or not str(args.manifest).strip():
         raise ValidationError("rollback 子命令必须显式指定 --manifest <manifest.json 路径>")
     if args.confirm_token is not None and not str(args.confirm_token).strip():
@@ -507,6 +577,8 @@ def main(argv: list[str] | None = None) -> int:
             return _cmd_plan(args)
         if args.subcommand == "apply":
             return _cmd_apply(args)
+        if args.subcommand == "verify":
+            return _cmd_verify(args)
         if args.subcommand == "rollback":
             return _cmd_rollback(args)
         raise ValidationError("未知的子命令")

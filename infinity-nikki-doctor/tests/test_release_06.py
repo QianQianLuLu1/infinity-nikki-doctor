@@ -53,7 +53,7 @@ class Release06Tests(unittest.TestCase):
         cls.reports = dict(cls.generator.examples())
 
     def test_both_views_describe_current_operations(self):
-        self.assertGreaterEqual(len(self.reports), 27)
+        self.assertGreaterEqual(len(self.reports), 38)
         for name, data in self.reports.items():
             with self.subTest(case=name):
                 page = render_html_report(data)

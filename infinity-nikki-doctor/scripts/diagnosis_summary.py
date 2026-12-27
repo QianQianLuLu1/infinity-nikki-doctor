@@ -24,7 +24,7 @@ CHANGES = {"rt_off": ("关闭光追", "Ray tracing off"), "texture_down": ("降�
            "shadow_down": ("降低阴影质量", "Lower shadows"), "other": ("其他改动", "Other change")}
 OUTCOMES = {"not_tested": ("尚未复测", "Not retested"), "recurred": ("仍然复现", "Recurred"),
             "no_recurrence": ("暂未复现", "No recurrence so far"), "inconclusive": ("结果不明", "Inconclusive")}
-CHECKS = {"monitor_check": ("限时监测", "Timed monitoring"),
+CHECKS = {"network_check": ("检查官网连接", "Website connection check"), "monitor_check": ("限时监测", "Timed monitoring"),
           "deep_check": ("检查资源占用", "Resource sample"), "diagnostics_compare": ("检查新记录", "Checked new logs"),
           "sfc_scan": ("验证系统文件", "System file check"), "cache_preview": ("查看缓存清单", "Cache listing")}
 _VERSION = re.compile(r"[0-9]{1,5}(?:\.[0-9]{1,5}){1,4}")

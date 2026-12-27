@@ -101,9 +101,9 @@ class ReleaseArchiveTests(unittest.TestCase):
             "display_name_en": "Nikki Doctor",
             "description_zh": next(line.partition(":")[2].strip() for line in source_lines
                                    if line.startswith("  display_description:")),
-            "description_en": "Diagnose Infinity Nikki crashes, black screens and stuttering on Windows. "
-                              "Get hardware-based graphics recommendations, compare test results, and safely "
-                              "back up and clear shader caches with your confirmation.",
+            "description_en": "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
+                              "Review measurements, driver notes and illustrated steps offline. Website checks, "
+                              "local sensors and verified shader cache changes require separate consent.",
         }
         added = {}
         preserved = []
@@ -166,6 +166,7 @@ class ReleaseArchiveTests(unittest.TestCase):
         for args in (
             [str(extracted / "scripts" / "run_diagnosis.py"), "--help"],
             [str(extracted / "scripts" / "clean_cache.py"), "plan", "--help"],
+            [str(extracted / "scripts" / "clean_cache.py"), "verify", "--help"],
             [str(extracted / "scripts" / "matrix_run.py"), "--help"],
             ["-c", OFFLINE_CHECK, str(extracted)],
         ):
@@ -227,6 +228,9 @@ def invoke(entry, *argv):
 
 assert diag.load_official_links() and diag.load_official_known_issues()
 assert diag.load_tier_map()["tiers"]
+from scripts.knowledge import _catalog
+assert all(_catalog(key)[1] for key in ("driver_issues", "version_notes", "public_cases"))
+assert (root / "scripts" / "check_network.ps1").is_file()
 for lang in ("zh-CN", "en"):
     catalog = report_i18n.load_catalog(lang)
     info = report_i18n.catalog_completeness(lang)
@@ -246,6 +250,19 @@ for lang in ("zh-CN", "en"):
     markdown = invoke(diag.main, "--lang", lang, "--format", "markdown")
     assert catalog["ov.title"] in markdown and brand in markdown
     assert report["repair_plan"]["schema_version"] == "repair_plan.v2"
+    network = json.loads(invoke(diag.main, "--lang", lang, "--format", "json",
+                                "--symptom", "disconnect", "--region", "cn"))
+    assert not network["repair_plan"]["agent"] and network["network"]["region"] == "cn"
+    assert network["knowledge"]["public"][0]["url"].startswith("https://steamcommunity.com/")
+    offered = prepare_delivery(network, capabilities={"network_check": True})
+    assert [item["id"] for item in offered["repair_plan"]["agent"]] == ["network_check"]
+    assert 'class="step-map"' in render_html_report(offered)
+    perf = json.loads(invoke(diag.main, "--lang", lang, "--format", "json",
+                             "--symptom", "performance", "--scenario", "world"))
+    assert "LibreHardwareMonitor" not in str(perf["repair_plan"]["agent"])
+    sensors = prepare_delivery(perf, capabilities={"diagnostics": True, "sensor_read": True}, monitor_source="lhm")
+    assert "LibreHardwareMonitor" in str(sensors["repair_plan"]["agent"])
+    assert cache_delivery("offline-verify", lang=lang, verify=True)["repair_plan"]["agent"][0]["id"] == "cache_verify"
     summary = build_summary(reviewed)
     assert "repair_plan" not in summary and summary["schema_version"] == "diagnosis_summary.v2"
     compared = prepare_delivery(report, observations={"stability":["bsod"]}, previous=summary)
@@ -265,6 +282,9 @@ for lang in ("zh-CN", "en"):
     exported = json.loads(target.read_text(encoding="utf-8"))
     assert exported["schema_version"] == "diagnosis_summary.v2" and exported["performance"]["display_fps"] == 50
     assert exported["history"] == [] and "points" not in str(exported) and "private-" not in str(performance)
+    imported = json.loads(invoke(diag.main, *args, "--format", "json", "--case-summary", str(target)))
+    assert len(imported["knowledge"]["personal"]) == 1 and "prior_rounds" not in imported
+    assert "personal" not in str(build_summary(imported))
     chart = invoke(diag.main, *args, "--format", "html", "--compare-with", str(target))
     assert 'class="trace-event"' in chart and 'class="trace-line"' in chart
     assert catalog["html.title.performance"] in chart and catalog["history.title"] in chart

@@ -88,6 +88,34 @@ def driver_target(snapshot: dict) -> tuple[dict, str] | None:
     return card, named.pop()
 
 
+def cache_targets(snapshot):
+    """Use only the incident adapter and an exact rendering API, never a whole vendor group."""
+    analysis = _d(snapshot.get("analysis"))
+    scope = _d(analysis.get("scope"))
+    if (scope.get("historical") or scope.get("adapter_mismatch") or scope.get("driver_changed_since_log")
+            or analysis.get("status") in ("historical", "insufficient", "observed")):
+        return []
+    if "rule_ids" in analysis and not {"shader_compile_failure", "pso_creation_failure"}.intersection(analysis["rule_ids"]):
+        return []
+    context = {"gpu": snapshot.get("gpu"), "crash_evidence": {
+        "adapter_runtime_info": scope.get("adapter_runtime_info") if analysis else
+                                _d(snapshot.get("crash_evidence")).get("adapter_runtime_info")}}
+    target = driver_target(context)
+    vendor = target[1] if target else None
+    api = str(scope.get("render_api") or "").strip().casefold()
+    if api in ("vulkan", "vulkanrhi"):
+        return ["NVIDIA:VkCache"] if vendor == "nvidia" else []
+    if api in ("opengl", "openglrhi"):
+        return [{"nvidia": "NVIDIA:GLCache", "amd": "AMD:GLCache"}[vendor]] if vendor in ("nvidia", "amd") else []
+    if api in ("", "d3d11", "d3d12", "d3d11rhi", "d3d12rhi", "directx 11", "directx 12",
+               "directx11", "directx12", "dx11", "dx12"):
+        keys = ["DirectX:D3DSCache"]
+        if vendor:
+            keys.append({"nvidia": "NVIDIA:DXCache", "amd": "AMD:DXCache", "intel": "Intel:ShaderCache"}[vendor])
+        return keys
+    return []
+
+
 def build_evidence_flags(snapshot: dict | None, skipped_probes: set[str] | None = None) -> dict[str, bool]:
     snap = _d(snapshot)
     skipped = skipped_probes or set()
@@ -149,7 +177,7 @@ def eligible_actions(snapshot: dict, flags: dict[str, bool], answers: dict, *, t
         "resource_manage": flags["download_failure"] and not flags["low_disk"],
         "launcher_repair": flags["client_repair_needed"] and _d(snapshot.get("game_discovery")).get("install_dir"),
         "gpu_preference_high_performance": "gpu_preference_not_set" in codes,
-        "cache_clean": flags["cache_signature"],
+        "cache_clean": flags["cache_signature"] and bool(cache_targets(snapshot)),
         "runtime_install": flags["vc_missing"],
         "sfc_scan": flags["system_dll_missing"],
         "driver_install": triage_enabled and driver_signal and not flags["multi_driver_recurrence"]

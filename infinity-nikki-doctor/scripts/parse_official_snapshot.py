@@ -323,6 +323,7 @@ def build_official_verification(
         sources = []
         issues.insert(0, f"无法联网核验：{offline_reason}")
     elif status not in ("verified", "partial"):
+        sources = []
         issues.insert(0, "快照 verification_status 无效，须为 verified / partial / offline")
     else:
         explicit = data.get("tier_source_url")

@@ -1,0 +1,119 @@
+{
+  "schema_version": "v1",
+  "reviewed_on": "2026-12-27",
+  "items": [
+    {
+      "id": "NVIDIA_5230492",
+      "vendor": "NVIDIA",
+      "versions": [
+        "576.02",
+        "576.28"
+      ],
+      "branches": [
+        "crash_in_play",
+        "crash_scene",
+        "crash_rt",
+        "launch_fail",
+        "gpu_timeout",
+        "app_hang",
+        "performance"
+      ],
+      "models": "RTX50",
+      "published_at": "2025-04-30",
+      "url": "https://us.download.nvidia.com/Windows/576.28/576.28-win11-win10-release-notes.pdf",
+      "zh": "RTX 50 系列升级至 576.02 后，部分游戏编译着色器时可能崩溃。576.28 说明将编号 5230492 列为已修复。",
+      "en": "Some games could crash compiling shaders on RTX 50 after 576.02. Issue 5230492 is listed as fixed in 576.28.",
+      "fixed_in": "576.28",
+      "kind": "vendor_issue"
+    },
+    {
+      "id": "AMD_2561",
+      "vendor": "AMD",
+      "versions": [
+        "25.6.1",
+        "32.0.21013.1000"
+      ],
+      "branches": [
+        "performance",
+        "app_hang"
+      ],
+      "models": "Radeon",
+      "published_at": "2025-06-05",
+      "url": "https://www.amd.com/en/resources/support-articles/release-notes/RN-RAD-WIN-25-6-1.html",
+      "zh": "多显示器同时使用 Discord 直播并切换窗口时可能出现卡顿。需确认当时三个条件是否同时存在。",
+      "en": "Stutter was reported with multiple displays while using Alt+Tab and streaming to Discord. Check all three conditions.",
+      "fixed_in": null,
+      "kind": "vendor_issue"
+    },
+    {
+      "id": "AMD_2421",
+      "vendor": "AMD",
+      "versions": [
+        "24.2.1",
+        "31.0.24019.1006"
+      ],
+      "branches": [
+        "crash_in_play",
+        "crash_scene",
+        "crash_rt",
+        "launch_fail",
+        "gpu_timeout",
+        "app_hang",
+        "performance"
+      ],
+      "models": "Radeon",
+      "published_at": "2025-05-26",
+      "url": "https://www.amd.com/en/resources/support-articles/release-notes/RN-RAD-WIN-24-2-1.html",
+      "zh": "该版说明列出含重音字符的 Windows 用户名可能导致着色器缓存失败。只记录了目标解决版本，不能确认已修复。无需提供用户名。",
+      "en": "Shader caching may fail with accented characters in a Windows user name. The stated target is not a confirmed fix. Do not share your user name.",
+      "fixed_in": null,
+      "kind": "vendor_issue"
+    },
+    {
+      "id": "Intel_9175",
+      "vendor": "Intel",
+      "versions": [
+        "32.0.101.9175"
+      ],
+      "branches": [
+        "crash_in_play",
+        "crash_scene",
+        "crash_rt",
+        "launch_fail",
+        "gpu_timeout",
+        "app_hang",
+        "performance"
+      ],
+      "models": "ArcAB",
+      "published_at": "2026-11-04",
+      "url": "https://www.intel.cn/content/www/cn/zh/download/785597/932449/intel-arc-iris-xe-graphics-windows.html",
+      "zh": "Intel 提醒，通用 Arc 驱动可能覆盖整机厂商的定制设置。核对整机支持页与实际驱动版本。此条属于安装兼容性提示。",
+      "en": "Intel notes that a generic Arc driver can replace OEM customizations. Check the device maker's support page and actual driver version. This is installation guidance.",
+      "fixed_in": null,
+      "kind": "vendor_caution"
+    },
+    {
+      "id": "Intel_9261",
+      "vendor": "Intel",
+      "versions": [
+        "32.0.101.9261"
+      ],
+      "branches": [
+        "crash_in_play",
+        "crash_scene",
+        "crash_rt",
+        "launch_fail",
+        "gpu_timeout",
+        "app_hang",
+        "performance"
+      ],
+      "models": "ArcAB",
+      "published_at": "2026-12-11",
+      "url": "https://www.intel.cn/content/www/cn/zh/download/785597/intel-arc-iris-xe-graphics-windows.html",
+      "zh": "Intel 提醒，通用 Arc 驱动可能覆盖整机厂商的定制设置。核对整机支持页与实际驱动版本。此条属于安装兼容性提示。",
+      "en": "Intel notes that a generic Arc driver can replace OEM customizations. Check the device maker's support page and actual driver version. This is installation guidance.",
+      "fixed_in": null,
+      "kind": "vendor_caution"
+    }
+  ]
+}

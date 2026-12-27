@@ -195,7 +195,9 @@ class TestCandidateGates(unittest.TestCase):
         snap["game_discovery"]["source"] = "steam"
         self.assertIn("Steam 库", str(_run(snap, "crash_scene")[1]["launcher_repair"]))
         _, actions = _run(_snapshot("shader_compile_failure"), "crash_scene")
-        self.assertEqual(["python", "-B", "scripts/clean_cache.py", "plan"], actions["cache_clean"]["argv"])
+        self.assertEqual(["python", "-B", "scripts/clean_cache.py", "plan", "--targets", "DirectX:D3DSCache"],
+                         actions["cache_clean"]["argv"])
+        self.assertEqual(actions["cache_clean"]["argv"], actions["cache_clean"]["dry_run"])
 
     def test_reboot_hint_is_not_execution_history(self):
         gate = build_restart_gate([{"id": "driver_install", "restart_required": True}])

@@ -2,11 +2,11 @@
 
 Safety properties:
 - Uses fixed absolute path to Windows inbox Windows PowerShell 5.1 (powershell.exe).
-- Passes an all-ASCII inline script via -Command (no .ps1 file, no execution-policy prompt).
+- Local probes use fixed ASCII scripts via -Command. The separately approved website test
+  uses the packaged check_network.ps1 via -File and respects the user's execution policy.
 - Uses -NoLogo -NoProfile -NonInteractive so no profile code runs and no PSReadLine history is written.
 - Every CIM block has its own try/catch in PowerShell; failures degrade gracefully per block.
-- Only read-only cmdlets are used (Get-CimInstance, Get-Volume, Get-Partition, Get-PhysicalDisk,
-  Get-Process, Get-ItemProperty). No methods, no writes, no registry modifications, no services.
+- System data collection uses read-only commands. No file, registry or service modifications.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ Invoke-Block 'cpu' {
 
 Invoke-Block 'physical_memory' {
     @(Get-CimInstance -ClassName Win32_PhysicalMemory -ErrorAction Stop |
-        Select-Object Capacity, Speed, Manufacturer)
+        Select-Object Capacity, Speed, ConfiguredClockSpeed, Manufacturer)
 }
 
 Invoke-Block 'gpus' {
@@ -202,7 +202,16 @@ def as_list(value: Any) -> list[dict]:
     return []
 
 
-def collect_raw_cim(timeout: float = 20.0) -> dict[str, Any]:
+_PS_PROCESS_SCRIPT = r"""
+$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$ErrorActionPreference = 'Stop'
+$names = @(Get-Process -ErrorAction Stop | Select-Object ProcessName)
+if (-not $names.Count) { exit 2 }
+ConvertTo-Json -InputObject @{blocks=@{processes=$names}} -Depth 4 -Compress
+""".strip()
+
+
+def collect_raw_cim(timeout: float = 20.0, *, processes_only: bool = False) -> dict[str, Any]:
     """Run the read-only PowerShell CIM batch and return parsed JSON envelope.
 
     Returns a dict with keys:
@@ -217,7 +226,7 @@ def collect_raw_cim(timeout: float = 20.0) -> dict[str, Any]:
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        _PS_SCRIPT,
+        _PS_PROCESS_SCRIPT if processes_only else _PS_SCRIPT,
     ]
     try:
         proc = subprocess.run(
@@ -312,8 +321,45 @@ try { $q3 = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Di
 $q4 = @()
 try { $q4 = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-Power'; Id=41; StartTime=$start} -MaxEvents 30 -ErrorAction Stop) } catch { $q4 = @() }
 $q5 = @()
-try { $q5 = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WHEA-Logger'; StartTime=$start} -MaxEvents 40 -ErrorAction Stop) } catch { $q5 = @() }
+$wheaAvailable = $true
+try {
+    $q5 = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-WHEA-Logger'; StartTime=$start} -MaxEvents 40 -ErrorAction Stop)
+} catch {
+    if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { $wheaAvailable = $false }
+}
 
+$memoryResult = $null
+try {
+    $mem = Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-MemoryDiagnostics-Results'; StartTime=(Get-Date).AddDays(-90)} -MaxEvents 1 -ErrorAction Stop
+    if ($null -ne $mem.TimeCreated) {
+        $memoryResult = @{id=[int]$mem.Id; level=[int]$mem.Level; at=$mem.TimeCreated.ToUniversalTime().ToString('o')}
+    }
+} catch {
+    if ($_.FullyQualifiedErrorId -like 'NoMatchingEventsFound*') { $memoryResult = @{empty=$true} }
+}
+$net = $null
+$partialNet = $false
+if (__INCLUDE_NETWORK__) {
+    $net = @()
+    try {
+        $dns = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-DNS-Client'; Id=1014; StartTime=$start} -MaxEvents 40 -ErrorAction Stop)
+        foreach ($ev in $dns) {
+            if ($ev.Properties.Count -gt 0 -and $null -ne $ev.TimeCreated) {
+                $name = ([string]$ev.Properties[0].Value).TrimEnd('.')
+                $kind = $null
+                if ($name -eq 'infinitynikki.nuanpaper.com') { $kind = 'dns_cn' }
+                if ($name -eq 'infinitynikki.infoldgames.com') { $kind = 'dns_global' }
+                if ($kind) { $net += @{kind=$kind; at=$ev.TimeCreated.ToUniversalTime().ToString('o')} }
+            }
+        }
+    } catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { $partialNet=$true } }
+    try {
+        $wifi = @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-WLAN-AutoConfig/Operational'; Id=8003; StartTime=$start} -MaxEvents 40 -ErrorAction Stop)
+        foreach ($ev in $wifi) {
+            if ($null -ne $ev.TimeCreated) { $net += @{kind='wifi'; at=$ev.TimeCreated.ToUniversalTime().ToString('o')} }
+        }
+    } catch { if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { $partialNet=$true } }
+}
 $q6 = @()
 try { $q6 = @(Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Hang'; Id=1002; StartTime=$start} -MaxEvents 100 -ErrorAction Stop) } catch { $q6 = @() }
 $all = @($q1) + @($q2) + @($q3) + @($q4) + @($q5) + @($q6)
@@ -336,13 +382,17 @@ foreach ($ev in $all) {
 
 $payload = [ordered]@{
     events = $rows
+    network = $net
+    network_partial = $partialNet
+    memory_result = $memoryResult
+    whea_available = $wheaAvailable
     counts = [ordered]@{
         application_error_1000 = $q1.Count
         application_hang_1002 = $q6.Count
         wer_1001 = $q2.Count
         display_4101 = $q3.Count
         kernel_power_41 = $q4.Count
-        whea_logger = $q5.Count
+        whea_logger = $(if ($wheaAvailable) { $q5.Count } else { $null })
     }
 }
 ConvertTo-Json -InputObject $payload -Depth 4 -Compress
@@ -434,7 +484,7 @@ def collect_quality_hardware(timeout: float = 15.0) -> dict[str, Any]:
     return (_extract_json_object(str(result.get("stdout") or "")) or {}) if result.get("ok") else {}
 
 
-def collect_crash_events(days: int = 7, timeout: float = 20.0) -> dict[str, Any]:
+def collect_crash_events(days: int = 7, timeout: float = 20.0, *, network: bool = False) -> dict[str, Any]:
     """Read-only query of crash/GPU-relevant Windows Event Log providers via Get-WinEvent.
 
     - days is strictly validated to an integer in [1, 90] before substitution.
@@ -452,6 +502,7 @@ def collect_crash_events(days: int = 7, timeout: float = 20.0) -> dict[str, Any]
         return {"ok": False, "events": [], "counts": {}, "elapsed_ms": 0, "error": "days 必须在 1 到 90 之间"}
 
     script = _PS_EVENTS_SCRIPT.replace("__CRASH_DAYS__", str(d))
+    script = script.replace("__INCLUDE_NETWORK__", "$true" if network is True else "$false")
     # Post-substitution guard: no unresolved placeholders or non-ASCII characters.
     if "__CRASH_DAYS__" in script or not script.isascii():
         return {
@@ -525,7 +576,28 @@ def collect_crash_events(days: int = 7, timeout: float = 20.0) -> dict[str, Any]
     return {
         "ok": True,
         "events": ev_list,
+        "network": payload.get("network") if network else None,
+        "network_partial": payload.get("network_partial") is True,
+        "memory_result": payload.get("memory_result"),
+        "whea_available": payload.get("whea_available") is not False,
         "counts": counts,
         "elapsed_ms": elapsed_ms,
         "error": None,
     }
+
+
+def check_official_connection(region: str) -> dict:
+    """Called only from an approved, region-bound action. No command supplied by a report."""
+    if region not in ("cn", "global"):
+        return {}
+    script = Path(__file__).with_name("check_network.ps1")
+    try:
+        result = subprocess.run(
+            [get_powershell_path(), "-NoLogo", "-NoProfile", "-NonInteractive",
+             "-File", str(script), "-Region", region, "-Approve"],
+            capture_output=True, timeout=12, shell=False, check=False)
+        if result.returncode == 0 and len(result.stdout) <= 512:
+            return _extract_json_object(result.stdout.decode("ascii", errors="replace").strip()) or {}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return {}

@@ -1,6 +1,6 @@
 # 通用着色器缓存模块
 
-`scripts/run_diagnosis.py` 收集诊断证据，不调用清理工具。`scripts/clean_cache.py` 是独立入口，可预览、备份、清理和恢复。白名单、令牌与恢复规则见[缓存安全规范](../references/m1_clean_safety.md)，结果字段见[数据格式](../references/schema.md)。
+`scripts/run_diagnosis.py` 收集诊断证据，不调用清理工具。`scripts/clean_cache.py` 是独立入口，可预览、备份、校验、清理和恢复。白名单、令牌与恢复规则见[缓存安全规范](../references/m1_clean_safety.md)，结果字段见[数据格式](../references/schema.md)。
 
 ## 模块职责
 
@@ -13,22 +13,28 @@
 | `clean_report_clean.py` | 将脱敏结果渲染为 Markdown | 不读写文件 |
 | `clean_cache.py` | 解析子命令，协调检查、备份、清理与恢复 | 显式指定 `--output` 时通过 `scripts/report_writer.py` 导出脱敏 Markdown |
 
-`--groups` 选择 DirectX、NVIDIA、AMD、Intel 中的一组或多组。独立命令默认选择全部四组，范围仅限 `%LOCALAPPDATA%` 下的七个通用缓存目录。游戏私有文件、Steam 着色器缓存和反作弊目录不参与清理。扫描跳过链接和重解析点。
+`--targets` 按目录编号精确选择，不能同时传入 `--groups`。兼容参数 `--groups` 选择 DirectX、NVIDIA、AMD、Intel 中的一组或多组。独立命令默认选择全部四组，范围仅限 `%LOCALAPPDATA%` 下的七个通用缓存目录。游戏私有文件、Steam 着色器缓存和反作弊目录不参与清理。扫描跳过符号链接、硬链接和重解析点。
 
 ## 在 PowerShell 中使用
 
 在含 `SKILL.md` 的目录运行。`-B` 可避免生成 Python 字节码缓存。把命令选项放在相应子命令之后。示例路径和令牌需按本机实际情况替换，各阶段分开执行。
 
-**预览**　只查看 DirectX 和 NVIDIA 缓存时运行以下命令。核对实际目标、大小、进程状态和预计备份空间。仅查看时到此结束。
+**预览**　只查看 D3DSCache 和 NVIDIA DXCache时运行以下命令。核对实际目标、大小、进程状态和预计备份空间。仅查看时到此结束。
 
 ```powershell
-python -X utf8 -B .\scripts\clean_cache.py plan --groups "DirectX,NVIDIA" --format json
+python -X utf8 -B .\scripts\clean_cache.py plan --targets "DirectX:D3DSCache,NVIDIA:DXCache" --format json
 ```
 
-**清理**　确认游戏与启动器已退出，选择已存在的安全备份父目录。确认需要清理后，沿用预览分组和本次 `confirm_token`。状态不匹配时重新预览。
+**清理**　确认游戏与启动器已退出，选择已存在的安全备份父目录。确认需要清理后，沿用预览的目录编号和本次 `confirm_token`。删除前会重新读取清单，核对所有副本，并确认游戏和启动器仍已退出。状态不匹配时重新预览。
 
 ```powershell
-python -X utf8 -B .\scripts\clean_cache.py apply --groups "DirectX,NVIDIA" --backup-dir "D:\NikkiCacheBackups" --confirm-token "<CLEAN-令牌>" --format json
+python -X utf8 -B .\scripts\clean_cache.py apply --targets "DirectX:D3DSCache,NVIDIA:DXCache" --backup-dir "D:\NikkiCacheBackups" --confirm-token "<CLEAN-令牌>" --format json
+```
+
+**校验已有备份**　只核对本人保存的清单与副本，缺失或损坏时检查不可用项。此步骤无恢复权限。
+
+```powershell
+python -X utf8 -B .\scripts\clean_cache.py verify --manifest "<备份目录>\manifest.json" --format json
 ```
 
 **恢复**　先用备份目录中的真实清单预览，核对缺失、冲突和不可用项。

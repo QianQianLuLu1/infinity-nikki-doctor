@@ -26,6 +26,15 @@ _NEGATED = re.compile(r"(?:没(?:有)?|未|并非|不是|不会|并未|无)(?:�
 _UPDATE_FAILURE = re.compile(r"(?:更新|下载|校验|检查下载数据).{0,6}(?:失败|卡住|卡死|卡在|不动|报错|中断|出错)|无法(?:更新|下载)|(?:download|update) failed", re.I)
 
 
+_NET_NEGATED = re.compile(r"(?:没(?:有)?|未|并非|不是|不会|无)(?:再|出现|发生|频繁)*(?:掉线|断线|登录失败|网络延迟|延迟高|高延迟)|"
+                          r"(?:no|not|without)\s+(?:disconnect\w*|high latency|high ping)", re.I)
+_DISCONNECT = re.compile(r"掉线|断线|(?:连接|网络)(?:已|被|意外)?(?:断开|中断|丢失)|断开(?:了)?连接|"
+                         r"disconnect(?:ed|ions?)?|(?:lost|losing) connection|connection (?:lost|dropped)", re.I)
+_LOGIN = re.compile(r"登[录陆](?:不了|失败|异常|超时|被拒|错误)|无法登[录陆]|登不(?:上|进去)|"
+                    r"(?:连接|网络请求)(?:服务器)?(?:失败|超时)|sign[ -]?in fail|log[ -]?in fail|can['’]?t log in|connection timed out", re.I)
+_LATENCY = re.compile(r"高延迟|丢包(?:率高|严重)?|(?:网络延迟|延迟|ping)\s*(?:值)?\s*(?:很高|太高|高|飙升|波动|突然上升|[=:：]?\s*\d+\s*(?:ms|毫秒))|"
+                      r"high (?:latency|ping)|packet loss|rubber.?banding", re.I)
+
 _LOAD_STAGE = re.compile(r"进图|传送|切换地图|切图|登录|登陆|进入?地图")
 _LOAD = re.compile(r"加载|读条|loading|" + _LOAD_STAGE.pattern, re.I)
 _STUCK = re.compile(r"卡(?:死|住|在|加载|读条|了)|不动|没动|不走|停在|停滞|一直|无限(?!\s*暖暖)|转圈|stuck|stall|(?:加载|读条)卡$", re.I)
@@ -99,6 +108,10 @@ def decide_branch(
     if not _CRASH.search(text):
         if re.search(r"(?:未响应|无响应|不响应|not responding|apphang)", text):
             return "app_hang", "hint", ["无响应"]
+        connection = _NET_NEGATED.sub("", text)
+        for pattern, key in ((_DISCONNECT, "disconnect"), (_LOGIN, "login_fail"), (_LATENCY, "high_latency")):
+            if pattern.search(connection):
+                return key, "hint", [BRANCHES[key]["label"]]
         if _PERF.search(text) and not re.search(r"卡死|卡在|卡住不动|一直不动|进度不动|未响应|无响应|device.removed", text):
             return "performance", "hint", ["帧率或流畅度"]
         if _LOAD.search(text) and _STUCK.search(text):
@@ -127,6 +140,8 @@ def decide_branch(
         if key == "update_fail" and after_update(text) and _CRASH.search(text):
             break
         return key, "hint", hits
+    if _CRASH.search(text) and _DISCONNECT.search(text):
+        return "crash_in_play", "hint", ["掉线后退出"]
     if after_update(text) and _CRASH.search(text):
         return "crash_in_play", "hint", ["更新后"]
     if _LOAD.search(text) and _CRASH.search(text):

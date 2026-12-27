@@ -3,7 +3,8 @@
 诊断可离线进行。省略 `--official-snapshot` 时脚本使用内置配置表（`builtin_baseline`），无需创建文件。需要核实近期配置或修复状态时，按问题查阅相应资料。若希望报告包含核验结果，可将来源整理为快照。仅需在报告中说明无法联网的原因时，可提供 `offline` 快照。
 
 ## 宿主和脚本的分工
-- 宿主可通过可用的公开渠道查阅原文，记录访问时间。脚本不联网，不发送诊断数据。
+- 查阅 [版本和案例](network_and_cases.md) 的 `knowledge.refresh`。遇到新游戏版本、未收录的驱动或相关资料超过 30 天未复核，优先查游戏公告、整机厂商或 GPU 厂商原文。检索只用公开的版本号、型号与问题描述。在线资料补充到快照，不覆盖包内资料。无法打开全文时保留未核实状态。
+- 宿主可通过可用的公开渠道查阅原文，记录访问时间。资料解析只读本地快照，不发送诊断数据。另行批准的[官网连通性检查](network_and_cases.md)不会下载网页，不能用于核实公告。
 - `scripts/run_diagnosis.py` 通过 `--official-snapshot` 接收 JSON。`scripts/validate.py` 检查路径和大小，`scripts/collect_official_snapshot.py` 只读加载并检查顶层结构，`scripts/parse_official_snapshot.py` 独立复核来源与配置。快照自报的 `verified` 不能代替核验。
 
 ---

@@ -24,7 +24,9 @@
 
 初次诊断不启动监测。出现卡顿时先看已有记录。需要新观察且玩家愿意时，列出 `monitor_check` 项，由玩家自己决定如何、何时正常游玩。收到当轮批准并通过 `start_next` 后，按 `references/m4_actions.md` 调用 `monitor_delivery`。它收集约 120 秒读数，返回原方案的结果版。没有监测数据时明确报告失败，不要求刻意复现。
 
-直接使用命令行的玩家也可主动指定 `--monitor-seconds`（省略数值为 120，可填 2–600 的整数）。不传此参数不进行限时采样。与 `--deep` 的 1–15 秒检查互斥。Windows 目标采样间隔 2 秒，记录实际时间，计数器慢时样本可能更少。控制台可用 Ctrl+C 停止。脚本不启动游戏、不附加进程、不采集画面或内核 ETW。CIM 能提供的项目因设备而异，系统最忙 GPU 引擎不等于游戏占用，多显卡无法确认时省略显存。温度、功耗和逐帧时间需要已有的外部记录。
+**已开启的本机传感器**　玩家确定已有数据源并单独批准后，可选 `--monitor-source lhm` 或 `ohm`，必须同时指定 `--monitor-seconds`。宿主用[单项授权流程](m4_actions.md)中的 `monitor_delivery`，不要代填批准。通过本机 `root\LibreHardwareMonitor` 或 `root\OpenHardwareMonitor` 的 WMI Sensor 类读取温度、频率、功耗、负载和可用的显存用量。仅匹配已知标识和单位。每次查询最多保留 256 个候选传感器，设备不唯一、读数重名或来源变化时跳过或停止。不启动工具、不安装驱动、不扫描其他提供程序，不推测缺失值。数据源不可用时提示玩家可选的导入路径。
+
+直接使用命令行的玩家也可主动指定 `--monitor-seconds`（省略数值为 120，可填 2–600 的整数）。不传此参数不进行限时采样。与 `--deep` 的 1–15 秒检查互斥。Windows 目标采样间隔 2 秒，记录实际时间，计数器慢时样本可能更少。控制台可用 Ctrl+C 停止。脚本不启动游戏、不附加进程、不采集画面或内核 ETW。CIM 能提供的项目因设备而异，系统最忙 GPU 引擎不等于游戏占用，多显卡无法确认时省略显存。Windows 计数器无法提供可靠的游戏帧率、温度、功耗或逐帧时间。逐帧时间需从已有记录导入。
 
 ```powershell
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario home --target-fps 60 --resolution 2560x1440 --monitor-seconds 120 --format html --output "$HOME\nikki-load.html"
@@ -39,8 +41,9 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario ph
 ```
 
 - **通用表格**使用 `at`（带时区的 ISO 时间）或 `elapsed_s`（从记录起点算起的秒数）。指标为 `cpu_c,gpu_c,hotspot_c,cpu_mhz,gpu_mhz,cpu_w,gpu_w,cpu_pct,gpu_pct,ram_mb,vram_mb,available_mb,fps,frame_ms` 中的任意组合。通用 JSON 示例为 `{"samples":[{"elapsed_s":0,"readings":{"gpu_c":66,"fps":58}},{"elapsed_s":2,"readings":{"gpu_c":67,"fps":56}}]}`。未知、读不清或单位不明的数值应省略。通用表中的帧时间是采样值，不能据此计算逐帧分位数。
+- **LibreHardwareMonitor CSV** 保留设备标识和传感器名两行原始表头。时间按原始日志格式 `MM/dd/yyyy HH:mm:ss` 读取，已知时区时加 `--monitor-offset +08:00`。按设备标识分组，必要时用 `--monitor-gpu-index` 指定从 1 开始的显卡序号。无从确认设备时，保留可识别的 CPU 指标，略过有歧义的显卡读数。
 - **HWiNFO** 识别 Date、Time 或日期、时间两列，支持日.月.年及年-月-日等明确格式，按实际列名和单位读取可识别的传感器。已知本机当时的时区才加 `--monitor-offset +08:00`。跳过重复表头及尾部硬件说明。重名指标默认跳过，仅在确认同名显卡列顺序一致后传 `--monitor-gpu-index 2` 选择第二列。不能确定时请玩家仅保留对应显卡的列。
-- **PresentMon** 读取已有控制台 CSV，按列名区分 1.x、2.x 和新版输出。只取 X6Game 或 InfinityNikki 对应游戏可执行文件的单个进程和交换链。多组时请玩家选取目标段。区分提交间隔、应用 CPU 帧起始间隔、实际显示时长与生成帧显示时长。NA 和零帧间隔不计，帧类型未知时单独标注。原始 QPC 计数缺少频率时拒绝换算。相对时钟只在确认记录起点后加 `--monitor-start`，多个文件共享该参数时必须确认起点相同。QPC 毫秒仅按相对间隔分析。各文件分别展示，不拼接成一次测量。
+- **PresentMon** 读取已有控制台 CSV，按列名区分 1.x、2.x 和新版输出。只取 X6Game 或 InfinityNikki 对应游戏可执行文件的单个进程和交换链。多组时请玩家选取目标段。区分提交间隔、应用 CPU 帧起始间隔、实际显示时长与生成帧显示时长。NA 和零帧间隔不计，帧类型未知时单独标注。原始 QPC 计数缺少频率时拒绝换算。相对时钟只在确认记录起点后加 `--monitor-start`，多个文件共享该参数时必须确认起点相同。QPC 毫秒仅按相对间隔分析。`GPUBusy` 按毫秒单独记录，不能直接当作 GPU 占用率。多份文件有绝对时间时显示共同覆盖的秒数，统计保持独立。帧率和占用来自不同文件时不触发调低阴影的建议。
 - 游戏加加、小黑盒等截图和文字按 `references/player_guidance.md` 读取。一组读数用 `observations.monitor`，多组读数在 `prepare_delivery` 中传 `monitor_samples`。逐条确认时间和单位，仅保留白名单指标，默认在内存中处理。
 
 ## 如何解释数值

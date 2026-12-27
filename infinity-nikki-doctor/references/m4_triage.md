@@ -16,15 +16,17 @@
 1. `planner.plan(symptom, hint, answers, deep_enabled, scenario=None)` 在采集前确定症状分支与场景，返回 `branch`、`branch_label`、`branch_source`、`scenario`、`planned_probes`、带理由的 `skipped_probes`、初始 `questions` 与 `notes`。
 2. `planner.refine(plan, snapshot)` —— 拿到只读快照后按证据调整候选排序：命中 GPU 签名加权 GPU 方向、命中 WHEA 提示系统/内存稳定性旁证、显存超预算作为显存压力旁证，并汇总 `evidence_flags` 与 `actions_planned`（供候选参考动作筛选使用）。
 
-## 十一个分支（`scripts/triage_symptom_branches.py`）
+## 十四个分支（`scripts/triage_symptom_branches.py`）
 
-`launch_fail`（打不开/启动即退）、`update_fail`（更新失败/下载卡住）、`crash_in_play`（游玩中随机闪退）、`crash_rt`（开光追）、`crash_scene`（特定场景）、`crash_on_exit`（退出时）、`gpu_timeout`（黑屏/掉驱动）、`app_hang`（窗口无响应）、`loading_stall`（加载进度停滞）、`performance`（持续低帧或卡顿）、`unknown`（说不清）。
+`launch_fail`（打不开/启动即退）、`update_fail`（更新失败/下载卡住）、`crash_in_play`（游玩中随机闪退）、`crash_rt`（开光追）、`crash_scene`（特定场景）、`crash_on_exit`（退出时）、`gpu_timeout`（黑屏/掉驱动）、`app_hang`（窗口无响应）、`loading_stall`（加载进度停滞）、`performance`（持续低帧或卡顿）、`login_fail`（登录失败）、`disconnect`（掉线）、`high_latency`（网络高延迟）、`unknown`（说不清）。
 
 区分“发生了什么”和“当时在做什么”。例如“换装掉帧，没闪退”用 `performance` 和 `wardrobe`。“传送读条不动”用 `loading_stall` 和 `teleport`。“传送到地图后退回桌面”用 `crash_scene` 和 `teleport`。玩家指定的 `--scenario` 优先，未知场景不要猜。各场景核对要点见 `scripts/scene_guidance.py`。
 
 `performance` 下按 `performance_pattern` 区分持续低帧、间歇停顿、首次进入及长时间游玩，按 `performance_scope` 记录是否局限于特定场景。先看玩家的目标、设置上限及同一时段的负载。旧崩溃签名不能证明卡顿原因。监测数据、时间对齐和建议条件见 `references/performance.md`。
 
 游戏窗口尚在且 Windows 显示“无响应”，核对 Application Hang 1002 和 WER AppHang。只有加载进度停住时，先问停在哪个界面、等了多久、声音或菜单是否仍有反应。区分更新下载、登录和进游戏后的加载。无响应只能确认现象，缺少其他证据时不能归因于显卡、缓存或某个后台程序。
+
+登录失败、返回登录页和高延迟走[网络分诊](network_and_cases.md)。先看区服、时间和本机事件。实际退回桌面优先走闪退分支。掉线与掉帧需要分别核对。三个网络分支跳过无关的游戏日志、转储、驱动和缓存建议，不从网络症状推断显卡问题。
 
 结合玩家的稳定性反馈与已有监测记录，按 `references/player_guidance.md` 处理。系统级异常优先于游戏复测。仅有 WHEA 纠错记录时核对时间与是否反复发生，不能据此断言硬件损坏。
 

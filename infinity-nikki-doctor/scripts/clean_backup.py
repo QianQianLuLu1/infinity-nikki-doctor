@@ -23,8 +23,9 @@ from pathlib import Path
 from typing import Any
 
 from scripts import SKILL_VERSION
-from scripts import clean_safety as safety
-from scripts.validate import is_protected_dirname, is_protected_path
+from scripts import clean_safety as safety, validate
+from scripts.collect_shader_cache import inventory_fingerprint
+from scripts.validate import is_protected_dirname
 
 _REPARSE_POINT_FLAG = 0x400
 
@@ -75,8 +76,11 @@ def collect_target_files(
 
     try:
         st_root = troot.lstat()
-    except OSError:
+    except FileNotFoundError:
         meta["status"] = "not_found"
+        return [], meta
+    except OSError:
+        meta.update(status="partial", errors_count=1)
         return [], meta
 
     if _is_reparse_stat(st_root) or not stat_module.S_ISDIR(st_root.st_mode):
@@ -107,8 +111,11 @@ def collect_target_files(
                         meta["subdirs"].append(rel_d)
                         stack.append(ep)
                     elif stat_module.S_ISREG(st.st_mode):
+                        if st.st_nlink != 1:
+                            meta["skipped_links"] += 1
+                            continue
                         rel_f = ep.relative_to(troot).as_posix()
-                        files.append({"relpath": rel_f, "size_bytes": int(st.st_size)})
+                        files.append({"relpath": rel_f, "size_bytes": int(st.st_size), "modified": st.st_mtime_ns})
                         meta["files_seen"] += 1
 
                     if processed >= max_entries or (time.monotonic() - start) >= time_budget_sec:
@@ -141,9 +148,11 @@ def _allocate_backup_dir(backup_base: Path) -> Path:
 
 
 def _write_manifest_once(manifest_json_path: Path, manifest: dict[str, Any]) -> None:
-    # Exclusive create "x": never overwrites an existing manifest.
+    payload = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+    if len(payload.encode("utf-8")) > validate.MANIFEST_MAX_BYTES:
+        raise RuntimeError("备份清单超出恢复时的读取上限，请缩小范围后重新预览")
     with open(manifest_json_path, "x", encoding="utf-8", newline="\n") as fh:
-        fh.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        fh.write(payload)
 
 
 def write_audit_log(backup_root: Path | str, events: list[dict[str, Any]]) -> Path:
@@ -185,7 +194,7 @@ def create_verified_backup(
             tkey_expected = safety.ALLOWED_TARGET_KEY_BY_REL[rel]
             if str(t.get("target_key")) != tkey_expected:
                 raise RuntimeError("备份目标 target_key 与白名单映射不一致，拒绝备份")
-            expected_root = (la_root / rel).resolve()
+            expected_root = safety.trusted_cache_root(la_root, rel)
             actual_root = Path(str(t.get("target_root") or t.get("path") or "")).resolve()
             if os.path.normcase(str(actual_root)) != os.path.normcase(str(expected_root)):
                 raise RuntimeError("备份目标根路径与白名单不一致，拒绝备份")
@@ -197,10 +206,15 @@ def create_verified_backup(
         total_files = 0
         total_bytes = 0
 
-        for st in safe_targets:
+        for st, planned in zip(safe_targets, plan_targets):
             troot = Path(st["target_root"])
             rel_root = st["target_rel_posix"]
             files, meta = collect_target_files(troot)
+            if "inventory" in planned and planned["inventory"] != inventory_fingerprint(
+                    (row["relpath"], row["size_bytes"], row["modified"]) for row in files):
+                raise RuntimeError("备份前目录内容发生变化，请重新预览")
+            if planned.get("status") == "not_found" and files:
+                raise RuntimeError("预览后出现新的缓存文件，请重新预览")
 
             # If root is skipped (e.g. link) or scan incomplete, mark and exclude from deletion set by setting scan_status != ok.
             dest_target_root = backup_root / Path(rel_root)
@@ -221,19 +235,25 @@ def create_verified_backup(
                     src = troot / Path(rel_f)
                     dst = dest_target_root / Path(rel_f)
                     st_src_before = src.lstat()
-                    if _is_reparse_stat(st_src_before) or not stat_module.S_ISREG(st_src_before.st_mode):
+                    if _is_reparse_stat(st_src_before) or st_src_before.st_nlink != 1 or not stat_module.S_ISREG(st_src_before.st_mode):
                         # Became a link between listing and copy: abort backup to be safe.
                         raise RuntimeError("待备份源文件在备份前变成了符号链接或特殊文件，中止备份")
 
+                    if st_src_before.st_size != item["size_bytes"] or st_src_before.st_mtime_ns != item["modified"]:
+                        raise RuntimeError("源文件在预览后发生变化，请重新预览")
                     sha_src_before = compute_sha256(src)
                     dst.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(str(src), str(dst))
 
                     # Two-way hash verification: re-hash source AFTER copy AND hash destination copy.
                     st_src_after = src.lstat()
+                    if (not os.path.samestat(st_src_before, st_src_after) or st_src_after.st_nlink != 1
+                            or _is_reparse_stat(st_src_after) or st_src_after.st_size != st_src_before.st_size
+                            or st_src_after.st_mtime_ns != st_src_before.st_mtime_ns):
+                        raise RuntimeError("备份期间源文件状态发生变化，请重新预览")
                     sha_src_after = compute_sha256(src)
                     sha_dst = compute_sha256(dst)
-                    if st_src_after.st_size != st_src_before.st_size or sha_src_before != sha_src_after or sha_src_before != sha_dst:
+                    if sha_src_before != sha_src_after or sha_src_before != sha_dst:
                         raise RuntimeError("文件备份过程中源文件发生变化或副本哈希不一致，中止备份（未进入删除）")
 
                     backed_files.append({
@@ -303,7 +323,7 @@ def create_verified_backup(
             "error": None,
             "events": events,
         }
-    except (OSError, RuntimeError, ValueError) as exc:
+    except (OSError, RuntimeError, ValueError, safety.ValidationError) as exc:
         msg = str(exc) if isinstance(exc, RuntimeError) else f"{type(exc).__name__}：备份文件系统操作失败"
         events.append({"time_utc": _utc_now_iso(), "event": "backup_failed", "reason_type": type(exc).__name__})
         return {

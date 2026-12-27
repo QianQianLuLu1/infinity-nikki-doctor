@@ -647,7 +647,7 @@ def _md_support(report: dict, lang: str) -> list[str]:
 
 def _md_decision(report: dict, lang: str) -> list[str]:
     from scripts.report_telemetry import monitor_markdown
-    from scripts.report_context import reference_lines
+    from scripts.report_context import reference_lines, knowledge_sections
     assessment, plan = report["analysis"], report["repair_plan"]
     english = lang == "en"
     def label(zh, en):
@@ -667,6 +667,9 @@ def _md_decision(report: dict, lang: str) -> list[str]:
     if assessment.get("direction"):
         lines.extend(["", _cell(assessment["direction"])])
     lines.extend(monitor_markdown(report, lang))
+    for title, note, items in knowledge_sections(report, lang):
+        lines.extend(["", "### " + title, "", note, ""])
+        lines.extend("- " + _cell(x).replace("`", "") for x in items)
     citations = list(reference_lines(report, lang))
     if citations:
         lines.extend(["", "### " + label("资料时效与适用范围", "Source dates and applicability"), ""])
@@ -734,6 +737,9 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     if report["analysis"].get("status") in ("task", "quality"):
         purpose = report["repair_plan"]["purpose"]
         return "\n".join(["# " + tr(code, "html.title." + purpose), "", credit, "", *_md_decision(report, code)]) + "\n"
+    if report["analysis"].get("scope", {}).get("network"):
+        return "\n".join(["# " + ("Network diagnosis" if code == "en" else "网络连接排查"), "", credit, "",
+                          *_md_decision(report, code), *_md_official_verification(report, code)]) + "\n"
     if report["analysis"].get("scope", {}).get("performance"):
         device = (report.get("device_card") or {}).get("summary_line") or ""
         return "\n".join(["# " + tr(code, "html.title.performance"), "", credit, "", _cell(device), "",
@@ -1070,8 +1076,12 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.append("")
     lines.append(_h3("shader_cache", report, 1, "M1 安全清理入口（Dry-Run 零写预览，需你显式确认后才可执行）"))
     lines.append("")
-    lines.append("- **M1 已实现（独立于诊断脚本）**：`scripts/clean_cache.py` 提供 `plan`（Dry-Run 预览）、`apply`（先备份双向哈希校验再清理）、`rollback`（纯增量恢复）三个子命令。上方诊断报告本身不会调用它。")
-    lines.append("- **第一步 Dry-Run 命令示例（零写，可直接运行查看本机清理计划与令牌）**：`python -B scripts/clean_cache.py plan`（可加 `--groups DirectX,NVIDIA` 指定分组，或加 `--output <目录>/plan.md` 导出脱敏 Markdown 计划）。")
+    lines.append("- **M1 已实现（独立于诊断脚本）**：`scripts/clean_cache.py` 提供 `plan`（Dry-Run 预览）、`apply`（先备份双向哈希校验再清理）、`verify`（只读校验备份）、`rollback`（纯增量恢复）四个子命令。上方诊断报告本身不会调用它。")
+    cache = next((row for row in report["repair_plan"]["agent"] if row["id"] == "cache_clean"), {})
+    if cache.get("targets"):
+        lines.append(f"- **预览范围**　`python -B scripts/clean_cache.py plan --targets {','.join(cache['targets'])}`。仅在确认本次范围后查看。")
+    else:
+        lines.append("- `clean_cache.py plan` 仅用于独立预览，须先明确目录。当前诊断未列出缓存清理项。")
     lines.append("- **M1 白名单边界**：仅包含 `%LOCALAPPDATA%` 下 7 个通用着色器缓存目录（`D3DSCache`、`NVIDIA/DXCache`、`NVIDIA/VkCache`、`NVIDIA/GLCache`、`AMD/DXCache`、`AMD/GLCache`、`Intel/ShaderCache`）。**绝不包含** Steam `steamapps` 下的任何目录（Steam 着色器缓存列表仅展示，清理交由 Steam 自身管理）、游戏目录任何文件、`PSOVersion.ini`、`PaperBin`、`*.upipelinecache` 或反作弊目录。`ProgramData` 下的 `NV_Cache`、UE 的 `DerivedDataCache`、各 Steam 库的 `shadercache` 只做只读列出，不在清理范围。")
     lines.append("- **二次确认与安全闭环**：`apply` 必须同时提供你审阅计划后取得的 `--confirm-token`（`CLEAN-` 令牌）与位于游戏目录外的已存在 `--backup-dir`；备份未通过源/副本 SHA-256 双向校验绝不删除任何源文件；删除中途异常会自动触发备份回滚；回滚同样需先无令牌预览再凭 `RESTORE-` 令牌执行，且回滚只补缺失、绝不覆盖不同内容文件。")
     lines.append("")
@@ -1158,9 +1168,9 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.append("|---|---|")
     lines.append(f"| 日志/上下文中的显卡型号 | {_cell(ad_rt.get('name') or '未获取')} |")
     lines.append(f"| 日志/上下文中的驱动版本（内部 / 对外统一版本） | `{_cell(ad_rt.get('driver_version_internal'))}` / `{_cell(ad_rt.get('driver_version_unified'))}` |")
-    lines.append(f"| 当前 WMI 显卡驱动版本 | `{_cell(drv_cmp.get('current_wmi_driver_version'))}`（末两段 `{_cell(drv_cmp.get('current_driver_tail'))}`） |")
-    lines.append(f"| 自日志记录以来驱动是否变更（末两段比对） | {_yes_no(ce.get('driver_changed_since_log', drv_cmp.get('driver_changed_since_log')), '是（版本末两段不同）', '否（版本末两段一致）')} |")
-    lines.append(f"| 比对口径说明 | {_cell(drv_cmp.get('note') or '版本号末两段比对仅反映版本变化，不代表驱动安装日期')} |")
+    lines.append(f"| 当前 WMI 显卡驱动版本 | `{_cell(drv_cmp.get('current_wmi_driver_version'))}` |")
+    lines.append(f"| 自日志记录以来驱动版本是否变更 | {_yes_no(ce.get('driver_changed_since_log', drv_cmp.get('driver_changed_since_log')), '是（版本不符）', '否（版本相符）')} |")
+    lines.append(f"| 比对口径说明 | {_cell(drv_cmp.get('note') or '版本号比对仅反映版本变化，不代表驱动安装日期')} |")
     if isinstance(mb, dict) and mb:
         lines.append(f"| 显存预算快照（来自 UE 日志） | `{_cell(_short_json(mb, 260))}` |")
     lines.append(f"| 是否触发显存压力规则（vram_over_subscription，不代表发生了换页） | {_yes_no(ce.get('vram_over_subscription'), '是', '否') if ce.get('vram_over_subscription') is not None else '未观测到足够样本'} |")

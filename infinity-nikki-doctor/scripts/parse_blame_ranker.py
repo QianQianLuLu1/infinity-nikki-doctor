@@ -646,11 +646,11 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             ev.append(f"{gctx['total_count']} 份 GPUCrash 记录涉及 {len(drv_list)} 个驱动版本（{', '.join(str(x) for x in drv_list[:6])}）。仅用单一版本的问题难以解释。")
         if drv_cmp.get("driver_changed_since_log") is True:
             ev.append(
-                f"闪退时的驱动（{drv_cmp.get('log_driver_version') or '—'}）与当前系统驱动（{drv_cmp.get('current_wmi_driver_version') or '—'}）的版本号末两段不同。"
+                f"闪退时的驱动（{drv_cmp.get('log_driver_version') or '—'}）与当前系统驱动（{drv_cmp.get('current_wmi_driver_version') or '—'}）的版本号不一致。"
                 "此后换过驱动，旧报错不能说明当前版本有问题。"
             )
         elif drv_cmp.get("driver_changed_since_log") is False:
-            ev.append("最近一次崩溃报告和 Windows 当前记录的驱动版本号末两段相同。")
+            ev.append("最近一次崩溃报告和 Windows 当前记录的驱动版本号相符。")
         if low_ram["matched"]:
             ev.append(f"其中有 {low_ram['total_count']} 份崩溃记录显示，当时可用内存低于总量的 8%。")
         if low_ram.get("excerpts"):

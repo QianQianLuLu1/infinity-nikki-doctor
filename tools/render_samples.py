@@ -6,6 +6,8 @@ import json
 import math
 import sys
 import tempfile
+from datetime import datetime, timezone
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -16,12 +18,21 @@ OUTPUT = ROOT / "evidence" / "quality-review"
 sys.path.insert(0, str(SKILL))
 
 from scripts import run_diagnosis as diag
-from scripts.actions_approval import approve_plan, record_result, start_next
-from scripts.report_decision import cache_delivery, prepare_delivery, result_delivery
+from scripts.actions_approval import approve_plan, record_cache_result, record_result, start_next
+from scripts.report_decision import cache_delivery, network_delivery, prepare_delivery, result_delivery
 from scripts.quality_advice import quality_delivery
 from scripts.diagnosis_summary import build_summary
 from scripts.report_html_report import render_html_report
 from scripts.report_redact import Redactor
+
+
+class SampleClock(datetime):
+    """Keep the historical incident window and reference age fixed in public examples only."""
+
+    @classmethod
+    def now(cls, tz=None):
+        instant = cls(2026, 12, 27, 8, tzinfo=timezone.utc)
+        return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
 
 
 def contexts():
@@ -48,7 +59,21 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
     args = ["--lang", lang, "--official-snapshot", str(FIXTURES / "official_snapshot_verified.json")]
     names = []
     events = []
-    if case in ("performance", "frames-en", "monitor", "wardrobe"):
+    net = []
+    if case in ("maintenance", "disconnect", "latency-en"):
+        symptom = {"maintenance": "login_fail", "disconnect": "disconnect", "latency-en": "high_latency"}[case]
+        args += ["--symptom", symptom, "--region", "cn" if case == "maintenance" else "global",
+                 "--incident-at", "2026-11-27T02:00:00+08:00" if case == "maintenance" else "2026-12-25T20:31:00+08:00"]
+        if case == "disconnect":
+            net = [{"kind": "wifi", "at": "2026-12-25T12:30:51Z"}]
+    elif case == "driver":
+        blocks["gpus"] = [{"Name": "NVIDIA GeForce RTX 5070", "DriverVersion": "32.0.15.7602"}]
+        args += ["--symptom", "crash_in_play", "--game-version", "3.0"]
+    elif case == "power-loss":
+        args += ["--symptom", "crash_in_play", "--stability", "power_loss,xmp"]
+    elif case in ("thermal", "overlap-en", "cases"):
+        args += ["--symptom", "performance", "--scenario", "world", "--game-version", "3.0"]
+    elif case in ("performance", "frames-en", "monitor", "wardrobe"):
         hint = {"performance": "在家园摆放家具时持续掉帧", "frames-en": "Intermittent stutter in photo mode",
                 "monitor": "大世界跑图越玩越卡", "wardrobe": "在衣柜里给服装染色时闪退"}[case]
         args += ["--symptom-hint", hint]
@@ -96,7 +121,8 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
         "build_runtime_report": {"available": False, "status": "unavailable"},
         "scan_shader_caches": [], "inspect_game_layout": {"available": False},
         "inspect_game_config": {"available": False},
-        "collect_crash_events": {"ok": True, "events": events}, "collect_log_sources": data,
+        "inspect_path_and_storage": {"available": False},
+        "collect_crash_events": {"ok": True, "events": events, "network": net}, "collect_log_sources": data,
         "collect_wer_files": {}, "collect_deep_profile": {},
     }
     with patch.multiple(diag, **{name: Mock(return_value=v) for name, v in fixtures.items()}):
@@ -104,6 +130,8 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
     failures = [p for p in result["probes"] if p["status"] == "error"]
     if failures:
         raise RuntimeError(failures)
+    for probe in result["probes"]:
+        probe["elapsed_ms"] = 0  # Synthetic probes do not measure host performance.
     return Redactor(game_root=install).redact_data(result)
 
 
@@ -127,6 +155,48 @@ def examples():
                        "".join(f"X6Game.exe,{i*20},{18+i%4},{90 if i in (100,200,308) else 17+i%3},Application\n"
                                for i in range(400)), encoding="utf-8")
         yield "frames-en", diagnose("frames-en", "en", extra_args=("--monitor-file", str(csv)))
+        csv.write_text(",/amdcpu/0/temperature/0,/gpu-nvidia/0/clock/0,/gpu-nvidia/0/temperature/0,/gpu-nvidia/0/power/0\n"
+                       'Time,"CPU Package","GPU Core","GPU Core","GPU Power"\n' +
+                       "".join(f"12/25/2026 20:30:{i*2:02},68,{1950-i*25},{65+i},{190-i*2}\n"
+                               for i in range(21)), encoding="utf-8")
+        yield "thermal", diagnose("thermal", extra_args=("--monitor-file", str(csv), "--monitor-offset", "+08:00"))
+        frames = Path(folder) / "intervals.csv"
+        frames.write_text("Application,TimeInSeconds,DisplayedTime,GPUBusy\n" +
+                          "".join(f"X6Game.exe,{i/30:.5f},33.33,12\n" for i in range(600)), encoding="utf-8")
+        yield "overlap-en", diagnose("overlap-en", "en", extra_args=(
+            "--monitor-file", str(frames), "--monitor-file", str(csv), "--monitor-offset", "+08:00",
+            "--monitor-start", "2026-12-25T20:30:05+08:00", "--target-fps", "60"))
+        original = diagnose("cases")
+        example = prepare_delivery(dict(original, generated_at_utc="2026-12-25T13:00:00Z"), test={
+            "scenario": "world", "game_version": "3.0", "outcome": "recurred", "changes": ["overlay_off"],
+            "minutes": 20, "runs": 1, "same_scene": True, "test_at": "2026-12-25T12:30:00Z"})
+        selected = Path(folder) / "example.json"
+        selected.write_text(json.dumps(build_summary(example)), encoding="utf-8")
+        yield "cases", diagnose("cases", extra_args=("--case-summary", str(selected)))
+    yield "sensors", prepare_delivery(diagnose("monitor"), capabilities={"diagnostics": True, "sensor_read": True},
+                                      monitor_source="lhm")
+    yield "maintenance", diagnose("maintenance")
+    yield "disconnect", prepare_delivery(diagnose("disconnect"), capabilities={"network_check": True})
+    website = prepare_delivery(diagnose("latency-en", "en"), capabilities={"network_check": True})
+    proposal = website["repair_plan"]
+    ctx = {"current_plan_id": proposal["plan_id"]}
+    live = start_next(approve_plan(proposal, "Run A1", **ctx), **ctx)
+    # The development mock never calls PowerShell, DNS, or TCP.
+    with patch("scripts.collect_win_cim.check_official_connection",
+               return_value={"region": "global", "dns": "ok", "tcp": "ok", "elapsed_ms": 68}):
+        checked = network_delivery(website, live, **ctx)
+    yield "latency-en", checked
+    yield "driver", diagnose("driver")
+    yield "power-loss", diagnose("power-loss")
+    yield "cache-targeted", cache_delivery("example-targets", targets=["DirectX:D3DSCache", "NVIDIA:DXCache"])
+    verify = cache_delivery("example-verify", verify=True)
+    proposal = verify["repair_plan"]
+    ctx = {"current_plan_id": proposal["plan_id"]}
+    live = start_next(approve_plan(proposal, "执行 A1", **ctx), **ctx)
+    finished = record_cache_result(live, "A1", {
+        "action": "verify", "exit_code": 0, "status": "verified", "dry_run": True, "write_performed": False,
+        "total_files": 27, "would_restore": 19, "already_ok": 6, "conflict_count": 2, "unavailable_count": 0}, **ctx)
+    yield "cache-verify", result_delivery(verify, finished)
     yield "cache-only", cache_delivery("example-clean", groups=["DirectX", "NVIDIA"])
     yield "cache-readonly", cache_delivery("example-list", groups=["DirectX"], allow_write=False)
     yield "restore", cache_delivery("example-restore", restore=True)
@@ -183,6 +253,10 @@ def examples():
         "next_step": "请在原场景观察一次并记下时间。未批准的检查不会执行。"})
 
 
+@patch.object(diag, "datetime", SampleClock)
+@patch("scripts.quality_advice.datetime", SampleClock)
+@patch("scripts.report_decision.datetime", SampleClock)
+@patch("scripts.report_html_report._dt", SimpleNamespace(datetime=SampleClock, timezone=timezone))
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name, report in examples():

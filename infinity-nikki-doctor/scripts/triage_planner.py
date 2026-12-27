@@ -19,7 +19,7 @@ from typing import Any
 from scripts.triage_evidence import build_evidence_flags, eligible_actions
 from scripts.triage_hypothesis import score_hypotheses, top_hypothesis
 from scripts.triage_questionnaire import MAX_QUESTIONS, after_update, decide_branch, pick_questions, system_incident
-from scripts.triage_symptom_branches import ALL_PROBES, branch_meta
+from scripts.triage_symptom_branches import ALL_PROBES, NETWORK_BRANCHES, branch_meta
 from scripts.scene_guidance import infer_scene, performance_pattern
 
 _DEFERRED_PROBES_BY_FLAG = {
@@ -107,16 +107,18 @@ def refine(pre: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, An
     skipped = {str(s.get("probe")) for s in (pre.get("skipped_probes") or []) if isinstance(s, dict)}
     # Historical crash signatures do not describe a loss of frame rate.
     context = snapshot
-    if branch == "performance":
+    if branch == "performance" or branch in NETWORK_BRANCHES:
         context = {k: (snapshot or {}).get(k) for k in ("system", "gpu_usage", "processes")}
     flags = build_evidence_flags(context, skipped_probes=skipped)
+    if branch in NETWORK_BRANCHES:
+        flags["near_network"] = bool(((snapshot or {}).get("network") or {}).get("near"))
 
     deferred = {flag for flag, probe in _DEFERRED_PROBES_BY_FLAG.items() if probe in skipped}
     answers = pre.get("answers") or {}
-    toggle = answers.get("rt_toggle") if branch != "performance" else None
+    toggle = answers.get("rt_toggle") if branch != "performance" and branch not in NETWORK_BRANCHES else None
     hypotheses = score_hypotheses(branch, flags, deferred, rt_toggle=toggle)
     actions = eligible_actions(snapshot or {}, flags, answers, triage_enabled=True)
-    if branch == "performance":
+    if branch == "performance" or branch in NETWORK_BRANCHES:
         actions = []
 
     leading = top_hypothesis(hypotheses)

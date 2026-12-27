@@ -14,6 +14,7 @@ from typing import Any
 from scripts.parse_crash_correlator import compare_driver_versions
 from scripts.parse_quality_budget import gpu_model, graphics_trial
 from scripts.player_context import add_observations
+from scripts.network_advice import assess_network, NETWORK_BRANCHES
 from scripts.performance_advice import add_monitoring
 from scripts.scene_guidance import scene_check, pattern_check
 from scripts.parse_signature_rules import get_rule
@@ -230,7 +231,7 @@ def _scope(report: dict, near: list[dict], when: datetime | None, window: timede
     changed = ce.get("driver_changed_since_log") if legacy else None
     if len(matches) == 1:
         comparison = compare_driver_versions(adapter.get("driver_version_internal"), adapter.get("driver_version_unified"),
-                                             matches[0].get("driver_version"))
+                                             matches[0].get("driver_version"), vendor=matches[0].get("vendor"))
         if comparison["driver_changed_since_log"] is not None:
             changed = comparison["driver_changed_since_log"]
 
@@ -246,7 +247,8 @@ def _scope(report: dict, near: list[dict], when: datetime | None, window: timede
         if all(type(n) in (int, float) and isfinite(n) for n in (used, limit)) and used >= 0 and limit > 0:
             q = {"budget_basis": "local_budget", "peak_used_mb": used, "budget_mb": limit,
                  "over_budget_ratio": used / limit, "captured_at_utc": sample["captured_at_utc"]}
-    return {"quality_budget": q, "adapter_runtime_info": dict(adapter), "driver_changed_since_log": changed,
+    return {"quality_budget": q, "adapter_runtime_info": dict(adapter),
+            "render_api": rhi.get("rhi_name"), "driver_changed_since_log": changed,
             "adapter_mismatch": mismatch, "historical": False}
 
 
@@ -290,7 +292,7 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
     basis, factors, limits = result["basis"], result["factors"], result["limitations"]
     ids = {rid for r in near for rid in r["ids"]}
     triage = _d(report.get("triage"))
-    toggle = _d(triage.get("answers")).get("rt_toggle") if triage.get("branch") != "performance" else None
+    toggle = _d(triage.get("answers")).get("rt_toggle") if triage.get("branch") not in ("performance", *NETWORK_BRANCHES) else None
     if toggle == "still":
         limits.append(t("用户反馈关闭光追后仍闪退，需要核对关闭后的新记录。",
                         "The game still crashed with ray tracing off. Check records made after the change."))
@@ -298,9 +300,10 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
         limits.append(t("用户反馈关闭光追后好转，单次好转不能证明诱因。",
                         "The user reported improvement with ray tracing off. One successful run is inconclusive."))
 
-    fatal = any("whea_fatal_hardware_error" in r["ids"] for r in records)
+    fatal = any("whea_fatal_hardware_error" in r["ids"] for r in records) or bool(
+        _d(_d(report.get("stability_history")).get("whea")).get("severe"))
     system_stop = (triage.get("system_stop") is True or _d(report.get("input")).get("system_stop") is True
-                   or bool(set(_d(report.get("observations")).get("stability", [])) & {"bsod", "reboot"}))
+                   or bool(set(_d(report.get("observations")).get("stability", [])) & {"bsod", "reboot", "power_loss"}))
     corrected = any("whea_corrected_hardware_error" in r["ids"] and r["at"] and not r.get("time_estimated")
                     and (when or target) and abs(r["at"] - (when or target)) <= window for r in records)
     result["scope"]["corrected_hardware_error"] = corrected
@@ -308,8 +311,8 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
     stalled = triage.get("branch") in ("loading_stall", "app_hang")
     loading = triage.get("branch") == "loading_stall"
     if system_stop:
-        result.update(cause=t("你提到电脑出现蓝屏或意外重启，需要先排查系统稳定性。",
-                              "You reported a blue screen or unexpected restart. Check system stability first."),
+        result.update(cause=t("你提到电脑出现蓝屏、意外重启或断电，需要先排查系统稳定性。",
+                              "You reported a blue screen, unexpected restart or power loss. Check system stability first."),
                       direction=t("保存工作并暂停复测。记录系统停止代码和出错时间，联系设备技术支持。",
                                   "Save your work and pause testing. Record the stop code and time and contact support."))
         if fatal:
@@ -318,6 +321,8 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
         basis.append(t("整机异常可能影响其他程序，仅凭游戏日志无法确定原因。",
                        "The problem affected the entire PC. Game logs alone cannot explain it."))
         return result
+    if triage.get("branch") in NETWORK_BRANCHES and not fatal:
+        return assess_network(result, report, target, en)
     if triage.get("branch") == "performance" and not fatal:
         result.update(cause=t("你遇到了掉帧或卡顿，现有信息还不能确定原因。",
                               "You reported low FPS or stutter. More information is needed to identify the cause."),

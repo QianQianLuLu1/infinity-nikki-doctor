@@ -38,6 +38,10 @@ def build_system_info(raw_data: dict | None) -> dict[str, Any]:
     cs_info = cs_list[0] if cs_list else {}
 
     ram_modules = as_list(raw.get("physical_memory"))
+    def speeds(key):
+        return sorted({speed for row in ram_modules if isinstance(row, dict)
+                       and (speed := _to_int(row.get(key))) and 100 <= speed <= 50000})
+
     ram_from_modules = sum(_to_int(m.get("Capacity")) or 0 for m in ram_modules)
 
     total_ram_bytes = _to_int(cs_info.get("TotalPhysicalMemory"))
@@ -100,6 +104,8 @@ def build_system_info(raw_data: dict | None) -> dict[str, Any]:
         "os_build": str(os_info.get("BuildNumber")) if os_info.get("BuildNumber") is not None else None,
         "os_architecture": os_info.get("OSArchitecture"),
         "total_ram_gb": total_ram_gb,
+        "memory_configuration": {"modules": len(ram_modules), "speeds": speeds("Speed"),
+                                 "configured": speeds("ConfiguredClockSpeed")},
         "free_ram_gb": free_ram_gb,
         "pagefile": {
             "policy": policy,

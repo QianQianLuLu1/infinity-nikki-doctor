@@ -37,7 +37,7 @@ ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py"}
 ALLOWED_UNLINK_RMDIR_MODULE = "clean_cleaner.py"
 ALLOWED_SHUTIL_CALLS_BY_MODULE = {
     "clean_backup.py": {"shutil.copyfile"},
-    "clean_restore.py": {"shutil.copyfile"},
+    "clean_restore.py": {"shutil.copyfileobj"},
     "clean_safety.py": {"shutil.disk_usage"},
 }
 ALLOWED_READ_OPEN_MODULES = {
@@ -319,6 +319,10 @@ class TestCliAndRedlines(unittest.TestCase):
                             self.fail(f"{rel} 的 open mode 必须是常量字符串字面量（禁止变量动态构造写模式）")
 
                         is_write_mode = any(ch in mode_str for ch in "wax+")
+                        if is_write_mode and rel == "clean_restore.py":
+                            self.assertEqual(mode_str, "xb", "restore must exclusively create missing files")
+                            self.assertEqual(ast.get_source_segment(source, node.args[0]), "dest_file")
+                            continue
                         if is_write_mode:
                             self.assertEqual(rel, "clean_backup.py", f"{rel} 禁止以写模式 {mode_str} 打开文件（仅 writer.py 与 backup.py 清单/审计文件可写）")
                             self.assertEqual(mode_str, "x", f"backup.py 仅允许排他 'x' 写入，不允许 {mode_str}")
@@ -357,16 +361,22 @@ class TestCliAndRedlines(unittest.TestCase):
 
         # PowerShell inline scripts read-only audit (both _PS_SCRIPT and _PS_EVENTS_SCRIPT).
         sys.path.insert(0, str(SKILL_ROOT))
-        from scripts.collect_win_cim import _PS_EVENTS_SCRIPT, _PS_SCRIPT, _PS_QUALITY_SCRIPT
+        from scripts.collect_win_cim import _PS_EVENTS_SCRIPT, _PS_SCRIPT, _PS_QUALITY_SCRIPT, _PS_PROCESS_SCRIPT
+        from scripts.collect_monitor import _SENSOR_SCRIPT
 
         cmd_pat = re.compile(r"\b(?:Get|Set|New|Remove|Invoke|Select|Where|ConvertTo|Sort|ForEach|Out|Start|Stop|Write|Add|Clear|Restart|Enable|Disable)-[A-Za-z]+\b")
-        for label, script in (("_PS_SCRIPT", _PS_SCRIPT), ("_PS_EVENTS_SCRIPT", _PS_EVENTS_SCRIPT), ("_PS_QUALITY_SCRIPT", _PS_QUALITY_SCRIPT)):
+        for label, script in (("_PS_SCRIPT", _PS_SCRIPT), ("_PS_EVENTS_SCRIPT", _PS_EVENTS_SCRIPT), ("_PS_QUALITY_SCRIPT", _PS_QUALITY_SCRIPT),
+                              ("_PS_PROCESS_SCRIPT", _PS_PROCESS_SCRIPT), ("_SENSOR_SCRIPT", _SENSOR_SCRIPT)):
             low_ps = script.lower()
             self.assertTrue(script.isascii(), f"{label} 必须为纯 ASCII")
             for token in FORBIDDEN_PS_TOKENS:
                 self.assertNotIn(token, low_ps, f"{label} 包含禁用写/危险令牌：{token}")
             found_cmdlets = set(cmd_pat.findall(script))
-            unexpected = found_cmdlets - ALLOWED_PS_CMDLETS
+            allowed = ALLOWED_PS_CMDLETS
+            if label == "_SENSOR_SCRIPT":
+                allowed = {"Get-CimInstance", "Where-Object", "Select-Object", "ConvertTo-Json", "Start-Sleep", "New-Object"}
+                self.assertNotRegex(script, r"(?i)-ComputerName|-CimSession|Invoke-|Install-|Net\.")
+            unexpected = found_cmdlets - allowed
             self.assertEqual(unexpected, set(), f"{label} 出现未白名单 PowerShell cmdlet：{unexpected}")
 
         # Report writer must not create parent directories or write side files.

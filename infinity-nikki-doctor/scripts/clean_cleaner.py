@@ -5,7 +5,7 @@ Strict rules:
 - Never imports `shutil` and never calls `open()` (hashing delegates to `backup.compute_sha256`).
 - Re-checks `lstat` (plain non-link, non-reparse regular file) and current SHA-256 before every unlink.
 - Modified-after-backup files go to `skipped_modified` and are NEVER deleted.
-- Never removes the 5 cache root directories; only removes empty non-root subdirectories bottom-up via `rmdir` (never recursive).
+- Never removes the 7 cache root directories; only removes empty non-root subdirectories bottom-up via `rmdir` (never recursive).
 - Any unexpected filesystem error during deletion immediately aborts the remaining loop and calls
   `restore.restore_from_manifest` for additive rollback of already-deleted files.
 """
@@ -69,7 +69,7 @@ def execute_clean_after_backup(
     local_appdata: str,
     backup_root: Path,
 ) -> dict[str, Any]:
-    """Delete only verified-backup files from the 5 cache roots; auto-rollback on abort."""
+    """Delete only verified-backup files from the 7 cache roots; auto-rollback on abort."""
     # Raises ValidationError (caught by CLI -> exit 2) before ANY file is unlinked.
     norm_targets = restore.validate_manifest(manifest, local_appdata, backup_root)
 
@@ -109,7 +109,7 @@ def execute_clean_after_backup(
                 src = troot / Path(rel_f)
                 label = f"{rel_root}/{rel_f}"
 
-                if not _parent_chain_safe_under(troot, src.parent):
+                if not _parent_chain_safe_under(expected_local_appdata, src.parent):
                     skipped_modified += 1
                     if len(skipped_modified_items) < 200:
                         skipped_modified_items.append({"path": label, "reason": "父目录链包含链接/重解析点或非目录，未删除"})
@@ -121,7 +121,7 @@ def execute_clean_after_backup(
                     skipped_missing += 1
                     continue
 
-                if _is_reparse_stat(st_src) or not stat_module.S_ISREG(st_src.st_mode):
+                if _is_reparse_stat(st_src) or st_src.st_nlink != 1 or not stat_module.S_ISREG(st_src.st_mode):
                     skipped_modified += 1
                     if len(skipped_modified_items) < 200:
                         skipped_modified_items.append({"path": label, "reason": "已变为链接或特殊非普通文件，未删除"})
@@ -147,6 +147,15 @@ def execute_clean_after_backup(
                     continue
 
                 try:
+                    # The file may have been replaced while the digest was being read.
+                    latest = src.lstat()
+                    if (not os.path.samestat(st_src, latest) or _is_reparse_stat(latest) or latest.st_nlink != 1
+                            or latest.st_mtime_ns != st_src.st_mtime_ns or latest.st_size != st_src.st_size
+                            or not _parent_chain_safe_under(expected_local_appdata, src.parent)):
+                        skipped_modified += 1
+                        if len(skipped_modified_items) < 200:
+                            skipped_modified_items.append({"path": label, "reason": "文件或目录在校验期间发生变化，保留未删"})
+                        continue
                     src.unlink()
                     deleted_file_count += 1
                     deleted_bytes += int(item["size_bytes"])
@@ -157,7 +166,7 @@ def execute_clean_after_backup(
             subdirs = sorted(t.get("subdirs") or [], key=lambda s: s.count("/"), reverse=True)
             for rel_d in subdirs:
                 dpath = troot / Path(rel_d)
-                if dpath == troot or not _parent_chain_safe_under(troot, dpath):
+                if dpath == troot or not _parent_chain_safe_under(expected_local_appdata, dpath):
                     continue
                 try:
                     st_d = dpath.lstat()
@@ -169,7 +178,7 @@ def execute_clean_after_backup(
                     # Non-empty (e.g. modified files kept or skipped links inside) or permission: leave in place.
                     continue
 
-        status = "ok" if skipped_modified == 0 else "partial"
+        status = "ok" if not skipped_modified and not skipped_targets else "partial"
         exit_code_hint = 0 if status == "ok" else 4
         return {
             "status": status,

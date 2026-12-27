@@ -9,6 +9,7 @@ from scripts.report_html_views import _support_bundle
 from scripts.report_i18n import tr
 from scripts.report_telemetry import render_monitoring
 from scripts.report_context import render_context
+from scripts.report_step_map import step_map
 
 
 _ICONS = {
@@ -28,9 +29,13 @@ def _icon(name: str) -> str:
 def report_title(report, lang):
     if report.get("mode") == "feedback":
         return tr(lang, "html.title.feedback")
+    if as_dict(as_dict(report.get("analysis")).get("scope")).get("network"):
+        return "Network diagnosis" if lang == "en" else "网络连接排查"
     if as_dict(as_dict(report.get("analysis")).get("scope")).get("performance"):
         return tr(lang, "html.title.performance")
     purpose = as_dict(report.get("repair_plan")).get("purpose")
+    if purpose == "cache_verify":
+        return "Verify backup" if lang == "en" else "备份校验"
     return tr(lang, "html.title." + purpose if purpose in ("cache_clean", "cache_restore", "quality") else "html.title")
 
 
@@ -199,6 +204,7 @@ def _step_card(item: dict, lang: str, owner: str, prompt: str = "", *, current: 
         kind = esc(tr(lang, "player.kind.cache" if status in ("pending", "approved", "waiting_confirmation")
                       else "player.kind.cache_done"))
     steps = numbered(item.get("steps"))
+    diagram = step_map(item, lang) if current and status == "pending" else ""
     if item.get("url"):
         steps += f'<p><code>{esc(item["url"])}</code></p>'
     for key in ("verify", "rollback"):
@@ -230,6 +236,7 @@ def _step_card(item: dict, lang: str, owner: str, prompt: str = "", *, current: 
         + _field(tr(lang, "player.why"), item.get("why"))
         + _field(tr(lang, "player.manual_reason"), item.get("manual_reason"))
         + _field(tr(lang, "player.impact"), item.get("impact"))
+        + diagram
         + details(esc(tr(lang, "player.steps")), steps, "step-details")
         + "</article>"
     )

@@ -91,12 +91,18 @@ def build_support_bundle(report: dict[str, Any], generated_markdown: str | None 
     memory = system.get("total_ram_gb")
     analysis = _d(rep.get("analysis"))
     performance = bool(_d(analysis.get("scope")).get("performance"))
+    network = _d(analysis.get("scope")).get("network")
     incident = analysis.get("incident_at") or missing
     signature = _first_signature(rep)
     topic = t("游戏无响应", "Game stopped responding") if triage.get("branch") == "app_hang" else (
         t("加载停滞", "Loading stalled") if triage.get("branch") == "loading_stall" else t("运行异常", "Game issue"))
     if performance:
         topic = t("掉帧或卡顿", "Low frame rate or stutter")
+        tried = _d(rep.get("follow_up")).get("summary") or missing
+    if network:
+        from scripts.triage_symptom_branches import NETWORK_BRANCHES
+        topic = NETWORK_BRANCHES[network][int(en)]
+        signature = None
         tried = _d(rep.get("follow_up")).get("summary") or missing
     ticket_title = t(f"《无限暖暖》PC 端{topic}", f"Infinity Nikki PC – {topic}") + (f" ({signature})" if signature else "")
     body_lines = [
@@ -122,6 +128,8 @@ def build_support_bundle(report: dict[str, Any], generated_markdown: str | None 
             t(f"场景　{scene}，请补充游戏版本与具体操作", f"Scene  {scene}. Please add the game version and steps."),
             t("性能记录　", "Performance  ") + (t("。", ". ").join(analysis.get("basis") or []) or missing),
         ]
+    if network:
+        body_lines[3] = t("网络情况　", "Network observations  ") + (t("。", " ").join(analysis.get("basis") or []) or missing)
     attachments: list[dict[str, Any]] = []
     if _d(rep.get("redaction")).get("applied") is True:
         attachments.append({
@@ -131,7 +139,7 @@ def build_support_bundle(report: dict[str, Any], generated_markdown: str | None 
             "why": "便于客服核对时间线与设备环境",
             "size_budget_mb": 1,
         })
-    if not performance and _d(sources.get("ue_logs")).get("files_scanned"):
+    if not performance and not network and _d(sources.get("ue_logs")).get("files_scanned"):
         attachments.append({
             "label": t("游戏日志", "Game log"),
             "path_hint": "Saved/Logs/*.log",
@@ -139,7 +147,7 @@ def build_support_bundle(report: dict[str, Any], generated_markdown: str | None 
             "why": "仅选择与闪退时间对应的日志，外发前检查个人信息",
             "size_budget_mb": MAX_ATTACHMENT_MB,
         })
-    if not performance and _d(sources.get("crash_contexts")).get("context_count"):
+    if not performance and not network and _d(sources.get("crash_contexts")).get("context_count"):
         attachments.append({
             "label": "CrashContext",
             "path_hint": "Saved/Crashes/UECC-Windows-*/CrashContext.runtime-xml",
@@ -147,7 +155,7 @@ def build_support_bundle(report: dict[str, Any], generated_markdown: str | None 
             "why": "可核对闪退时的画面与内存状态",
             "size_budget_mb": 5,
         })
-    if not performance and (ce.get("dumps_present") or _d(ce.get("dumps_metadata")).get("count")):
+    if not performance and not network and (ce.get("dumps_present") or _d(ce.get("dumps_metadata")).get("count")):
         attachments.append({
             "label": t("崩溃转储（.dmp）", "Crash dump (.dmp)"),
             "path_hint": "Saved\\Crashes\\UECC-Windows-*\\*.dmp",

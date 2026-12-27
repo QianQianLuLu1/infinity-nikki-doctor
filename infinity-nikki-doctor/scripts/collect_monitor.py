@@ -87,6 +87,137 @@ def collect_live(seconds=120):
                 "skipped": 0, "warnings": ["unavailable"], "metrics": {}, "frames": {}}
 
 
+# The provider already has to be running. No shared memory, driver or service access.
+SENSOR_PROVIDERS = {"lhm": "LibreHardwareMonitor", "ohm": "OpenHardwareMonitor"}
+_SENSOR_SCRIPT = r"""
+$OutputEncoding = [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
+$ErrorActionPreference = 'Stop'
+$timer = [Diagnostics.Stopwatch]::StartNew()
+$until = __DURATION__ * 1000
+$samples = @(
+    while ($timer.ElapsedMilliseconds -lt $until) {
+        $tick = $timer.ElapsedMilliseconds
+        try {
+            $items = @(Get-CimInstance -Namespace 'root\__PROVIDER__' -ClassName Sensor -OperationTimeoutSec 4 |
+                Where-Object { $_.SensorType -in @('Temperature','Clock','Power','Load','SmallData') } |
+                Select-Object -First 256 -Property Identifier,Name,Value)
+        } catch { break }
+        if (-not $items.Count) { break }
+        [pscustomobject]@{at=[datetime]::UtcNow.ToString('o'); readings=$items}
+        $wait = [Math]::Min([long]($tick + 2000),[long]$until) - $timer.ElapsedMilliseconds
+        if ($wait -gt 0) { Start-Sleep -Milliseconds $wait }
+    }
+)
+ConvertTo-Json -InputObject $samples -Compress -Depth 4
+"""
+
+_SENSOR_PATTERN = re.compile(
+    r"/(amdcpu|intelcpu|cpu|gpu-nvidia|gpu-amd|gpu-intel|nvidiagpu|atigpu)/(\d{1,3})/"
+    r"(temperature|clock|power|load|smalldata)/\d{1,4}")
+_SENSOR_LABELS = {
+    ("cpu", "temperature"): {"cpu package": "cpu_c", "cpu core": "cpu_c", "core (tctl/tdie)": "cpu_c",
+                             "cpu (tctl/tdie)": "cpu_c", "core average": "cpu_c"},
+    ("cpu", "power"): {"cpu package": "cpu_w", "package": "cpu_w"},
+    ("cpu", "clock"): {"cpu core average": "cpu_mhz", "core average": "cpu_mhz", "cpu cores": "cpu_mhz"},
+    ("cpu", "load"): {"cpu total": "cpu_pct"},
+    ("gpu", "temperature"): {"gpu core": "gpu_c", "gpu hot spot": "hotspot_c", "gpu hotspot": "hotspot_c",
+                             "gpu junction": "hotspot_c"},
+    ("gpu", "clock"): {"gpu core": "gpu_mhz"},
+    ("gpu", "power"): {"gpu package": "gpu_w", "gpu power": "gpu_w", "gpu board": "gpu_w"},
+    ("gpu", "load"): {"gpu core": "gpu_pct"},
+    ("gpu", "smalldata"): {"gpu memory used": "vram_mb", "gpu dedicated memory used": "vram_mb"},
+}
+
+
+def _sensor_columns(identities, names, trace, gpu_index=None):
+    """Resolve device identity before looking for matching metrics. Never combine two GPUs."""
+    devices = {"cpu": [], "gpu": []}
+    choices = {}
+    for i, (identifier, name) in enumerate(zip(identities, names)):
+        match = _SENSOR_PATTERN.fullmatch(str(identifier).strip().lower())
+        if not match:
+            continue
+        family, number, kind = match.groups()
+        chip = "cpu" if family.endswith("cpu") else "gpu"
+        device = family, number
+        if device not in devices[chip]:
+            devices[chip].append(device)
+        field = _SENSOR_LABELS.get((chip, kind), {}).get(str(name).strip().lower())
+        if field:
+            choices.setdefault((chip, device, field), []).append(i)
+    if gpu_index and gpu_index > len(devices["gpu"]):
+        raise ValidationError("传感器显卡序号超出范围")
+    selected = {}
+    for (chip, device, field), columns in choices.items():
+        if chip == "gpu" and gpu_index:
+            if device != devices["gpu"][gpu_index - 1]:
+                continue
+        elif len(devices[chip]) > 1:
+            trace.warnings.add("ambiguous")
+            continue
+        if len(columns) != 1:
+            trace.warnings.add("ambiguous")
+            continue
+        selected[columns[0]] = field
+    return selected
+
+
+def collect_sensors(source, seconds=120, *, incident_at=None):
+    if source not in SENSOR_PROVIDERS:
+        raise ValidationError("传感器来源仅支持 lhm 或 ohm")
+    script = _SENSOR_SCRIPT.replace("__PROVIDER__", SENSOR_PROVIDERS[source])
+    response = run_powershell_script(script.replace("__DURATION__", str(validate_duration(seconds))), timeout=seconds + 12)
+    trace = Trace(source)
+    try:
+        rows = json.loads(response["stdout"]) if response.get("ok") else []
+        if not isinstance(rows, list) or len(rows) > seconds // 2 + 2:
+            raise ValueError()
+        first_devices = None
+        for row in rows:
+            at, sensors = timestamp(row.get("at")), row.get("readings")
+            if not at or not isinstance(sensors, list) or len(sensors) > 256:
+                raise ValueError()
+            columns = _sensor_columns([x.get("Identifier") for x in sensors], [x.get("Name") for x in sensors], trace)
+            devices = {k: sensors[i]["Identifier"] for i, k in columns.items()}
+            if first_devices is not None and devices != first_devices:
+                trace.warnings.add("ambiguous")
+                break
+            first_devices = devices
+            trace.origin = trace.origin or at
+            trace.append((at - trace.origin).total_seconds(), {k: v for i, k in columns.items()
+                         if (v := measured(k, sensors[i].get("Value"))) is not None})
+        if trace.count and trace.duration < seconds - 5:
+            trace.warnings.add("incomplete")
+        return dict(trace.finish(incident_at), requested_s=seconds)
+    except (ValueError, TypeError, KeyError, AttributeError, ValidationError):
+        return {"source": source, "start_utc": None, "requested_s": seconds, "duration_s": 0, "sample_count": 0,
+                "skipped": 0, "warnings": sorted(trace.warnings | {"sensor_unavailable"}), "metrics": {}, "frames": {}}
+
+
+def _sensor_csv(header, rows, zone, gpu_index, incident_at):
+    # LibreHardwareMonitor's logger uses InvariantCulture "G", then sensor values.
+    trace = Trace("lhm_csv")
+    names = next(rows)
+    if len(header) != len(names) or names[0].strip() != "Time":
+        raise ValidationError("LibreHardwareMonitor 记录需保留设备标识和名称两行表头")
+    columns = _sensor_columns(header, names, trace, gpu_index)
+    first = None
+    for row in rows:
+        if not row:
+            continue
+        if len(row) != len(header):
+            raise ValidationError("传感器列数变化，请按设备分段导出")
+        at = datetime.strptime(row[0].strip(), "%m/%d/%Y %H:%M:%S")
+        first = first or at
+        if zone:
+            trace.origin = first.replace(tzinfo=zone).astimezone(timezone.utc)
+        elapsed = (at - first).total_seconds()
+        if trace.count and elapsed == trace.duration:
+            raise ValidationError("监测时间重复，请选择秒级采样的连续片段")
+        trace.append(elapsed, {k: v for i, k in columns.items() if (v := measured(k, row[i])) is not None})
+    return trace.finish(incident_at)
+
+
 def _read(path, game_root, steam_libraries):
     try:
         file = validate_output_target(str(path), game_root=game_root, steam_libraries=steam_libraries,
@@ -119,15 +250,15 @@ for _metric, (_zh, _en, _unit, _) in COUNTERS.items():
             _ALIASES[_key(_label + "GB")] = (_metric, 1024)
 _ALIASES.update({"fps": ("fps", 1), "帧率": ("fps", 1), "frametimems": ("frame_ms", 1)})
 for _code, _names in {
-    "cpu_c": ("CPU Package [°C]", "CPU (Tctl/Tdie) [°C]", "CPU 封装 [°C]"),
+    "cpu_c": ("CPU Package [°C]", "CPU (Tctl/Tdie) [°C]", "CPU Die (average) [°C]", "CPU 封装 [°C]"),
     "cpu_mhz": ("Core Clocks (avg) [MHz]", "Core Effective Clocks (avg) [MHz]", "核心频率 (平均) [MHz]"),
     "cpu_pct": ("Total CPU Usage [%]", "CPU 总使用率 [%]"),
     "cpu_w": ("CPU Package Power [W]", "CPU 封装功耗 [W]"),
     "gpu_c": ("GPU Temperature [°C]", "GPU 温度 [°C]"),
     "hotspot_c": ("GPU Hot Spot Temperature [°C]", "GPU 热点温度 [°C]"),
-    "gpu_mhz": ("GPU Clock [MHz]", "GPU 时钟 [MHz]"),
+    "gpu_mhz": ("GPU Clock [MHz]", "GPU 时钟 [MHz]", "GPU 核心频率 [MHz]"),
     "gpu_pct": ("GPU Core Load [%]", "GPU 核心负载 [%]"),
-    "gpu_w": ("GPU Power [W]", "GPU Total Board Power [W]", "GPU 功率 [W]"),
+    "gpu_w": ("GPU Power [W]", "GPU Board Power [W]", "GPU Total Board Power [W]", "GPU 总板卡功耗 [W]", "GPU 功率 [W]"),
     "vram_mb": ("GPU Memory Allocated [MB]", "GPU Memory Usage [MB]", "GPU 已分配内存 [MB]", "显存使用量 [MB]"),
     "ram_mb": ("Physical Memory Used [MB]", "已用物理内存 [MB]"),
     "available_mb": ("Physical Memory Available [MB]", "可用物理内存 [MB]"),
@@ -294,7 +425,8 @@ def _presentmon(header, rows, start, zone, incident_at=None):
             intervals[key] = application
             if key == "cpu":
                 trace.warnings.add("frame_type")
-        trace.append(elapsed, {}, intervals)
+        busy = measured("gpu_busy_ms", fields.get("gpubusy", fields.get("msgpuactive")))
+        trace.append(elapsed, {"gpu_busy_ms": busy} if busy is not None else {}, intervals)
     return trace.finish(incident_at)
 
 
@@ -379,6 +511,8 @@ def load_monitor(path, *, start_at=None, offset=None, gpu_index=None, game_root=
         header = next(reader)
         if not 2 <= len(header) <= MAX_COLUMNS:
             raise ValidationError("监测表缺少列名或列数过多")
+        if not header[0].strip() and any(_SENSOR_PATTERN.fullmatch(x.lower()) for x in header[1:]):
+            return _sensor_csv(header, _rows(reader), zone, gpu_index, incident_at)
         if "application" in [h.strip().casefold() for h in header]:
             return _presentmon(header, _rows(reader), start, zone, incident_at)
         return _tabular(header, _rows(reader), start=start, zone=zone, gpu_index=gpu_index, incident_at=incident_at)

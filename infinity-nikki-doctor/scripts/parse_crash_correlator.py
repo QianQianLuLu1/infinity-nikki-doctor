@@ -46,39 +46,20 @@ def _version_tail2(ver: str | None) -> tuple[str, str] | None:
     return parts[-2], parts[-1]
 
 
-def compare_driver_versions(log_internal: str | None, log_unified: str | None, wmi_driver: str | None) -> dict[str, Any]:
-    """Compare log driver version vs current WMI driver by last two numeric segments.
-
-    NVIDIA internal `31.0.15.4617` and WMI `32.0.15.4617` share tail `15.4617` even when the
-    first segment differs (31 vs 32). AMD/Intel versions also typically differ in last two
-    segments when actually updated.
-    """
-    tail_wmi = _version_tail2(wmi_driver)
-    tail_int = _version_tail2(log_internal)
-    tail_uni = _version_tail2(log_unified)
-
-    candidates = [t for t in (tail_int, tail_uni) if t is not None]
-    if not tail_wmi or not candidates:
-        return {
-            "driver_changed_since_log": None,
-            "comparison_basis": "末两段版本号比对",
-            "log_driver_version": log_internal or log_unified,
-            "current_wmi_driver_version": wmi_driver,
-            "note": "缺少日志或当前驱动版本号，未判定驱动是否变更",
-        }
-
-    changed_flags = [c != tail_wmi for c in candidates]
-    # Consider changed only if neither candidate tail matches current WMI tail.
-    changed = all(changed_flags)
-    return {
-        "driver_changed_since_log": changed,
-        "comparison_basis": "末两段版本号比对（兼容 NVIDIA 31.x/32.x 内部前缀差异）",
-        "log_driver_version": log_internal or log_unified,
-        "log_driver_tail": ".".join(tail_int or tail_uni or ("", "")),
-        "current_wmi_driver_version": wmi_driver,
-        "current_driver_tail": ".".join(tail_wmi),
-        "note": "仅表示日志记录时的驱动与当前系统驱动末两段是否不同，未将 WMI DriverDate 冒充安装时间",
-    }
+def compare_driver_versions(log_internal: str | None, log_unified: str | None, wmi_driver: str | None, *, vendor=None) -> dict[str, Any]:
+    """Prefer matching number systems. Conflicting or unknown release aliases are inconclusive."""
+    from scripts.parse_driver_versions import matches
+    judgments = {same for value in (log_internal, log_unified)
+                 if (same := matches(vendor, value, wmi_driver)) is not None}
+    changed = not next(iter(judgments)) if len(judgments) == 1 else None
+    logged = log_internal or log_unified
+    return {"driver_changed_since_log": changed,
+            "comparison_basis": "厂商编号与已核实的版本对应关系" if vendor else "仅对照同种编号",
+            "log_driver_version": logged, "current_wmi_driver_version": wmi_driver,
+            "log_driver_tail": ".".join(_version_tail2(logged) or ()) or None,
+            "current_driver_tail": ".".join(_version_tail2(wmi_driver) or ()) or None,
+            "note": ("版本缺失、相互矛盾或没有可信的编号对应关系，无法确认驱动是否更换。" if changed is None
+                     else "仅对照版本号，驱动发布日期不代表安装日期。")}
 
 
 def _collect_official_matches(
@@ -395,7 +376,7 @@ def correlate_evidence(
     drv_cmp = compare_driver_versions(
         (ad_info or {}).get("driver_version_internal"),
         (ad_info or {}).get("driver_version_unified"),
-        wmi_drv,
+        wmi_drv, vendor=physical[0].get("vendor") if len(physical) == 1 else None,
     )
 
     if ad_info and len(physical) != 1:

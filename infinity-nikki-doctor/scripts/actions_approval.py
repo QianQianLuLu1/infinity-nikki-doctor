@@ -21,6 +21,8 @@ class ApprovalError(ValueError):
 
 
 _OPERATIONS = {
+    "cache_verify": "cache_verify",
+    "network_check": "network_check",
     "monitor_check": "monitor_check",
     "deep_check": "deep_check", "diagnostics_compare": "diagnostics_compare",
     "sfc_scan": "sfc_verify", "cache_clean": "cache_preview", "cache_restore": "restore_preview",
@@ -114,6 +116,9 @@ def approve_plan(plan, reply, *, current_plan_id):
         choices = re.split(r"[ \t]*[,，、][ \t]*", match[1])
     _require(len(set(choices)) == len(choices) and set(choices) <= allowed,
              "Unknown, manual or duplicate action. Nothing approved.")
+    if any(row["code"] in choices and row.get("individual") for row in rows):
+        _require(len(choices) == 1 and message == approval_text(out["lang"], choices[0]),
+                 "Use the individual action number to approve this check")
     for row in rows:
         row["status"] = "approved" if row["code"] in choices else "skipped"
     out["status"] = "active"
@@ -136,6 +141,16 @@ def start_next(plan, *, current_plan_id, retest_ready=False):
     return _seal(out)
 
 
+def active_network(plan, *, presented, current_plan_id):
+    _copy(presented, current_plan_id, "pending")
+    running = _copy(plan, current_plan_id, "active")
+    row = _current(running, "running")
+    _require(len(running["agent"]) == 1 and row["id"] == row["operation"] == "network_check"
+             and row.get("individual") is True and row.get("region") in ("cn", "global"),
+             "Present the region and request separate approval first")
+    return row
+
+
 def active_monitor(plan, *, presented, current_plan_id):
     """A standalone observation cannot be mixed with pending fixes or a different duration."""
     _copy(presented, current_plan_id, "pending")
@@ -143,6 +158,8 @@ def active_monitor(plan, *, presented, current_plan_id):
     row = _current(running, "running")
     _require(len(running["agent"]) == 1 and row["id"] == row["operation"] == "monitor_check"
              and row.get("seconds") == 120, "Present the timed monitoring action first")
+    if "sensor_source" in row:
+        _require(row.get("individual") is True and row["sensor_source"] in ("lhm", "ohm"), "Unapproved sensor source")
     return row
 
 
@@ -174,7 +191,7 @@ def record_result(plan, code, status, result, *, current_plan_id):
         return _finish(out, _current(out, "approved", code), status, result)
     row = _current(out, "running", code)
     _require(status in ("succeeded", "failed", "blocked", "cancelled"), "Invalid outcome")
-    _require(status != "succeeded" or row["id"] not in _WRITES,
+    _require(status != "succeeded" or row["id"] not in (*_WRITES, "cache_verify"),
              "Use record_preview or record_cache_result with the actual M1 output")
     return _finish(out, row, status, result)
 
@@ -214,7 +231,8 @@ def _preview_summary(row, preview, en):
         summary = (f"Restore {count} missing files, keep {conflicts} conflicts." if en else
                    f"将补回 {count} 个缺失文件，保留 {conflicts} 个冲突项。")
     else:
-        expected = {path for path, meta in CLEAN_WHITELIST.items() if meta[1] in row["groups"]}
+        expected = {path for path, meta in CLEAN_WHITELIST.items()
+                    if (meta[0] in row["targets"] if row.get("targets") else meta[1] in row["groups"])}
         _require(preview.get("groups") == row["groups"] and set(paths) == expected, "Changed cleanup scope")
         count, size, space = (preview.get(k) for k in ("total_files", "total_bytes", "required_backup_space_bytes"))
         _require(all(type(n) is int and n >= 0 for n in (count, size, space)), "Invalid cleanup totals")
@@ -276,6 +294,20 @@ def record_cache_result(plan, code, outcome, *, current_plan_id):
     """Map M1's observed exit status and counts to public outcome text, never raw paths."""
     out = _copy(plan, current_plan_id, "active")
     row = _current(out, "running", code)
+    if row.get("operation") == "cache_verify":
+        _require(isinstance(outcome, dict) and outcome.get("action") == "verify"
+                 and outcome.get("dry_run") is True and outcome.get("write_performed") is False
+                 and "restore_token" not in outcome and "confirm_token" not in outcome, "Expected read-only verification")
+        counts = [outcome.get(key) for key in ("total_files", "would_restore", "already_ok", "conflict_count", "unavailable_count")]
+        _require(all(type(n) is int and n >= 0 for n in counts) and counts[0] == sum(counts[1:]),
+                 "Invalid verification counts")
+        total, missing, same, conflicts, errors = counts
+        expected = ("unavailable", 4) if errors else ("verified", 0)
+        _require((outcome.get("status"), outcome.get("exit_code")) == expected, "Invalid verification result")
+        summary = (f"Checked {total} files. Missing {missing}, matching {same}, conflicts {conflicts}, unavailable {errors}."
+                   if out["lang"] == "en" else
+                   f"共检查 {total} 项。目标缺失 {missing} 项，内容相同 {same} 项，冲突 {conflicts} 项，备份不可用 {errors} 项。")
+        return _finish(out, row, "failed" if errors else "succeeded", summary)
     restore = row["operation"] == "cache_restore"
     _require(row["operation"] in _WRITES.values() and isinstance(outcome, dict)
              and outcome.get("action") == ("rollback" if restore else "apply")
@@ -291,6 +323,10 @@ def record_cache_result(plan, code, outcome, *, current_plan_id):
                    f"已恢复 {count} 个文件，保留 {conflicts} 个冲突项，{errors} 项失败。")
     elif state == "noop":
         summary = "Nothing to clear. No changes." if en else "没有待清理文件，未做改动。"
+    elif state == "process_recheck_failed":
+        ok = False
+        summary = ("Backup verified. Game or launcher exit could not be confirmed. Nothing removed. Preview again after exit."
+                   if en else "备份已校验。删除前无法确认游戏和启动器均已退出，未删除任何源文件。确认退出后重新预览。")
     elif state == "backup_failed":
         ok = False
         summary = "Backup failed. No deletion." if en else "备份失败，未删除源文件。"
@@ -313,8 +349,10 @@ def record_cache_result(plan, code, outcome, *, current_plan_id):
             skipped = [clean.get(key, 0) for key in ("skipped_missing", "skipped_modified")]
             if all(type(n) is int and n >= 0 for n in skipped) and sum(skipped):
                 summary += f" Skipped {sum(skipped)} files." if en else f"另跳过 {sum(skipped)} 个文件。"
-            if out.get("purpose") == "diagnosis" and count:
-                summary += " Retest needed." if en else "实际效果待复测。"
+            if count:
+                summary += " Shader rebuilding can cause a brief stutter." if en else "首次重新编译着色器可能短暂卡顿。"
+                if out.get("purpose") == "diagnosis":
+                    summary += " Retest in the same scene after rebuilding." if en else "编译完成后回到同一场景，实际效果待复测。"
         else:
             summary = (f"Cleanup incomplete. Removed {count} files." if en else
                        f"清理未全部完成，已删除 {count} 个文件。")

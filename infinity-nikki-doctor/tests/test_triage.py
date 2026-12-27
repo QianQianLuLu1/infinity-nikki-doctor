@@ -33,7 +33,7 @@ from scripts.validate import (
 
 EXPECTED_BRANCHES = {
     "launch_fail", "update_fail", "crash_in_play", "crash_rt",
-    "crash_scene", "crash_on_exit", "gpu_timeout", "app_hang", "loading_stall", "performance", "unknown",
+    "crash_scene", "crash_on_exit", "gpu_timeout", "app_hang", "loading_stall", "performance", "unknown", "login_fail", "disconnect", "high_latency",
 }
 
 

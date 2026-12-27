@@ -68,3 +68,14 @@ htmlcov/
 !/evidence/quality-review/performance.html
 !/evidence/quality-review/frames-en.html
 !/evidence/quality-review/retests.html
+!/evidence/quality-review/thermal.html
+!/evidence/quality-review/overlap-en.html
+!/evidence/quality-review/cases.html
+!/evidence/quality-review/sensors.html
+!/evidence/quality-review/maintenance.html
+!/evidence/quality-review/disconnect.html
+!/evidence/quality-review/latency-en.html
+!/evidence/quality-review/driver.html
+!/evidence/quality-review/power-loss.html
+!/evidence/quality-review/cache-targeted.html
+!/evidence/quality-review/cache-verify.html

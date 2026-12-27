@@ -17,7 +17,7 @@ from typing import Any
 
 from scripts.actions_spec import build_action_set
 from scripts.triage_evidence import (
-    TDR_KEYS, build_evidence_flags, driver_target, eligible_actions,
+    TDR_KEYS, build_evidence_flags, cache_targets, driver_target, eligible_actions,
     missing_system_dlls, missing_vc_arches, policy_codes,
 )
 
@@ -138,7 +138,8 @@ def _resource_manage_action() -> dict[str, Any]:
     }
 
 
-def _cache_clean_action() -> dict[str, Any]:
+def _cache_clean_action(snapshot) -> dict[str, Any]:
+    command = ["python", "-B", "scripts/clean_cache.py", "plan", "--targets", ",".join(cache_targets(snapshot))]
     return {
         "id": "cache_clean",
         "kind": "command",
@@ -147,8 +148,8 @@ def _cache_clean_action() -> dict[str, Any]:
         "risk": "medium",
         "requires_admin": False,
         "restart_required": False,
-        "dry_run": ["python", "-B", "scripts/clean_cache.py", "plan"],
-        "argv": ["python", "-B", "scripts/clean_cache.py", "plan"],
+        "dry_run": list(command),
+        "argv": list(command),
         "verify": ["核对文件夹、文件数量、占用空间和备份位置。清理后，在原场景观察是否再次报错。"],
         "rollback": ["保留备份清单。需要恢复时先查看可恢复文件，再单独确认。已有文件会保留。"],
         "notes": ["这条命令只列出缓存信息。确认清理后，AI 先备份并核对文件，校验通过后才会删除。"],
@@ -310,7 +311,7 @@ def build_actions(snapshot: dict[str, Any], triage: dict[str, Any] | None = None
     flags = build_evidence_flags(snap, skipped)
     selected = eligible_actions(snap, flags, answers, triage_enabled=triage is not None)
     scope = _d(_d(snap.get("analysis")).get("scope"))
-    if scope.get("system_stop") or scope.get("fatal_hardware_error") or scope.get("performance"):
+    if scope.get("system_stop") or scope.get("fatal_hardware_error") or scope.get("performance") or scope.get("network"):
         return build_action_set([], generated_for=str(plan.get("branch") or "unknown"))
     if scope.get("retest_adjusted"):
         repair = _d(snap.get("repair_plan"))
@@ -330,7 +331,7 @@ def build_actions(snapshot: dict[str, Any], triage: dict[str, Any] | None = None
         "resource_manage": _resource_manage_action,
         "launcher_repair": lambda: _launcher_repair_action(snap),
         "gpu_preference_high_performance": _gpu_preference_action,
-        "cache_clean": _cache_clean_action,
+        "cache_clean": lambda: _cache_clean_action(snap),
         "runtime_install": lambda: _runtime_action(snap),
         "sfc_scan": lambda: _sfc_action(snap),
         "driver_install": lambda: _driver_action(snap),

@@ -21,12 +21,15 @@ CASES = {"P1": 2, "P3": 2, "cache": 2, "english": 2, "still": 1, "improved": 1,
          "empty": 0, "result": 0, "support": 0, "cache-only": 1, "cache-readonly": 1, "restore": 1,
          "hang": 1, "loading": 0, "stability": 2, "system": 0, "software": 1, "network": 0,
          "quality-visuals": 0, "quality-balanced": 0, "quality-smooth": 0, "comparison": 2,
-         "performance": 0, "frames-en": 0, "monitor": 1, "wardrobe": 0, "retests": 0}
-PERFORMANCE = {"performance", "frames-en", "monitor"}
-ENGLISH = {"english", "frames-en"}
-STANDALONE = {"cache-only", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
+         "performance": 0, "frames-en": 0, "monitor": 1, "wardrobe": 0, "retests": 0,
+         "thermal": 0, "overlap-en": 0, "cases": 1, "sensors": 1, "maintenance": 0,
+         "disconnect": 1, "latency-en": 0, "driver": 0, "power-loss": 0, "cache-targeted": 1, "cache-verify": 0}
+PERFORMANCE = {"performance", "frames-en", "monitor", "thermal", "overlap-en", "cases", "sensors"}
+NETWORK = {"maintenance", "disconnect", "latency-en"}
+ENGLISH = {"english", "frames-en", "overlap-en", "latency-en"}
+STANDALONE = {"cache-only", "cache-targeted", "cache-verify", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
 PRINT = ("P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system",
-         "performance", "frames-en", "retests")
+         "performance", "frames-en", "retests", "disconnect", "thermal", "cases", "cache-targeted", "latency-en")
 
 # Record the actual writeText argument in the page and leave the OS clipboard untouched.
 CAPTURE = """() => {
@@ -97,6 +100,10 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         assert page.locator("#agent-plan .item-meta strong").all_text_contents() == ["操作成功", "已跳过"]
         if width < 760:
             assert "操作成功 1 · 已跳过 1" in page.locator(".plan-jumps").inner_text()
+    if case == "cache-verify":
+        owner = page.locator("#agent-plan")
+        assert "共检查 27 项" in owner.inner_text()
+        assert "确认恢复" not in owner.inner_text() and not owner.locator("button").count()
     if case == "support":
         assert page.locator("#manual-plan .support-draft pre").count()
     if case in ("performance", "frames-en"):
@@ -105,9 +112,23 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     if case == "retests":
         assert page.locator("#player .rounds li").count() == 3
     if screenshot and case in ("P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability",
-                                "performance", "frames-en", "retests", "monitor", "wardrobe"):
+                                "performance", "frames-en", "retests", "monitor", "wardrobe", "disconnect", "thermal",
+                                "cache-targeted", "cache-verify", "sensors", "cases", "power-loss", "latency-en"):
         page.screenshot(path=ROOT / ".screenshots" / f"decision-{case}-{width}x{height}.png")
 
+    if case in ("thermal", "sensors", "disconnect", "latency-en", "cache-targeted", "power-loss", "restore", "P3"):
+        guide = page.locator("#player .step-map").first
+        assert guide.is_visible() and guide.locator("li svg").count() == 3
+        assert not guide.locator("a, button, image, use, foreignObject").count()
+    if case in ("disconnect", "sensors"):
+        assert page.locator(".phrase").all_text_contents() == ["执行 A1"]
+    if case in ("cases", "maintenance", "driver"):
+        wanted = {"cases": ["个人案例", "公开案例"], "maintenance": ["相关版本公告"], "driver": ["驱动厂商资料"]}
+        for label in wanted[case]:
+            summary = page.locator("#player .source-review summary", has_text=label)
+            summary.click()
+            assert summary.locator("..").locator(".body").is_visible()
+        assert not page.locator("#player .source-review a").count()
     check_copy(page, case, js)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     details = page.locator(".step-details").first
@@ -119,9 +140,9 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     if case in PERFORMANCE:
         assert not page.locator("#professional #top3, #professional #classification").count()
-        if case != "monitor":
+        if case not in ("monitor", "cases", "sensors"):
             assert page.locator("#professional .trace-line").count() >= 2
-    if js and case not in STANDALONE | PERFORMANCE:
+    if js and case not in STANDALONE | PERFORMANCE | NETWORK:
         page.locator("button[data-dim=gpu_crash]").click()
         page.locator("button[data-dim=all]").click()
         if case == "P1":

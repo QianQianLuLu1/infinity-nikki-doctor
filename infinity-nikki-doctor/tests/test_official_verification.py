@@ -555,7 +555,7 @@ class TestCandidateHypothesesAndActionsAllBranches(unittest.TestCase):
         proc = _run_cli(["--official-snapshot", str(FIXTURES / "official_snapshot_offline.json"), "--format", "json"])
         self.assertEqual(0, proc.returncode, proc.stderr[:400])
         data = json.loads(proc.stdout)
-        self.assertEqual("0.7.0", data["skill_version"])
+        self.assertEqual("0.8.0", data["skill_version"])
         self.assertEqual("m2.v1", data["schema_version"])
         self.assertTrue(data["input"]["official_snapshot_supplied"])
         self.assertEqual("web_snapshot_offline", data["official_verification"]["mode"])

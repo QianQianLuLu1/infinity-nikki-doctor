@@ -28,7 +28,7 @@ LogD3D12RHI:      Driver Date: 11-9-2023
 ```
 
 - 有编号的适配器记录按索引 0 取值，不能从编号推定实际渲染设备。日志缺少相关字段时，可结合 CrashContext 的图形接口记录核对。`dedicated_vram_mb` 表示日志报告的专用显存，独立于 WMI 的 `AdapterRAM`。
-- `driver_changed_since_log` 对可唯一对应的设备比较版本号末两段数字。日志中的内部版号和统一版号只要有一个与当前版本匹配，就视为相同。无法对应时保留未知。`Driver Date` 按月、日、年解析为驱动构建日期，不能用来判断安装时间。
+- `driver_changed_since_log` 只对照可唯一识别的显卡。按厂商核对内部版本和公开版本，支持已核验的 AMD 对应表及 NVIDIA 编号转换，Intel 采用完整版本号。版本缺失、对应不明或两种编号结论矛盾时保留未知。驱动日期不代表安装时间。详见[版本与案例](network_and_cases.md)。
 - `Local Used`、`Local Budget`、`System Used`、`System Budget` 按相邻采样记录归组。对于最近会话的末次统计，有有效本地预算时，`Local Used > 1.05 × Local Budget` 才置 `vram_over_subscription=true`。没有有效预算时，可用 `Local Used > 1.15 × dedicated_vram_mb` 作估算。数值不足时保留未知。这两条是解析器的技术推断阈值。
 - 本次故障分析另行从同一日志会话选择故障时段内时间可靠的预算样本，核对显卡匹配和实际用量。专用显存容量无法代替本地预算，超预算也不能证明已经发生换页或显卡超时。详见[UE5 图形崩溃](ue5_gpu_crash.md)。
 

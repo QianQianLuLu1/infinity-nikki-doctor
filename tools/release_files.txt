@@ -5,6 +5,9 @@ assets/i18n_en.json
 assets/i18n_zh-CN.json
 assets/official_known_issues.json
 assets/official_links.json
+assets/driver_issues.json
+assets/public_cases.json
+assets/version_notes.json
 assets/tier_map.json
 assets/wording_rules.json
 references/community_signals.md
@@ -14,6 +17,7 @@ references/m3_capabilities.md
 references/m3_matrix.md
 references/m4_actions.md
 references/m4_triage.md
+references/network_and_cases.md
 references/official_facts.md
 references/official_verification.md
 references/performance.md
@@ -27,6 +31,7 @@ scripts/actions_plan.py
 scripts/actions_restart_gate.py
 scripts/actions_spec.py
 scripts/check_environment.ps1
+scripts/check_network.ps1
 scripts/clean_README.md
 scripts/clean_backup.py
 scripts/clean_cache.py
@@ -45,6 +50,7 @@ scripts/collect_gpu_usage.py
 scripts/collect_log_source_scan.py
 scripts/collect_monitor.py
 scripts/monitor_metrics.py
+scripts/network_advice.py
 scripts/performance_advice.py
 scripts/collect_official_snapshot.py
 scripts/collect_processes.py
@@ -58,11 +64,13 @@ scripts/collect_tier_map.py
 scripts/collect_wer_files.py
 scripts/collect_win_cim.py
 scripts/diagnosis_summary.py
+scripts/knowledge.py
 scripts/matrix_run.py
 scripts/parse_analysis.py
 scripts/parse_blame_ranker.py
 scripts/parse_crash_context_parser.py
 scripts/parse_crash_correlator.py
+scripts/parse_driver_versions.py
 scripts/parse_event_log_parser.py
 scripts/parse_official_snapshot.py
 scripts/parse_references.py
@@ -86,6 +94,7 @@ scripts/report_i18n.py
 scripts/report_markdown_report.py
 scripts/report_redact.py
 scripts/report_support_bundle.py
+scripts/report_step_map.py
 scripts/report_telemetry.py
 scripts/report_writer.py
 scripts/run_diagnosis.py

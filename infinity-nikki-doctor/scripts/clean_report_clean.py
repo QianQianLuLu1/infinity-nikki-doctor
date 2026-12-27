@@ -1,4 +1,4 @@
-"""Pure Markdown renderer for M1 clean_cache plan / apply / rollback results.
+"""Pure Markdown renderer for M1 clean_cache plan / apply / verify / rollback results.
 
 Input `result` must already be redacted by Redactor in the CLI layer.
 Pure function: no filesystem access, no `open`, no `mkdir`.
@@ -63,7 +63,7 @@ def _target_table(targets: list[dict[str, Any]], extra_header: str = "", extra_r
 
 
 def render_clean_markdown(result: dict, links: dict | None = None) -> str:
-    """Render an M1 clean_cache plan/apply/rollback result dict into Markdown."""
+    """Render an M1 clean_cache plan/apply/verify/rollback result dict into Markdown."""
     result = result or {}
     action = result.get("action") or result.get("subcommand") or "plan"
     lines: list[str] = []
@@ -71,6 +71,7 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
     red_txt = "已脱敏（分享前请复核）" if red.get("applied", True) else "未脱敏（仅限本机查看，请勿外传）"
 
     title_map = {
+        "verify": "备份完整性检查",
         "plan": "M1 通用缓存清理预览（Dry-Run，不修改缓存）",
         "apply": "M1 通用缓存安全清理执行结果",
         "rollback": "M1 通用缓存回滚恢复结果",
@@ -81,6 +82,15 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
     lines.append(f"- **隐私处理**：{red_txt}；真实备份目录与 `manifest.json` 绝对路径仅在执行终端 stderr 中显示，不写入本报告。")
     lines.append("- **白名单边界**：仅限 `%LOCALAPPDATA%` 下 `D3DSCache`、`NVIDIA\\DXCache`、`NVIDIA\\VkCache`、`NVIDIA\\GLCache`、`AMD\\DXCache`、`AMD\\GLCache`、`Intel\\ShaderCache` 七个通用缓存目录。**永不触碰**游戏安装目录、Steam `steamapps`、游戏私有缓存（`PSOVersion.ini` / `PaperBin` / `.upipelinecache`）与任何反作弊目录/进程。")
     lines.append("")
+
+    if action == "verify":
+        lines.extend(["## 文件核验", "",
+                      f"- 缺失且有已校验的备份可补回　{result['would_restore']}",
+                      f"- 已存在且内容一致　{result['already_ok']}",
+                      f"- 目标冲突，保留现有文件　{result['conflict_count']}",
+                      f"- 备份损坏、缺失或无法验证　{result['unavailable_count']}",
+                      "", "本次没有修改文件。恢复须在备份可用时重新预览并单独确认。"])
+        return "\n".join(lines) + "\n"
 
     lines.extend(_game_check_lines(result.get("game_process_check")))
 
@@ -103,7 +113,9 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
         lines.append("3. 如决定清理，将下方占位符替换为本次预览的分组和备份目录，使用当前 `CLEAN-` 令牌。")
         lines.append("")
         lines.append("   ```text")
-        lines.append(f"   python -B .\\scripts\\clean_cache.py apply --groups \"<与预览相同的分组>\" --backup-dir \"<已存在的备份父目录>\" --confirm-token \"{_cell(result.get('confirm_token'))}\"")
+        selection = ("--targets " + ",".join(result["selected_targets"]) if result.get("selected_targets")
+                     else '--groups "<与预览相同的分组>"')
+        lines.append(f"   python -B .\\scripts\\clean_cache.py apply {selection} --backup-dir \"<已存在的备份父目录>\" --confirm-token \"{_cell(result.get('confirm_token'))}\"")
         lines.append("   ```")
         lines.append("")
         lines.append("4. `apply` 会重新检查路径、缓存状态、进程和空间。预检未通过时返回 `2`。备份文件通过双向 SHA-256 校验并写入清单后才会逐一复核、删除。备份失败时返回 `4`，保留源文件。")
@@ -155,6 +167,8 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
                 lines.append(f"- 回滚状态：`{_cell(rb.get('status'))}`；恢复文件数：**{_cell(rb.get('restored_count'))}**；未能恢复数：**{_cell(rb.get('failed_count'))}**；同名不同内容冲突未覆盖数：{_cell(rb.get('conflict_count'))}")
                 lines.append("")
 
+        if status in ("noop", "backup_failed", "process_recheck_failed"):
+            return "\n".join(lines) + "\n"
         lines.append("## 四、如何回滚本次清理")
         lines.append("")
         lines.append("1. 先在终端 stderr 提示中找到真实的备份目录与 `manifest.json` 路径（本地路径仅本机使用）。")

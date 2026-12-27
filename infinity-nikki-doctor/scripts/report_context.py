@@ -1,5 +1,7 @@
 """Shared presentation of retests and secondary reference sources. No executable links."""
 from scripts.report_html_shared import esc, details
+from scripts.diagnosis_summary import CHANGES, OUTCOMES
+from scripts.scene_guidance import SCENES
 
 _STATES = {
     "matched": ("版本信息吻合，仍需核实适用条件", "Version matches. Check applicability."),
@@ -17,6 +19,16 @@ _TOPICS = {"graphics": ("图形与驱动", "Graphics and drivers"), "system": ("
 def reference_lines(report, lang):
     en = int(lang == "en")
     review = report.get("reference_review", {})
+    refresh = (report.get("knowledge") or {}).get("refresh") or []
+    if any(reason.endswith(("_stale", "_unavailable")) for reason in refresh):
+        yield ("Some references are missing or due for review. Check original sources before using them." if en else
+               "部分内置资料缺失或复核已过期，引用前请重新核对原文。")
+    if "new_version" in refresh:
+        yield ("This version is newer than the bundled notices. Check the game's official news." if en else
+               "该版本超出内置公告范围，请核对对应版本的游戏官网公告。")
+    if any(reason in refresh for reason in ("driver_unlisted", "driver_uncertain")):
+        yield ("This driver is unlisted or cannot be matched. Check the vendor's release notes." if en else
+               "本次驱动版本未收录或对应关系不明，请核对厂商发布说明。")
     if review.get("baseline_reviewed_on"):
         date = review["baseline_reviewed_on"]
         yield (f"Bundled requirements reviewed on {date} during release maintenance." if en else
@@ -41,6 +53,60 @@ def reference_lines(report, lang):
                                         _STATES[row["state"]][en], dates, row["url"])))
 
 
+def knowledge_sections(report, lang):
+    """Keep community anecdotes and selected summaries visibly distinct from official material."""
+    data = report.get("knowledge") or {}
+    en = int(lang == "en")
+
+    def t(zh, eng):
+        return eng if en else zh
+
+    def citation(row):
+        return " · ".join((row["en" if en else "zh"], t("页面日期 ", "Page date ") + row["published_at"],
+                           t("核验于 ", "Checked ") + row["reviewed_on"], row["url"]))
+
+    for key, title, note in (
+        ("drivers", t("驱动厂商资料", "Driver vendor notes"),
+         t("这些是厂商通用说明，尚不能确定与本次问题有关。", "These general notices do not establish the cause of this incident.")),
+        ("versions", t("相关版本公告", "Matching release notes"),
+         t("请核对发布日、具体操作和实际版本。", "Check the publication date, exact action and installed build.")),
+        ("public", t("公开案例", "Public cases"),
+         t("可核对 Steam 原帖。玩家反馈未经独立复现，不能据此判断修复成功率。",
+           "These Steam reports have not been independently reproduced. They cannot establish a success rate.")),
+        ("personal", t("个人案例", "Personal cases"),
+         t("仅参考你本次点选的脱敏摘要。以下结果属于以往记录，不计入这次复测。",
+           "From summaries you selected. These earlier outcomes are separate from this retest."))):
+        lines = []
+        for row in data.get(key) or []:
+            if key == "personal":
+                changes = [CHANGES[code][en] for code in row["changes"]]
+                info = [SCENES[row["scenario"]][en], row.get("game_version") or t("版本未知", "Version unknown"),
+                        *changes, OUTCOMES[row["outcome"]][en]]
+                if row.get("minutes"):
+                    info.append(str(row["minutes"]) + t(" 分钟", " min"))
+                if row.get("runs"):
+                    info.append(str(row["runs"]) + t(" 次", " runs"))
+                if row.get("same_scene") is not True:
+                    info.append(t("场景可比性未确认", "Scene comparability unconfirmed"))
+                lines.append(" · ".join(info))
+                continue
+            if key == "drivers":
+                label = {"listed_fixed": t("此版本已列修复", "Listed as fixed here"),
+                         "caution": t("兼容性提示", "Compatibility note"),
+                         "conditional": t("需核对触发条件", "Check conditions")}[row["state"]]
+                tag = row["vendor"] + " " + row["driver_version"] + " · " + label
+            elif key == "versions":
+                tag = row["game_version"] + " · " + (t("计划维护", "Scheduled maintenance")
+                    if row["status"] == "maintenance" else t("当时已列修复", "Listed as fixed in those notes"))
+            else:
+                label = {"mixed": t("反馈不一", "Mixed outcomes"), "recurred": t("仍有复现", "Recurred"),
+                         "inconclusive": t("结论不明", "Inconclusive")}[row["outcome"]]
+                tag = (row.get("game_version") or t("版本未核实", "Version unverified")) + " · " + label
+            lines.append(tag + " · " + citation(row))
+        if lines:
+            yield title, note, lines
+
+
 def render_context(report, lang):
     en = lang == "en"
     output = ""
@@ -57,6 +123,9 @@ def render_context(report, lang):
                          f'<b>{esc(row["outcome"])}</b></li>')
         output += f'<div class="rounds"><h2>{heading}<small>{tip}</small></h2><ol>{"".join(items)}</ol></div>'
     lines = list(reference_lines(report, lang))
+    for title, note, items in knowledge_sections(report, lang):
+        body = f'<p>{esc(note)}</p>' + "".join(f'<p>{esc(x)}</p>' for x in items)
+        output += '<div class="source-review">' + details(title, body) + '</div>'
     if lines:
         title = "Source dates and applicability" if en else "资料时效与适用范围"
         output += '<div class="source-review">' + details(title, "".join(f'<p>{esc(x)}</p>' for x in lines)) + '</div>'

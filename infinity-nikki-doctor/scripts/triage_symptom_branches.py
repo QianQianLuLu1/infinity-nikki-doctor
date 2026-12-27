@@ -403,6 +403,9 @@ BRANCHES: dict[str, dict[str, Any]] = {
                     "loading": {"label": "加载进度停滞", "branch": "loading_stall"},
                     "black": {"label": "黑屏后恢复", "branch": "gpu_timeout"},
                     "update": {"label": "下载或校验中断", "branch": "update_fail"},
+                    "login": {"label": "登录失败", "branch": "login_fail"},
+                    "disconnect": {"label": "回到登录界面", "branch": "disconnect"},
+                    "latency": {"label": "网络延迟高", "branch": "high_latency"},
                 },
             },
         ],
@@ -415,6 +418,32 @@ BRANCHES: dict[str, dict[str, Any]] = {
 }
 
 BRANCH_KEYS: tuple[str, ...] = tuple(BRANCHES.keys())
+
+NETWORK_BRANCHES = {
+    "login_fail": ("登录失败", "Sign-in failure"),
+    "disconnect": ("游玩中掉线", "Lost connection"),
+    "high_latency": ("游戏网络延迟高", "High network latency"),
+}
+
+for _key, _labels in NETWORK_BRANCHES.items():
+    BRANCHES[_key] = {
+        "label": _labels[0], "keywords": [],
+        "skip_probes": ["general_shader_cache_list", "game_private_cache_metadata", "game_config_ini_readonly",
+                        "dump_structure_parse", "runtime_libraries", "background_gpu_usage", "wer_report_scan",
+                        "game_logs_and_crashes", "crash_context_parse", "ue_log_parse", "blame_ranker_top3",
+                        "crash_classification", "guide_cards", "quality_budget"],
+        "questions": [
+            {"key": "connection_scope", "text": "同一时间其他应用的网络也异常吗？",
+             "options": {"game": {"label": "只影响游戏"}, "all": {"label": "多个应用"}, "unsure": {"label": "不清楚"}}},
+            {"key": "network_env", "text": "当时使用了游戏加速器或代理吗？",
+             "options": {"on": {"label": "有"}, "off": {"label": "没有"}, "unsure": {"label": "不清楚"}}},
+        ],
+        "hypotheses": [
+            {"id": "connection_path", "label": "本机连接或线路波动", "prior": 20, "cost": "low", "evidence": ["near_network"]},
+            {"id": "service_status", "label": "服务维护或区域异常", "prior": 15, "cost": "low", "evidence": []},
+        ],
+    }
+
 
 # Every probe name that the diagnostic pipeline can emit, used for "planned vs skipped" diffing.
 ALL_PROBES: tuple[str, ...] = (

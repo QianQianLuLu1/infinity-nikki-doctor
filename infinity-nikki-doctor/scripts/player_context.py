@@ -34,7 +34,7 @@ PRODUCTS = {
     "gamebar": "Xbox Game Bar", "obs": "OBS Studio", "overwolf": "Overwolf", "steam_overlay": "Steam",
     "amd_recording": "AMD Software",
 }
-STABILITY = {"cooling", "overclock", "undervolt", "xmp", "expo", "power", "memory", "bsod", "reboot"}
+STABILITY = {"cooling", "overclock", "undervolt", "xmp", "expo", "power", "memory", "bsod", "reboot", "power_loss"}
 STATES = ("confirmed", "improved", "enabled", "disabled", "no_effect")
 
 
@@ -94,6 +94,64 @@ def metric_label(key, value, en):
     return f"{item[int(en)]} {value:g} {item[2]}"
 
 
+def stability_history(events):
+    """Project bounded Windows event properties, never message text or hardware IDs."""
+    raw = events.get("memory_result")
+    memory = {"status": "unavailable"}
+    if isinstance(raw, dict):
+        when = timestamp(raw.get("at"))
+        if raw.get("empty") is True:
+            memory = {"status": "not_found"}
+        elif when and type(raw.get("id")) is int and 0 < raw["id"] < 65536:
+            memory = {"status": "error" if raw.get("level") in (1, 2) else "recorded",
+                      "id": raw["id"], "at": when.isoformat()}
+    counts = {"corrected": 0, "severe": 0}
+    for ev in events.get("events") or []:
+        if not isinstance(ev, dict) or str(ev.get("ProviderName")).lower() != "microsoft-windows-whea-logger":
+            continue
+        if ev.get("Id") in (17, 19, 47):
+            counts["corrected"] += 1
+        if ev.get("Id") in (18, 46):
+            counts["severe"] += 1
+    available = events.get("ok") and events.get("whea_available") is not False
+    return {"memory": memory, "whea": counts if available else None}
+
+
+def _hardware_notes(report, assessment, flags, t):
+    history = report.get("stability_history") or {}
+    memory = history.get("memory") or {}
+    whea = history.get("whea") or {}
+    if "whea" in history and history["whea"] is None and flags:
+        assessment["limitations"].append(t("未取得 WHEA 硬件错误记录，无法核对事件数量。",
+                                           "WHEA records were unavailable. Event counts could not be checked."))
+    if whea.get("corrected") or whea.get("severe"):
+        counts = (whea["corrected"], whea["severe"])
+        assessment["basis"].append(t("查询时段内的 WHEA 记录共含 %d 条已纠正事件、%d 条严重事件。" % counts,
+                                     "WHEA events in the queried period include %d corrected and %d severe." % counts))
+        if whea["corrected"] > 1 and not assessment["scope"].get("corrected_hardware_error"):
+            assessment["limitations"].append(t("多条纠错记录尚未与本次异常对应，只作历史参考。",
+                                               "Repeated corrections have not been linked to this incident."))
+    if memory.get("status") == "error":
+        flags.add("memory")
+        label = f"{memory['at']} · {memory['id']}"
+        assessment["basis"].append(t(f"Windows 内存诊断曾报告错误（{label}）。请核对当时配置与原记录，不能据此确定故障部件。",
+                                     f"Windows Memory Diagnostic logged an error ({label}). Check the original record and configuration. The component is unknown."))
+    if flags.intersection({"xmp", "expo", "memory", "tuning", "overclock", "undervolt", "corrected"}):
+        config = (report.get("system") or {}).get("memory_configuration") or {}
+        if config.get("configured"):
+            rates = ", ".join(map(str, config["configured"]))
+            assessment["basis"].append(t(f"Windows 报告的内存配置频率读数为 {rates}（ConfiguredClockSpeed）。无法据此确定 XMP 或 EXPO 是否开启。",
+                                         f"Windows reports ConfiguredClockSpeed {rates}. This cannot establish whether XMP or EXPO is enabled."))
+        if memory.get("status") == "recorded":
+            stamp = memory["at"]
+            assessment["basis"].append(t(f"找到 Windows 内存诊断记录（{stamp}），请在事件查看器确认结果。",
+                                         f"Memory Diagnostic record at {stamp}. Verify the result in Event Viewer."))
+        elif memory.get("status") == "not_found":
+            assessment["limitations"].append(t("最近 90 天未找到 Windows 内存诊断结果。", "No Windows Memory Diagnostic result in the last 90 days."))
+        elif memory.get("status") != "error":
+            assessment["limitations"].append(t("未取得 Windows 内存诊断记录。", "Memory Diagnostic records unavailable."))
+
+
 def add_observations(assessment, report, en):
     """Provide context without changing the confidence, fault type or write eligibility."""
     def t(zh, eng):
@@ -107,6 +165,7 @@ def add_observations(assessment, report, en):
     answers = (report.get("triage") or {}).get("answers") or {}
     if answers.get("overclock") == "yes":
         flags.add("tuning")
+    _hardware_notes(report, assessment, flags, t)
     monitor = info.get("monitor")
     if monitor:
         data = monitor["readings"]
@@ -151,7 +210,7 @@ def stability_steps(flags, t, *, has_monitor=False):
     if flags & {"overclock", "undervolt", "tuning"} or broad_check:
         steps.append(t("核对最近的超频或降压记录。若改过参数，先保存原配置，再由熟悉设备的人按厂商说明检查默认值。不要自行加压。",
                        "Review recent overclocking or undervolting. Save the profile and have a qualified person check factory settings. Do not raise voltages."))
-    if "power" in flags or broad_check:
+    if flags & {"power", "power_loss"} or broad_check:
         steps.append(t("核对电源适配器规格和外部供电是否稳定。若有断电或异味，停止使用并联系售后，不拆电源。",
                        "Check adapter specifications and external power. Stop using the PC after power loss or a burning smell and contact service. Do not open the PSU."))
     if flags & {"memory", "xmp", "expo", "tuning"} or broad_check:

@@ -1,12 +1,30 @@
 # Nikki Doctor 暖暖诊所 · 模拟报告
 
-[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.7.0 变更](../../CHANGELOG.md)
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.8.0 变更](../../CHANGELOG.md)
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
-**27 份报告全部使用模拟数据**，未对真实设备执行操作。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
+**38 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 27 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
 
-All 27 reports use simulated data. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+All 38 reports use simulated diagnostic data with a fixed example date of December 27, 2026. Probe durations are set to zero. The linked public references are real. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+
+## v0.8.0 网络、监测和资料核对
+
+所有游戏记录、个人案例、授权和检查结果均为模拟数据。单独标注的官方资料与公开帖子有可核对的原始出处。展开相应栏目查看适用范围和日期。
+
+| 样例 | 重点 |
+|---|---|
+| [登录失败](maintenance.html) | 对照国服 3.0 预告的计划维护时段，实际开服时间需另查 |
+| [游玩中掉线](disconnect.html) | 先查看同时段的无线断开记录，单独批准后才检查对应区服官网 |
+| [高延迟 · Website reachability](latency-en.html) | A simulated successful DNS and TCP check cannot determine in-game latency |
+| [本机传感器](sensors.html) | 单独确认后读取已开启的 LibreHardwareMonitor，无需安装软件 |
+| [温度与频率](thermal.html) | 导入双表头传感器日志，温度升高、频率降低只表明需要进一步核对 |
+| [两份记录 · Overlapping traces](overlap-en.html) | Frame intervals and sensor readings share part of a time window. They remain separate |
+| [厂商驱动说明](driver.html) | RTX 5070 与驱动版本匹配，区分厂商通用问题与本次诊断 |
+| [案例对照](cases.html) | 分别展开公开原帖和模拟的个人摘要，保留未改善的记录 |
+| [意外断电](power-loss.html) | 暂停复测，整理记录并联系设备技术支持 |
+| [独立备份校验](cache-verify.html) | 只核对清单与副本，保留已有冲突项，不发恢复令牌 |
+| [精确选择缓存](cache-targeted.html) | 仅选定 DirectX D3DSCache 和 NVIDIA DXCache，未授权其他目录 |
 
 ## v0.7.0 场景与趋势 · New in v0.7.0
 

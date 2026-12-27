@@ -182,19 +182,19 @@ def _professional(rep: dict, lang: str) -> str:
         content += bullets(item["verify"] + item["rollback"] + analysis["limitations"])
         return (section("overview", report_title(rep, lang), content, "finding") + render_device_block(rep, lang)
                 + section("official-verification", tr(lang, "ov.title"), render_official_verification(rep, lang)))
-    if plan.get("purpose") in ("cache_clean", "cache_restore"):
+    if plan.get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         item = plan["agent"][0]
         content = '<div class="card">' + bullets(item.get("steps")) + "</div>"
         if item.get("result"):
             content += f'<p class="result-note">{esc(item["result"])}</p>'
         if item.get("groups"):
             from scripts.clean_safety import CLEAN_WHITELIST
-            paths = ["%LOCALAPPDATA%/" + path for path, meta in CLEAN_WHITELIST.items() if meta[1] in item["groups"]]
+            paths = ["%LOCALAPPDATA%/" + path for path, meta in CLEAN_WHITELIST.items() if (meta[0] in item["targets"] if item.get("targets") else meta[1] in item["groups"])]
             content += f'<h3>{esc(tr(lang, "player.directories"))}</h3>' + bullets(paths)
         return section("overview", item["title"], content, "finding") + section(
             "scope", tr(lang, "player.impact"), bullets([item.get("impact")] + as_list(item.get("rollback"))), "plan-group")
     monitored = render_context(rep, lang) + render_monitoring(rep, lang, professional=True)
-    if rep["analysis"].get("scope", {}).get("performance") or rep.get("mode") == "feedback":
+    if any(rep["analysis"].get("scope", {}).get(k) for k in ("performance", "network")) or rep.get("mode") == "feedback":
         analysis = rep["analysis"]
         content = (section("overview", report_title(rep, lang), f'<p class="cause">{esc(analysis["cause"])}</p>'
                            + bullets(analysis["basis"] + analysis["factors"] + analysis["limitations"] + [analysis["direction"]]))

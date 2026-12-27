@@ -216,7 +216,7 @@ class TestCleanSafetySandbox(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], "m1.manifest.v1")
         self.assertEqual(manifest["status"], "verified")
-        self.assertEqual(manifest["skill_version"], "0.7.0")
+        self.assertEqual(manifest["skill_version"], "0.8.0")
         self.assertEqual(manifest["total_files"], 4)
         self.assertEqual(manifest["total_bytes"], 50 + 100 + 1 + 70)
         non_empty_rels = {t["target_rel_posix"] for t in manifest["targets"] if t["files"]}
