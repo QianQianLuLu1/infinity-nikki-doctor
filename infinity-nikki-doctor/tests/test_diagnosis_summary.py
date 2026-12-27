@@ -38,6 +38,162 @@ def case(day=22, changes=(), scenario="teleport", outcome="recurred"):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_reported_stability_does_not_need_a_version_or_hide_a_later_crash(self):
+        earlier = case(20)
+        before = build_summary(earlier)
+        later = case(21, ["overlay_off"], outcome="no_recurrence")
+        later["crash_evidence"] = deepcopy(earlier["crash_evidence"])
+        result = prepare_delivery(later, test=dict(later["test_info"], game_version=None), previous=before)
+        self.assertFalse(result["comparison"]["comparable"])
+        self.assertIn("暂未复现", result["analysis"]["cause"])
+        self.assertEqual(result["repair_plan"]["agent"], [])
+        current = build_summary(result)
+        self.assertIsNone(current["incident_at"])
+        self.assertEqual(current["signals"], [])
+        self.assertIn("dxgi_device_removed", current["history"][0]["signals"])
+        later["crash_evidence"]["incident_records"][0]["time_utc"] = "2026-12-21T15:40:00Z"
+        conflict = prepare_delivery(later, previous=before)
+        self.assertNotIn("暂未复现", conflict["analysis"]["cause"])
+        self.assertIn("复测结束后", str(conflict["comparison"]["limitations"]))
+        self.assertEqual(conflict["analysis"]["rule_ids"], ["dxgi_device_removed"])
+
+    def test_summary_never_uses_another_sessions_fps_as_retest_evidence(self):
+        report = case(21, ["shadow_down"])
+        report["triage"]["branch"] = "performance"
+        report["analysis"]["incident_at"] = None
+        trace = {"source": "table", "duration_s": 120, "metrics": {"fps": {"avg": 47}}}
+        for start in (None, "2026-12-21T12:00:00Z", "2026-12-21T15:19:59Z", "2026-12-21T15:01:00Z"):
+            summary = build_summary(dict(report, monitoring=[dict(trace, start_utc=start)]))
+            self.assertEqual("sample_fps" in summary["performance"], start == "2026-12-21T15:01:00Z")
+
+    def test_rounds_show_separate_fps_measures_and_mark_changed_method(self):
+        first, last = build_summary(case(20)), build_summary(case(21))
+        for row in first, last:
+            row.update(branch="performance", signals=[], incident_at=None)
+        first["performance"] = {"display_fps": 55.8, "low_1": 30, "p99_ms": 35, "target_fps": 60}
+        last["performance"] = {"sample_fps": 59.7, "target_fps": 60}
+        result = compare_summaries(first, last)
+        self.assertFalse(result["comparable"])
+        self.assertIn("统计口径", str(result["limitations"]))
+        self.assertIn("55.8", result["rounds"][0]["context"])
+        self.assertIn("59.7", result["rounds"][1]["context"])
+        self.assertIn("1% Low", result["rounds"][0]["context"])
+        self.assertNotIn("1% Low", result["rounds"][1]["context"])
+
+    def test_conversation_only_retest_keeps_no_old_incident_or_approval(self):
+        from scripts.report_decision import retest_delivery
+        first = case(21)
+        first["repair_plan"]["agent"][0]["status"] = "succeeded"
+        original = deepcopy(first)
+        test = dict(first["test_info"], test_at="2026-12-22T16:15:00Z", changes=["overlay_off"],
+                    outcome="no_recurrence")
+        with patch("scripts.report_decision.datetime") as clock:
+            from datetime import datetime, timezone
+            clock.now.return_value = datetime(2026, 12, 22, 17, tzinfo=timezone.utc)
+            reviewed = retest_delivery(first, test=test)
+        latest = build_summary(reviewed)
+        self.assertEqual(first, original)
+        self.assertEqual(len(latest["history"]), 1)
+        self.assertEqual(latest["history"][0]["checks"], ["deep_check"])
+        self.assertEqual(latest["checks"], [])
+        self.assertIsNone(latest["incident_at"])
+        self.assertEqual(latest["signals"], [])
+        self.assertFalse(latest["monitor"])
+        self.assertNotIn("CLEAN-Secret", str(reviewed))
+        self.assertFalse(reviewed["repair_plan"]["agent"])
+        self.assertFalse(reviewed["repair_plan"]["manual"])
+        self.assertIn("暂未复现", reviewed["analysis"]["cause"])
+        self.assertFalse(reviewed["comparison"]["comparable"])
+        for rendered in (render_html_report(reviewed), render_markdown_report(reviewed)):
+            self.assertIn("未重新读取", rendered)
+        with self.assertRaises(ValidationError):
+            retest_delivery(first, test=dict(test, test_at=first["generated_at_utc"]))
+        first["analysis"]["scope"]["fatal_hardware_error"] = True
+        with self.assertRaises(ValidationError):
+            retest_delivery(first, test=test)
+
+    def test_unrelated_branch_cannot_become_a_saved_baseline(self):
+        previous = build_summary(case(20))
+        other = case(21)
+        other["triage"]["branch"] = "update_fail"
+        result = attach_comparison(other, previous)
+        self.assertFalse(result["comparison"]["comparable"])
+        self.assertFalse(build_summary(result)["history"])
+
+    def test_no_recurrence_clears_old_catalog(self):
+        old = build_summary(case(20))
+        report = case(21, ["overlay_off"], outcome="no_recurrence")
+        report.update(crash_evidence={}, actions={"items": [{"id": "cache_clean"}]},
+                      restart_gate={"enabled": True}, top_reasons=[{"actions": ["old"]}])
+        report["triage"]["actions_planned"] = ["cache_clean"]
+        cleared = prepare_delivery(report, previous=old)
+        self.assertFalse(cleared.get("actions", {}).get("items"))
+        self.assertFalse(cleared.get("restart_gate", {}).get("enabled"))
+        self.assertFalse(cleared["triage"]["actions_planned"])
+        self.assertFalse(any(x["actions"] for x in cleared["top_reasons"]))
+
+    def test_retest_reorders_fresh_actions_without_inheriting_authority(self):
+        baseline = build_summary(case(20))
+        def retest(day, previous, changes, version="3.0.1", outcome="recurred", scene=True):
+            report = case(day, changes, outcome=outcome)
+            if outcome == "no_recurrence":
+                report["crash_evidence"]["incident_records"] = []
+            return prepare_delivery(report, previous=previous,
+                test=dict(report["test_info"], game_version=version, same_scene=scene),
+                observations={"software": {"gamepp": "enabled"}})
+
+        attempted = retest(21, baseline, ["overlay_off"])
+        def has_overlay(report):
+            return any(r["id"] == "background_apps_close" for r in report["repair_plan"]["manual"])
+        self.assertFalse(has_overlay(attempted))
+        self.assertIn("关闭悬浮窗", attempted["analysis"]["direction"])
+        self.assertTrue(has_overlay(retest(21, baseline, ["overlay_off", "rt_off"])))
+        self.assertTrue(has_overlay(retest(21, baseline, ["overlay_off"], scene=False)))
+        following = retest(22, build_summary(attempted), ["texture_down"])
+        self.assertFalse(has_overlay(following))
+        self.assertIn("关闭悬浮窗", str(following["comparison"]["details"]))
+        self.assertTrue(has_overlay(retest(23, build_summary(following), ["texture_down"], version="3.1")))
+        self.assertNotEqual(attempted["repair_plan"]["plan_id"], following["repair_plan"]["plan_id"])
+        for row in following["repair_plan"]["agent"]:
+            self.assertEqual(row["status"], "pending")
+        observed = retest(22, build_summary(attempted), ["texture_down"], outcome="no_recurrence")
+        self.assertIn("暂未复现", observed["analysis"]["direction"])
+        self.assertNotIn("已修复", str(observed["comparison"]))
+        self.assertEqual(observed["repair_plan"]["agent"], [])
+        self.assertFalse(has_overlay(observed))
+
+    def test_v1_read_and_bounded_v2_history(self):
+        first = build_summary(case(10))
+        legacy = {k: v for k, v in first.items() if k not in ("performance", "history")}
+        legacy["schema_version"] = "diagnosis_summary.v1"
+        current = validate_summary(legacy)
+        for day in range(11, 24):
+            result = attach_comparison(case(day, ["overlay_off"]), current)
+            current = build_summary(result)
+        self.assertEqual(current["schema_version"], "diagnosis_summary.v2")
+        self.assertEqual(len(current["history"]), 9)
+        self.assertEqual(current["history"][0]["diagnosed_at"], first["diagnosed_at"])
+        self.assertEqual(current["history"][1]["diagnosed_at"][:10], "2026-12-15")
+        self.assertEqual(current["history"][-1]["diagnosed_at"][:10], "2026-12-22")
+        self.assertNotIn("history", current["history"][0])
+        self.assertNotIn("Private", str(current))
+        self.assertNotIn("CLEAN-", str(current))
+        history_page = render_html_report(result)
+        self.assertEqual(history_page.count('class="rounds"'), 2)
+        self.assertIn("最近 9 轮", history_page)
+        self.assertIn("关闭悬浮窗", render_markdown_report(result))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "retakes.json"
+            export_summary(result, path)
+            self.assertEqual(load_summary(path), current)
+        for extra in ({"user": "Private"}, {"approval": "执行 A1"}, {"history": []}, {"performance": {"fps": -1}}):
+            bad = deepcopy(current)
+            bad["history"][0].update(extra)
+            with self.assertRaises(ValidationError):
+                validate_summary(bad)
+        with self.assertRaises(ValidationError):
+            validate_summary(dict(current, history=current["history"] * 2))
+
     def test_no_private_data_or_consent(self):
         data = case()
         data["repair_plan"]["agent"][0].update(status="succeeded", result="Secret", operation="test")

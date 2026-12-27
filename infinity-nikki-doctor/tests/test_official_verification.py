@@ -506,8 +506,8 @@ class TestAbnormalOfficialVerification(unittest.TestCase):
 
 
 class TestCandidateHypothesesAndActionsAllBranches(unittest.TestCase):
-    def test_n3_ten_branches_pending_verification_and_candidate_actions(self):
-        self.assertEqual(10, len(BRANCH_KEYS))
+    def test_n3_all_branches_pending_verification_and_candidate_actions(self):
+        self.assertEqual(11, len(BRANCH_KEYS))
         for branch in BRANCH_KEYS:
             with self.subTest(branch=branch):
                 pre = triage_planner.plan(symptom=branch, hint=None, answers=None, deep_enabled=False)
@@ -555,7 +555,7 @@ class TestCandidateHypothesesAndActionsAllBranches(unittest.TestCase):
         proc = _run_cli(["--official-snapshot", str(FIXTURES / "official_snapshot_offline.json"), "--format", "json"])
         self.assertEqual(0, proc.returncode, proc.stderr[:400])
         data = json.loads(proc.stdout)
-        self.assertEqual("0.6.1", data["skill_version"])
+        self.assertEqual("0.7.0", data["skill_version"])
         self.assertEqual("m2.v1", data["schema_version"])
         self.assertTrue(data["input"]["official_snapshot_supplied"])
         self.assertEqual("web_snapshot_offline", data["official_verification"]["mode"])

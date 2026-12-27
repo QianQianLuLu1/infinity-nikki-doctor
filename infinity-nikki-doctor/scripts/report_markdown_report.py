@@ -646,6 +646,8 @@ def _md_support(report: dict, lang: str) -> list[str]:
 
 
 def _md_decision(report: dict, lang: str) -> list[str]:
+    from scripts.report_telemetry import monitor_markdown
+    from scripts.report_context import reference_lines
     assessment, plan = report["analysis"], report["repair_plan"]
     english = lang == "en"
     def label(zh, en):
@@ -664,6 +666,11 @@ def _md_decision(report: dict, lang: str) -> list[str]:
         lines.extend(f"- **{title}**　{_cell(note)}" for note in assessment.get(name) or [])
     if assessment.get("direction"):
         lines.extend(["", _cell(assessment["direction"])])
+    lines.extend(monitor_markdown(report, lang))
+    citations = list(reference_lines(report, lang))
+    if citations:
+        lines.extend(["", "### " + label("资料时效与适用范围", "Source dates and applicability"), ""])
+        lines.extend("- `" + _cell(x).replace("`", "") + "`" for x in citations)
     comparison = report.get("comparison") or {}
     if comparison:
         lines.extend(["", "### " + tr(lang, "history.title"), "", _cell(comparison["summary"])])
@@ -722,9 +729,15 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
 
     report = ensure_decision(report, code)
     credit = tr(code, "report.attribution", brand=tr(code, "report.brand"))
+    if report.get("mode") == "feedback":
+        return "\n".join(["# " + tr(code, "html.title.feedback"), "", credit, "", *_md_decision(report, code)]) + "\n"
     if report["analysis"].get("status") in ("task", "quality"):
         purpose = report["repair_plan"]["purpose"]
         return "\n".join(["# " + tr(code, "html.title." + purpose), "", credit, "", *_md_decision(report, code)]) + "\n"
+    if report["analysis"].get("scope", {}).get("performance"):
+        device = (report.get("device_card") or {}).get("summary_line") or ""
+        return "\n".join(["# " + tr(code, "html.title.performance"), "", credit, "", _cell(device), "",
+                         *_md_decision(report, code), *_md_official_verification(report, code)]) + "\n"
     lines.append("# Infinity Nikki · Crash assessment and repair plan" if code == "en" else "# 《无限暖暖》PC 闪退诊断与修复方案")
     lines.extend(["", credit, ""])
     lines.append(f"- **生成时间（UTC）**：{_cell(report.get('generated_at_utc'))}")

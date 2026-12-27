@@ -2,7 +2,7 @@
 
 ## 从原始记录判断本次最可能原因
 
-先解释这一次为什么闪退，再选处理步骤。脚本的 `analysis` 是可复核的初判。Agent 要用现场证据确认或修订，回复、报告和客服草稿统一引用该判断。
+先分清玩家遇到的现象，再解释能确定的原因。脚本的 `analysis` 是可复核的初判。Agent 要用现场证据确认或修订，回复、报告和客服草稿统一引用该判断。
 
 1. 有明确时间与时区就传 `--incident-at`。前后 10 分钟内优先匹配最近的游戏故障。默认选最近一次可定位的游戏异常。时间不明确、只剩旧驱动记录或只有当前配置线索时，明确局限。不要用系统后台事件的时间替代玩家所指的时点。
 2. 找出能解释失败环节的直接报错。内存分配失败先区分系统内存和显存，显存预算只取对应日志、适配器、同组采样的实际读数。资源包读取失败与着色器编译失败分别处理。GPUCrash 说明渲染异常，单靠该标志无法确认驱动损坏。
@@ -13,12 +13,16 @@
 
 固定流水线（0.3.0）每次都跑全部探针，慢且噪音多。M4 改成两阶段，同时保持知识型 Skill 的开放定位：
 
-1. `planner.plan(symptom, hint, answers, deep_enabled)` —— 在采集前只看症状（显式 `--symptom`、`--symptom-hint` 自动匹配、`--answer` 回答），返回 `branch`、`branch_label`、`branch_source`、`planned_probes`、带书面理由的 `skipped_probes`、初始 `questions` 与 `notes`。
+1. `planner.plan(symptom, hint, answers, deep_enabled, scenario=None)` 在采集前确定症状分支与场景，返回 `branch`、`branch_label`、`branch_source`、`scenario`、`planned_probes`、带理由的 `skipped_probes`、初始 `questions` 与 `notes`。
 2. `planner.refine(plan, snapshot)` —— 拿到只读快照后按证据调整候选排序：命中 GPU 签名加权 GPU 方向、命中 WHEA 提示系统/内存稳定性旁证、显存超预算作为显存压力旁证，并汇总 `evidence_flags` 与 `actions_planned`（供候选参考动作筛选使用）。
 
-## 十个分支（`scripts/triage_symptom_branches.py`）
+## 十一个分支（`scripts/triage_symptom_branches.py`）
 
-`launch_fail`（打不开/启动即退）、`update_fail`（更新失败/下载卡住）、`crash_in_play`（游玩中随机闪退）、`crash_rt`（开光追）、`crash_scene`（特定场景）、`crash_on_exit`（退出时）、`gpu_timeout`（黑屏/掉驱动）、`app_hang`（窗口无响应）、`loading_stall`（加载进度停滞）、`unknown`（说不清）。
+`launch_fail`（打不开/启动即退）、`update_fail`（更新失败/下载卡住）、`crash_in_play`（游玩中随机闪退）、`crash_rt`（开光追）、`crash_scene`（特定场景）、`crash_on_exit`（退出时）、`gpu_timeout`（黑屏/掉驱动）、`app_hang`（窗口无响应）、`loading_stall`（加载进度停滞）、`performance`（持续低帧或卡顿）、`unknown`（说不清）。
+
+区分“发生了什么”和“当时在做什么”。例如“换装掉帧，没闪退”用 `performance` 和 `wardrobe`。“传送读条不动”用 `loading_stall` 和 `teleport`。“传送到地图后退回桌面”用 `crash_scene` 和 `teleport`。玩家指定的 `--scenario` 优先，未知场景不要猜。各场景核对要点见 `scripts/scene_guidance.py`。
+
+`performance` 下按 `performance_pattern` 区分持续低帧、间歇停顿、首次进入及长时间游玩，按 `performance_scope` 记录是否局限于特定场景。先看玩家的目标、设置上限及同一时段的负载。旧崩溃签名不能证明卡顿原因。监测数据、时间对齐和建议条件见 `references/performance.md`。
 
 游戏窗口尚在且 Windows 显示“无响应”，核对 Application Hang 1002 和 WER AppHang。只有加载进度停住时，先问停在哪个界面、等了多久、声音或菜单是否仍有反应。区分更新下载、登录和进游戏后的加载。无响应只能确认现象，缺少其他证据时不能归因于显卡、缓存或某个后台程序。
 
@@ -48,6 +52,8 @@
 ## 追问只为选择下一步
 
 每轮最多两个问题，CLI 的 `--answer 键=值` 最多接收四组回答。已知内容不重复问，不知道的保留未知。有明确 `--symptom` 时该参数优先。用户纠正症状后更换或去掉旧分支参数，仅保留仍适用的回答，让路由回答优先于关键词。只在需要改查证据或复测时复跑。
+
+首次只说“游戏有问题”时，按 `crash_shape` 追问最终现象。若玩家还能操作但帧率低、偶尔停顿，可以用 `--answer crash_shape=performance` 进入性能分支。出现“不是换装，是拍照时掉帧”这样的更正，按拍照场景排查。若仍有歧义，只问清当次操作。涉及蓝屏、断电或意外重启时，保留对整段描述的安全检查。
 
 - “更新后进图才闪退”和“下载时就失败”分开处理。卡加载时优先问停在启动器还是游戏内，其次问最近一次时间与报错。设备移除提示描述的是图形异常，不能单凭提示认定驱动损坏。
 - `rt_toggle=untested` 先在游戏内确认是否开启，有依据再只改变光追一项。`fixed` 保持当前设置复测原场景并记录时长，暂不连续改动。`still` 核对关掉之后的新记录，转向其他有依据的方向，不重复建议关光追。回答属于用户反馈，不改写历史签名。

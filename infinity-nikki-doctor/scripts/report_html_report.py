@@ -34,6 +34,8 @@ from scripts.report_html_shared import (
     as_dict, as_list, bullets, details, dict_items, dimension_counts, dimension_label, display_value, esc, filter_dimensions, section,
 )
 from scripts.report_html_theme import CSS, JS
+from scripts.report_telemetry import render_monitoring
+from scripts.report_context import render_context
 from scripts.report_html_views import (
     render_actions_block,
     render_device_block,
@@ -77,7 +79,27 @@ def _english_verification(official: dict) -> dict:
         "Review the current preset and individual options under Settings → Graphics.",
     )))
     checks["未获取最新的官方配置公告和已知问题说明"] = "Current requirements and known issues have not been checked."
+    checks["部分官方资料已超过 30 天未复核，请重新核对适用版本。"] = "Some official sources were last checked over 30 days ago. Confirm version coverage."
+    checks["本次填写的游戏版本与快照不一致，请重新核对公告适用范围。"] = "The reported game version differs from the snapshot. Confirm coverage."
     copy = dict(official)
+    levels = {
+        "官方确认": "Official", "官方客服口径": "Official support",
+        "仅有搜索摘要，正文待核验": "Search snippet only. Full text unverified.",
+        "官方确认（内置官方基线，本次未联网检索）": "Bundled official requirements. No live verification.",
+        "官方公告全文（适用范围或其他资料待核验）": "Official text. Coverage or other sources still need checking.",
+    }
+    categories = {"tier_spec": "Requirements", "known_issue": "Known issue",
+                  "announcement": "Release notice", "customer_service": "Customer service"}
+    def translated(row):
+        row = dict(row)
+        if row.get("category") in categories:
+            row["category_label"] = categories[row["category"]]
+        if row.get("evidence_level") in levels:
+            row["evidence_level"] = levels[row["evidence_level"]]
+        return row
+    if copy.get("tier_source"):
+        copy["tier_source"] = translated(copy["tier_source"])
+    copy["sources"] = [translated(row) for row in as_list(copy.get("sources")) if isinstance(row, dict)]
     mode = copy.get("mode")
     source = as_dict(copy.get("tier_source"))
     retrieved = source.get("retrieved_at") or copy.get("retrieved_at")
@@ -106,6 +128,16 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
     rep = ensure_decision(rep, code)
     if code == "en" and rep.get("official_verification"):
         rep["official_verification"] = _english_verification(as_dict(rep["official_verification"]))
+    if code == "en" and rep.get("device_card") and rep["analysis"].get("scope", {}).get("performance"):
+        card = as_dict(rep["device_card"])
+        tier = as_dict(card.get("tier"))
+        if tier.get("basis") not in ("settings_reference", "vram_reference"):
+            names = {"平衡档": "Balanced", "精致档": "Refined", "极致档": "Ultra"}
+            methods = {"官方列名": "Listed GPU", "按官方参考卡推算": "Estimated from listed GPUs", "参考对照": "Estimate"}
+            tier = dict(tier, official_tier_label=names.get(tier.get("official_tier_label"), tier.get("official_tier_label")),
+                        confirmation_label=methods.get(tier.get("confirmation_label"), tier.get("confirmation_label")))
+        summary = str(card.get("summary_line") or "").replace(" 内存", " RAM").replace("（Build ", " (Build ").replace("）", ")")
+        rep["device_card"] = dict(card, tier=tier, summary_line=summary)
     rendered_at = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
     brand = tr(code, "report.brand")
     optional = section("optional", tr(code, "card.optional_title"), render_optional_advice(rep, code))
@@ -161,7 +193,19 @@ def _professional(rep: dict, lang: str) -> str:
             content += f'<h3>{esc(tr(lang, "player.directories"))}</h3>' + bullets(paths)
         return section("overview", item["title"], content, "finding") + section(
             "scope", tr(lang, "player.impact"), bullets([item.get("impact")] + as_list(item.get("rollback"))), "plan-group")
-    return (_header(rep, lang) + render_review_note(rep, lang) + _overview(rep, lang) + _detail_zone(rep, lang))
+    monitored = render_context(rep, lang) + render_monitoring(rep, lang, professional=True)
+    if rep["analysis"].get("scope", {}).get("performance") or rep.get("mode") == "feedback":
+        analysis = rep["analysis"]
+        content = (section("overview", report_title(rep, lang), f'<p class="cause">{esc(analysis["cause"])}</p>'
+                           + bullets(analysis["basis"] + analysis["factors"] + analysis["limitations"] + [analysis["direction"]]))
+                   + render_review_note(rep, lang, compact=True) + monitored)
+        if rep.get("mode") == "feedback":
+            return content
+        return (content + render_device_block(rep, lang)
+                + section("official-verification", tr(lang, "ov.title"), render_official_verification(rep, lang))
+                + section("probes", tr(lang, "html.nav.probes"), render_probes(rep, lang))
+                + section("scope", tr(lang, "html.nav.scope"), render_scope(rep, lang)))
+    return (_header(rep, lang) + render_review_note(rep, lang) + monitored + _overview(rep, lang) + _detail_zone(rep, lang))
 
 
 def _header(report: dict, lang: str) -> str:

@@ -16,6 +16,7 @@ references/m4_actions.md
 references/m4_triage.md
 references/official_facts.md
 references/official_verification.md
+references/performance.md
 references/player_guidance.md
 references/schema.md
 references/ue5_gpu_crash.md
@@ -25,6 +26,7 @@ scripts/actions_catalog.py
 scripts/actions_plan.py
 scripts/actions_restart_gate.py
 scripts/actions_spec.py
+scripts/check_environment.ps1
 scripts/clean_README.md
 scripts/clean_backup.py
 scripts/clean_cache.py
@@ -32,6 +34,7 @@ scripts/clean_cleaner.py
 scripts/clean_report_clean.py
 scripts/clean_restore.py
 scripts/clean_safety.py
+scripts/scene_guidance.py
 scripts/collect_cpu_info.py
 scripts/collect_deep_sampler.py
 scripts/collect_dump_structure.py
@@ -40,6 +43,9 @@ scripts/collect_game_layout.py
 scripts/collect_gpu_driver.py
 scripts/collect_gpu_usage.py
 scripts/collect_log_source_scan.py
+scripts/collect_monitor.py
+scripts/monitor_metrics.py
+scripts/performance_advice.py
 scripts/collect_official_snapshot.py
 scripts/collect_processes.py
 scripts/collect_runtime_libs.py
@@ -59,6 +65,7 @@ scripts/parse_crash_context_parser.py
 scripts/parse_crash_correlator.py
 scripts/parse_event_log_parser.py
 scripts/parse_official_snapshot.py
+scripts/parse_references.py
 scripts/parse_quality_budget.py
 scripts/parse_signature_rules.py
 scripts/parse_ue_log_parser.py
@@ -66,6 +73,7 @@ scripts/parse_wer_parser.py
 scripts/player_context.py
 scripts/quality_advice.py
 scripts/report_decision.py
+scripts/report_context.py
 scripts/report_device_card.py
 scripts/report_guide_cards.py
 scripts/report_html_decision.py
@@ -78,6 +86,7 @@ scripts/report_i18n.py
 scripts/report_markdown_report.py
 scripts/report_redact.py
 scripts/report_support_bundle.py
+scripts/report_telemetry.py
 scripts/report_writer.py
 scripts/run_diagnosis.py
 scripts/triage_evidence.py

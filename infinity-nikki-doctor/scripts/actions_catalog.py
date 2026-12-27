@@ -310,8 +310,12 @@ def build_actions(snapshot: dict[str, Any], triage: dict[str, Any] | None = None
     flags = build_evidence_flags(snap, skipped)
     selected = eligible_actions(snap, flags, answers, triage_enabled=triage is not None)
     scope = _d(_d(snap.get("analysis")).get("scope"))
-    if scope.get("system_stop") or scope.get("fatal_hardware_error"):
+    if scope.get("system_stop") or scope.get("fatal_hardware_error") or scope.get("performance"):
         return build_action_set([], generated_for=str(plan.get("branch") or "unknown"))
+    if scope.get("retest_adjusted"):
+        repair = _d(snap.get("repair_plan"))
+        allowed = {item["id"] for item in repair.get("manual", []) + repair.get("agent", [])}
+        selected = [key for key in selected if key in allowed]
     if "graphics_trial" in scope or _d(snap.get("analysis")).get("status") in ("insufficient", "observed", "historical"):
         trial = scope.get("graphics_trial")
         if not trial:

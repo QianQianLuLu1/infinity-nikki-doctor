@@ -7,6 +7,8 @@ from scripts.actions_approval import PLAN_SCHEMA, approval_text
 from scripts.report_html_shared import as_dict, as_list, bullets, details, dict_items, esc, numbered
 from scripts.report_html_views import _support_bundle
 from scripts.report_i18n import tr
+from scripts.report_telemetry import render_monitoring
+from scripts.report_context import render_context
 
 
 _ICONS = {
@@ -24,6 +26,10 @@ def _icon(name: str) -> str:
 
 
 def report_title(report, lang):
+    if report.get("mode") == "feedback":
+        return tr(lang, "html.title.feedback")
+    if as_dict(as_dict(report.get("analysis")).get("scope")).get("performance"):
+        return tr(lang, "html.title.performance")
     purpose = as_dict(report.get("repair_plan")).get("purpose")
     return tr(lang, "html.title." + purpose if purpose in ("cache_clean", "cache_restore", "quality") else "html.title")
 
@@ -60,11 +66,11 @@ def _enum(lang: str, category: str, key: object) -> str:
     return esc(value if value != label else tr(lang, "common.unknown"))
 
 
-def render_review_note(report: dict, lang: str) -> str:
+def render_review_note(report: dict, lang: str, *, compact=False) -> str:
     analysis = as_dict(report.get("analysis"))
     rules = " · ".join(filter(None, (signal_label(key, lang) for key in _lines(analysis, "rule_ids"))))
     context = ""
-    if report.get("observations") or analysis.get("scope", {}).get("stability_checks"):
+    if not compact and (report.get("observations") or analysis.get("scope", {}).get("stability_checks")):
         context = bullets(_lines(analysis, "basis") + _lines(analysis, "factors") + _lines(analysis, "limitations"))
     for row in as_dict(report.get("repair_plan")).get("manual", []):
         if row.get("id") in ("check_stability", "system_support", "background_apps_close"):
@@ -73,6 +79,8 @@ def render_review_note(report: dict, lang: str) -> str:
     if comparison:
         context += _field(tr(lang, "history.title"), comparison.get("summary"))
         context += bullets(_lines(comparison, "details") + _lines(comparison, "limitations"))
+    if compact:
+        return f'<div class="audit-note">{context}</div>' if context else ""
     return (
         '<div class="audit-note">'
         + _field(tr(lang, "player.conclusion"), analysis.get("cause"))
@@ -270,5 +278,5 @@ def render_player(report: dict, lang: str) -> str:
         + f'<nav class="plan-jumps">{shortcuts}</nav>'
         + '<div class="plans">'
         + "".join(_group(report, owner, items, lang) for owner, items in groups.items())
-        + "</div></div>"
+        + "</div>" + render_context(report, lang) + render_monitoring(report, lang) + "</div>"
     )

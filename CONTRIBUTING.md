@@ -34,6 +34,12 @@ python -X utf8 -B tools\render_samples.py
 python -X utf8 -B tools\check_reports.py
 ```
 
+## 复核资料 · Review sources
+
+发布前按[维护说明](infinity-nikki-doctor/references/official_facts.md)核对配置、历史修复状态及引用来源。只有读到原始配置表全文并逐项比对后才能更新 `baseline_reviewed_on`。用模拟记录测试，不提交玩家日志、监测文件或复测摘要。
+
+Before a release, check the source text, supported game versions and issue status. Update `baseline_reviewed_on` only after comparing all three PC tiers with the original announcement. Use synthetic test data. Keep player logs, sensor exports and summaries private.
+
 ## 构建安装包 · Build the Skill
 
 在仓库根目录运行下列命令，安装包会写入 `dist`。新增或移除运行所需的文件时，请同步更新[发行清单](tools/release_files.txt)。清单中的路径相对于 Skill 目录。请勿加入测试数据、个人报告或本机配置。
@@ -42,6 +48,14 @@ Run the following command from the repository root to build the ZIP in `dist`. W
 
 ```powershell
 python -X utf8 -B tools\package_skill.py
+```
+
+如果上传平台要求顶层版本号和中英文展示名、描述，请单独生成并上传 `-marketplace.zip` 结尾的包。新增字段只写入该包内的 `SKILL.md`，源码和通用安装包保持不变。
+
+For platforms that require a top-level version and bilingual names and descriptions, build and upload the ZIP ending in `-marketplace.zip`. Only the archived `SKILL.md` gets the extra fields. The source and the standard ZIP stay unchanged.
+
+```powershell
+python -X utf8 -B tools\package_skill.py --marketplace
 ```
 
 ## 提交改动 · Pull requests

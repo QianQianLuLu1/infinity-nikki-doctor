@@ -53,7 +53,7 @@ class Release06Tests(unittest.TestCase):
         cls.reports = dict(cls.generator.examples())
 
     def test_both_views_describe_current_operations(self):
-        self.assertGreaterEqual(len(self.reports), 22)
+        self.assertGreaterEqual(len(self.reports), 27)
         for name, data in self.reports.items():
             with self.subTest(case=name):
                 page = render_html_report(data)
@@ -73,6 +73,13 @@ class Release06Tests(unittest.TestCase):
                 self.assertEqual('class="copy-phrase"' in page, bool(plan["agent"] and plan["status"] == "pending"))
                 if plan["approval_prompt"]:
                     self.assertIn(plan["approval_prompt"], text)
+
+    def test_performance_examples_and_history(self):
+        self.assertIn("trace-line", render_html_report(self.reports["performance"]))
+        self.assertIn("1% Low", render_html_report(self.reports["frames-en"]))
+        self.assertEqual(self.reports["monitor"]["repair_plan"]["agent"][0]["id"], "monitor_check")
+        self.assertEqual(len(self.reports["retests"]["comparison"]["rounds"]), 3)
+        self.assertEqual(self.reports["wardrobe"]["triage"]["scenario"], "wardrobe")
 
     def test_standalone_cache_default_is_narrow_and_no_troubleshooting(self):
         data = cache_delivery("fresh")

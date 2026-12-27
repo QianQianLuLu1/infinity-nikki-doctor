@@ -10,16 +10,24 @@ import re
 from typing import Any
 
 from scripts.triage_symptom_branches import BRANCHES, branch_meta
+from scripts.scene_guidance import corrected_hint, infer_scene
 
 MAX_QUESTIONS = 2
 MAX_ANSWERS = 4
 
 _POST_UPDATE = re.compile(r"(?:更新|升级|维护|下载|安装)(?:完成|完|结束|版本)?(?:以|之)?后|更新完|after (?:the )?update", re.I)
 _CRASH = re.compile(r"闪退|崩|退回了?桌面|异常退出|crash", re.I)
+_PERF = re.compile(r"掉帧|跳帧|丢帧|低帧|帧数?(?:很低|低|骤降|不稳|波动)|帧率(?:很低|低|波动|不稳|下降|骤降)|"
+                   r"帧时间|卡顿|顿挫|越玩越卡|卡一下|很卡|不流畅|不跟手|卡一卡|[0-9]+帧掉到|"
+                   r"(?:低|掉|low\s*)fps|fps.{0,5}(?:低|drop|不稳)|stutter|frame.{0,3}(?:time|drop)", re.I)
+_NEGATED = re.compile(r"(?:没(?:有)?|未|并非|不是|不会|并未|无)(?:出现|发生|再|提示|显示|遇到|过)*"
+                      r"(?:闪退|崩溃?|退回了?桌面|退出|掉帧|卡顿|卡住|无响应|未响应|卡死|黑屏)|"
+                      r"\b(?:no|without|never|not)\s+(?:crash\w*|stutter\w*|frame drops?)\b", re.I)
 _UPDATE_FAILURE = re.compile(r"(?:更新|下载|校验|检查下载数据).{0,6}(?:失败|卡住|卡死|卡在|不动|报错|中断|出错)|无法(?:更新|下载)|(?:download|update) failed", re.I)
 
 
-_LOAD = re.compile(r"加载|读条|进图|传送|登录|登陆|进入?地图|loading", re.I)
+_LOAD_STAGE = re.compile(r"进图|传送|切换地图|切图|登录|登陆|进入?地图")
+_LOAD = re.compile(r"加载|读条|loading|" + _LOAD_STAGE.pattern, re.I)
 _STUCK = re.compile(r"卡(?:死|住|在|加载|读条|了)|不动|没动|不走|停在|停滞|一直|无限(?!\s*暖暖)|转圈|stuck|stall|(?:加载|读条)卡$", re.I)
 _BLACK_RECOVERY = re.compile(r"黑(?:屏|了|一下).{0,12}(?:恢复|回来|正常)|black screen.{0,15}recover", re.I)
 _SYSTEM_CRASH = re.compile(
@@ -44,13 +52,14 @@ def system_incident(hint, answers=None):
 
 
 def after_update(hint: str | None) -> bool:
-    return bool(_POST_UPDATE.search(hint or ""))
+    return bool(_POST_UPDATE.search(corrected_hint(hint)))
 
 
 def decide_branch(
     symptom: str | None,
     hint: str | None,
     answers: dict[str, str] | None = None,
+    scenario: str | None = None,
 ) -> tuple[str, str, list[str]]:
     """Return `(branch, source, matched_keywords)`."""
     if symptom:
@@ -72,13 +81,14 @@ def decide_branch(
                 if target:
                     return str(target), "answer", []
 
-    text = (hint or "").lower()
+    text = corrected_hint(hint).lower()
     if not text:
         return "unknown", "default", []
 
     # A completed download and an unresponsive game are different problems.
     text = re.sub(r"(?:下载|校验|更新)(?:都|很|是)?(?:正常|没问题|没有问题|成功)", "", text)
     text = re.sub(r"(?:没有|没|并非|不是)(?:出现|提示|显示)?(?:未响应|无响应|不响应|卡死|卡住)", "", text)
+    text = _NEGATED.sub("", text)
     # "启动器更新失败" describes the patcher, not a launch failure.
     if _UPDATE_FAILURE.search(text) and not after_update(text):
         return "update_fail", "hint", [kw for kw in ("更新", "下载", "校验", "download", "update") if kw in text]
@@ -86,10 +96,11 @@ def decide_branch(
     if _BLACK_RECOVERY.search(text):
         return "gpu_timeout", "hint", ["黑屏后恢复"]
     # Treat a stalled load as such unless Windows reports a hang, or the game exits.
-    positive = re.sub(r"(?:没(?:有)?|未|并非|不是|不会)(?:出现)?(?:闪退|崩溃|退回桌面|退出)", "", text)
-    if not _CRASH.search(positive):
+    if not _CRASH.search(text):
         if re.search(r"(?:未响应|无响应|不响应|not responding|apphang)", text):
             return "app_hang", "hint", ["无响应"]
+        if _PERF.search(text) and not re.search(r"卡死|卡在|卡住不动|一直不动|进度不动|未响应|无响应|device.removed", text):
+            return "performance", "hint", ["帧率或流畅度"]
         if _LOAD.search(text) and _STUCK.search(text):
             return "loading_stall", "hint", ["加载停滞"]
         hits = [word for word in BRANCHES["app_hang"]["keywords"] if word in text]
@@ -100,6 +111,10 @@ def decide_branch(
     ):
         return "crash_in_play", "hint", ["退回桌面"]
 
+    scene = scenario or infer_scene(hint)
+    if (_CRASH.search(text) and scene in ("wardrobe", "photo", "home", "dungeon", "event", "map", "teleport", "cutscene")
+            and not any(k in text for k in BRANCHES["crash_rt"]["keywords"])):
+        return "crash_scene", "hint", ["特定场景"]
     # More specific triggers take precedence over generic terms such as “黑屏”.
     # Return only canonical keywords, never the user's unredacted sentence.
     for key in ("crash_rt", "crash_scene", "crash_on_exit", "gpu_timeout",
@@ -107,13 +122,18 @@ def decide_branch(
         hits = [kw for kw in BRANCHES[key]["keywords"] if kw.lower() in text]
         if not hits:
             continue
+        if key in ("crash_in_play", "crash_scene", "crash_rt") and not _CRASH.search(text) and not re.search("黑屏|白屏|报错|自动退出", text):
+            continue
         if key == "update_fail" and after_update(text) and _CRASH.search(text):
             break
         return key, "hint", hits
-    if after_update(text) and _CRASH.search(positive):
+    if after_update(text) and _CRASH.search(text):
         return "crash_in_play", "hint", ["更新后"]
-    if _LOAD.search(text) and _CRASH.search(positive):
+    if _LOAD.search(text) and _CRASH.search(text):
         return "crash_scene", "hint", ["加载时退出"]
+    if _CRASH.search(text) and scenario and scenario != "unknown":
+        return {"launcher": "launch_fail", "exit": "crash_on_exit", "world": "crash_in_play"}.get(
+            scene, "crash_scene"), "hint", ["闪退"]
     return "unknown", "default", []
 
 
@@ -124,7 +144,7 @@ def pick_questions(branch: str, answers: dict[str, str] | None = None, hint: str
     picked: list[dict[str, Any]] = []
     for q in meta.get("questions") or []:
         key = str(q.get("key"))
-        if branch == "loading_stall" and key == "loading_stage" and re.search("传送|进图|登录|登陆|进入?地图", hint or ""):
+        if branch == "loading_stall" and key == "loading_stage" and _LOAD_STAGE.search(corrected_hint(hint)):
             continue
         if key in answers:
             continue

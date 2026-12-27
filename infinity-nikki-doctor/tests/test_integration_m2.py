@@ -118,7 +118,7 @@ class TestSandboxE2E(unittest.TestCase):
                 self.assertIn(key, rep, f"缺少顶层键 {key}")
             self.assertEqual(rep["schema_version"], "m2.v1")
             self.assertEqual(rep["mode"], "M2_READ_ONLY")
-            self.assertEqual(rep["skill_version"], "0.6.1")
+            self.assertEqual(rep["skill_version"], "0.7.0")
             self.assertEqual(len(rep["top_reasons"]), 3)
             self.assertEqual(len(rep["crash_classification"]["dimensions"]), 6)
             self.assertEqual(rep["input"]["crash_days"], 14)

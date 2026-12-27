@@ -370,6 +370,23 @@ BRANCHES: dict[str, dict[str, Any]] = {
             },
         ],
     },
+    "performance": {
+        "label": "掉帧与间歇性卡顿",
+        "keywords": ["掉帧", "卡顿", "帧时间", "低帧率", "stutter", "low fps"],
+        "skip_probes": ["dump_structure_parse"],
+        "questions": [
+            {"key": "performance_pattern", "text": "是一直帧率低、偶尔卡一下，还是玩久了才变卡？",
+             "options": {"steady": {"label": "持续低帧率"}, "spikes": {"label": "间歇性卡顿"},
+                         "later": {"label": "越玩越卡"}, "first": {"label": "首次进入场景"}}},
+            {"key": "performance_scope", "text": "只有在特定场景才会这样吗？",
+             "options": {"specific": {"label": "特定场景"}, "all": {"label": "多个场景"}, "unsure": {"label": "暂不确定"}}},
+        ],
+        "hypotheses": [
+            {"id": "system_memory_pressure", "label": "系统可用内存紧张", "prior": 22, "cost": "low", "evidence": ["memory_pressure"]},
+            {"id": "vram_over_budget", "label": "显存用量超出预算", "prior": 22, "cost": "low", "evidence": ["vram_over"]},
+            {"id": "background_gpu_contention", "label": "后台程序可能占用显卡", "prior": 15, "cost": "low", "evidence": ["bg_gpu"]},
+        ],
+    },
     "unknown": {
         "label": "暂时无法判断出错阶段",
         "keywords": [],
@@ -381,6 +398,7 @@ BRANCHES: dict[str, dict[str, Any]] = {
                 "options": {
                     "launch": {"label": "启动就退", "branch": "launch_fail"},
                     "play": {"label": "玩着突然退", "branch": "crash_in_play"},
+                    "performance": {"label": "仍能操作，但掉帧或卡顿", "branch": "performance"},
                     "freeze": {"label": "卡住或无响应", "branch": "app_hang"},
                     "loading": {"label": "加载进度停滞", "branch": "loading_stall"},
                     "black": {"label": "黑屏后恢复", "branch": "gpu_timeout"},

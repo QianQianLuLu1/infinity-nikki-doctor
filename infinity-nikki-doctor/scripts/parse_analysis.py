@@ -14,6 +14,8 @@ from typing import Any
 from scripts.parse_crash_correlator import compare_driver_versions
 from scripts.parse_quality_budget import gpu_model, graphics_trial
 from scripts.player_context import add_observations
+from scripts.performance_advice import add_monitoring
+from scripts.scene_guidance import scene_check, pattern_check
 from scripts.parse_signature_rules import get_rule
 from scripts.triage_evidence import missing_system_dlls, missing_vc_arches
 
@@ -251,7 +253,14 @@ def _scope(report: dict, near: list[dict], when: datetime | None, window: timede
 def build_analysis(report: dict, lang=None, *, incident_at=None) -> dict:
     report = _d(report)
     result = _assess(report, lang, incident_at=incident_at)
-    return add_observations(result, report, (lang or report.get("lang")) == "en")
+    en = (lang or report.get("lang")) == "en"
+    scene = _d(report.get("test_info")).get("scenario")
+    if not scene or scene == "unknown":
+        scene = _d(report.get("triage")).get("scenario")
+    if scene_check(scene, en) and not (result["scope"].get("system_stop") or result["scope"].get("fatal_hardware_error")):
+        result["scope"]["scene_check"] = scene_check(scene, en)
+        result["factors"].append(result["scope"]["scene_check"])
+    return add_monitoring(add_observations(result, report, en), report, en)
 
 
 def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
@@ -281,7 +290,7 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
     basis, factors, limits = result["basis"], result["factors"], result["limitations"]
     ids = {rid for r in near for rid in r["ids"]}
     triage = _d(report.get("triage"))
-    toggle = _d(triage.get("answers")).get("rt_toggle")
+    toggle = _d(triage.get("answers")).get("rt_toggle") if triage.get("branch") != "performance" else None
     if toggle == "still":
         limits.append(t("用户反馈关闭光追后仍闪退，需要核对关闭后的新记录。",
                         "The game still crashed with ray tracing off. Check records made after the change."))
@@ -308,6 +317,17 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
                            "Windows also recorded a severe WHEA event. Check the time before drawing conclusions about any component."))
         basis.append(t("整机异常可能影响其他程序，仅凭游戏日志无法确定原因。",
                        "The problem affected the entire PC. Game logs alone cannot explain it."))
+        return result
+    if triage.get("branch") == "performance" and not fatal:
+        result.update(cause=t("你遇到了掉帧或卡顿，现有信息还不能确定原因。",
+                              "You reported low FPS or stutter. More information is needed to identify the cause."),
+                      incident_at=target.isoformat(timespec="seconds") if target else None,
+                      direction=pattern_check(triage.get("performance_pattern"), en))
+        result["scope"]["performance"] = True
+        result["scope"]["corrected_hardware_error"] = bool(target and corrected)
+        if records:
+            limits.append(t("崩溃记录不能直接解释帧率变化，需核对卡顿时段的读数。",
+                            "Crash records alone cannot explain frame drops. Check readings from the affected interval."))
         return result
     if triage.get("branch") == "update_fail":
         result.update(cause=t("下载或校验没有完成，暂时无法确定原因。", "The download or verification did not finish. The cause is unknown."),

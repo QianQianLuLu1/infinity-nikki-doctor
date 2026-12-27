@@ -29,8 +29,10 @@ from scripts.actions_catalog import build_actions
 from scripts.actions_restart_gate import build_restart_gate
 from scripts.collect_cpu_info import build_cpu_info
 from scripts.collect_summary import load_summary
-from scripts.diagnosis_summary import attach_comparison, test_info
+from scripts.diagnosis_summary import test_info
 from scripts.collect_deep_sampler import collect_deep_profile
+from scripts.collect_monitor import collect_live, load_monitor, validate_duration, validate_monitor_options
+from scripts.parse_analysis import build_analysis
 from scripts.collect_dump_structure import summarize_dump_files
 from scripts.collect_game_config import inspect_game_config, inspect_quality_settings
 from scripts.collect_game_layout import inspect_game_layout
@@ -57,11 +59,12 @@ from scripts.parse_crash_correlator import correlate_evidence
 from scripts.parse_event_log_parser import parse_crash_events
 from scripts.parse_ue_log_parser import parse_ue_logs
 from scripts.parse_wer_parser import parse_wer_reports
-from scripts.parse_quality_budget import build_quality_budget
+from scripts.parse_quality_budget import build_quality_budget, primary_gpu_adapter
+from scripts.parse_references import review_references
 from scripts.parse_official_snapshot import build_official_verification
 from scripts.report_device_card import build_device_card
 from scripts.triage_questionnaire import system_incident
-from scripts.report_decision import align_graphics_advice, ensure_decision, safety_context
+from scripts.report_decision import align_graphics_advice, ensure_decision, safety_context, prioritize_retest
 from scripts.report_guide_cards import build_guide_cards
 from scripts.report_html_report import render_html_report
 from scripts.report_i18n import DEFAULT_LANG, SUPPORTED_LANGS, catalog_completeness, load_catalog
@@ -92,12 +95,19 @@ MODE = "M2_READ_ONLY"
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         prog="run_diagnosis.py",
         description=f"Nikki Doctor · 暖暖诊所 v{SKILL_VERSION}｜《无限暖暖》Windows PC 只读故障诊断与画质建议。默认不写入文件。清理缓存需另行确认并运行 clean_cache.py。",
     )
     parser.add_argument("--summary-out", help="仅本次另存脱敏摘要，指定新的 .json 文件，不覆盖")
     parser.add_argument("--compare-with", help="只对比你指定的一份脱敏 JSON 摘要")
-    parser.add_argument("--scenario", default=None, help="复测场景，如 login、loading、teleport、world、wardrobe")
+    parser.add_argument("--scenario", default=None, help="场景，如 home、map、event、dungeon、teleport、photo、wardrobe")
+    parser.add_argument("--monitor-seconds", type=int, nargs="?", const=120,
+                        help="主动开始本轮只读系统监测，默认 120 秒，可选 2–600 秒")
+    parser.add_argument("--monitor-file", action="append", help="导入指定 CSV 或 JSON，可重复指定，最多 3 份")
+    parser.add_argument("--monitor-offset", help="本地监测日期时间的 UTC 偏移量，如 +08:00")
+    parser.add_argument("--monitor-start", help="相对时间 0 对应的起点，日期时间需带时区")
+    parser.add_argument("--monitor-gpu-index", type=int, help="若有多列同名显卡读数，选择从 1 开始的列序号")
     parser.add_argument("--game-version", help="已核实的游戏版本，如 3.0.1")
     parser.add_argument("--test-at", help="复测开始时间（带时区）")
     parser.add_argument("--test-minutes", type=int, help="实际复测分钟数")
@@ -106,8 +116,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--same-scene", action="store_true", help="玩家已确认和上次测试场景相同")
     parser.add_argument("--changes", help="实际改动，多个用逗号隔开，如 rt_off,texture_down")
     parser.add_argument("--quality-goal", help="单独咨询画质，选 visuals（画面优先）、smooth（流畅优先）或 balanced（兼顾两者）")
-    parser.add_argument("--resolution", help="画质咨询用分辨率，如 2560x1440")
-    parser.add_argument("--target-fps", help="画质咨询用目标帧率，如 60")
+    parser.add_argument("--resolution", help="画质或性能诊断的分辨率，如 2560x1440")
+    parser.add_argument("--target-fps", help="画质或性能诊断的目标帧率，如 60")
     parser.add_argument("--vram-mb", help="已确认的独立显存容量，单位 MB，仅用于画质咨询")
     parser.add_argument(
         "--game-path",
@@ -142,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--incident-at",
-        help="可选：要分析的闪退时间，含时区，例如 2026-12-24T20:07:12+08:00。默认取最近可定位的游戏故障。",
+        help="发生闪退或卡顿的时间，含时区，例如 2026-12-24T20:07:12+08:00。性能诊断不使用旧闪退时间。",
     )
     parser.add_argument(
         "--log-path",
@@ -157,7 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--symptom",
         default=None,
-        help="可选 M4：症状分支（launch_fail 打不开/update_fail 更新失败/crash_in_play 游玩中闪退/crash_rt 开光追闪退/crash_scene 特定场景闪退/crash_on_exit 退出时闪退/gpu_timeout 黑屏掉驱动/app_hang 游戏无响应/loading_stall 加载停滞/unknown 说不清；auto 或省略=按症状提示自动判断）",
+        help="症状分支（launch_fail 打不开/update_fail 更新失败/crash_in_play 游玩中闪退/crash_rt 开光追闪退/crash_scene 特定场景闪退/crash_on_exit 退出时闪退/gpu_timeout 黑屏掉驱动/app_hang 游戏无响应/loading_stall 加载停滞/performance 掉帧或卡顿/unknown 说不清）。填 auto 或省略可自动判断。",
     )
     parser.add_argument(
         "--answer",
@@ -274,18 +284,39 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         raw_test["changes"] = raw_test["changes"].split(",")
     test = test_info(**raw_test) if raw_test else None
     goal = getattr(args, "quality_goal", None)
+    files = getattr(args, "monitor_file", None) or []
+    seconds = getattr(args, "monitor_seconds", None)
+    options = dict(start_at=getattr(args, "monitor_start", None), offset=getattr(args, "monitor_offset", None),
+                   gpu_index=getattr(args, "monitor_gpu_index", None))
+    if not files and any(v is not None for v in options.values()):
+        raise ValidationError("监测日期和列序号仅与 --monitor-file 一起使用")
+    if len(files) > 3 or len({os.path.normcase(os.path.abspath(os.path.expanduser(f))) for f in files}) != len(files):
+        raise ValidationError("每次可指定 1 至 3 份不同的监测记录")
+    if files:
+        validate_monitor_options(**options)
+        if any(not file.lower().endswith((".csv", ".json")) for file in files):
+            raise ValidationError("监测记录需要 CSV 或 JSON 文件")
+    if seconds is not None:
+        validate_duration(seconds)
+        if getattr(args, "deep", False):
+            raise ValidationError("快速采样和限时监测请分开进行")
+    has_monitor = bool(files or seconds is not None)
+    if has_monitor and (goal is not None or args.no_redact or getattr(args, "no_triage", False)):
+        raise ValidationError("监测仅适用于开启分诊的脱敏故障或性能报告，不能用于独立画质咨询")
+    performance_goal = None
     preferences = {key: getattr(args, key, None) for key in ("resolution", "target_fps", "vram_mb")}
     if goal is not None:
         quality_preferences(goal, **preferences)
         if test or summary_out is not None or compare_with is not None or any(getattr(args, key, None) for key in ("symptom", "symptom_hint", "answer", "log_path", "incident_at",
                                                     "deep", "emit_actions", "no_redact", "compare_with", "summary_out")):
             raise ValidationError("独立画质咨询不需要故障记录、诊断参数或历史文件。请分开运行。")
-    elif any(x is not None for x in preferences.values()):
-        raise ValidationError("使用分辨率、帧率或显存参数时请同时指定 --quality-goal")
     triage_plan: dict[str, Any] | None = None
     skip_reasons: dict[str, str] = {}
     if goal is None and getattr(args, "no_triage", False) is not True:
         triage_plan = _plan_triage(args)
+        if has_monitor and triage_plan["branch_source"] == "default" and not getattr(args, "symptom_hint", None):
+            triage_plan = triage_planner.plan("performance", None, triage_plan["answers"],
+                                              bool(args.deep), getattr(args, "scenario", None))
         skip_reasons = {
             str(item.get("probe")): str(item.get("reason"))
             for item in triage_plan.get("skipped_probes") or []
@@ -295,13 +326,20 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         if not getattr(args, "deep", False):
             skip_reasons.pop("deep_sampling", None)
 
+    if goal is None and any(x is not None for x in preferences.values()):
+        if (triage_plan or {}).get("branch") != "performance" or preferences["vram_mb"] is not None:
+            raise ValidationError("分辨率和帧率用于性能诊断或画质咨询，显存参数仅用于 --quality-goal")
+        settings = quality_preferences("balanced", **preferences)
+        performance_goal = {key: settings[key] for key in ("resolution", "target_fps")}
+
     def _probe(name: str, fn: Callable[[], Any], fallback: Any) -> Any:
         if name in skip_reasons:
             probes.append({
                 "name": name,
                 "status": "skipped",
                 "elapsed_ms": 0,
-                "note": skip_reasons[name],
+                "note": ("Skipped for the reported symptom." if lang == "en" and
+                         skip_reasons[name].startswith("根据症状") else skip_reasons[name]),
             })
             return fallback
         started = time.monotonic()
@@ -408,6 +446,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     if summary_out is not None:
         validate_output_target(summary_out, **roots, local_appdata=local_appdata, fmt="summary")
     previous = load_summary(compare_with, **roots) if compare_with is not None else None
+    traces = [load_monitor(file, incident_at=incident_at, **options, **roots) for file in files]
 
     storage_info = _probe(
         "disk_space_ascii_media",
@@ -479,7 +518,11 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         res = collect_crash_events(days=crash_days, timeout=20.0)
         if res.get("ok"):
             n = len(res.get("events") or [])
+            if lang == "en":
+                return res, ("ok", f"Checked the last {crash_days} days. Events for review · {n}")
             return res, ("ok", f"检查最近 {crash_days} 天的记录，找到 {n} 条需要核对的事件。")
+        if lang == "en":
+            return res, ("error", "Windows events could not be read. Other checks continued.")
         return res, ("error", f"未能读取 Windows 事件，其他检查照常进行：{res.get('error') or '未知原因'}")
 
     raw_events = _probe("crash_events_query", _collect_events_safe, {"ok": False, "events": [], "error": "探针未执行"})
@@ -498,6 +541,11 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             f"，跳过 {stats.get('skipped_links', 0)} 个链接。"
             + ("达到读取上限，部分记录未读取。" if stats.get('truncated_by_budget') else "")
         )
+        if lang == "en":
+            note = (f"Logs found {stats.get('candidate_log_files', 0)}, read {stats.get('logs_read', 0)}. "
+                    f"CrashContext files read {stats.get('context_files_read', 0)}, dumps found {stats.get('dump_files_meta_count', 0)}, "
+                    f"links skipped {stats.get('skipped_links', 0)}."
+                    + (" Some records exceeded the read limit." if stats.get('truncated_by_budget') else ""))
         return res, (st, note)
 
     raw_logs = _probe(
@@ -516,8 +564,10 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         parsed = parse_ue_logs(raw_logs)
         st = parsed.get("status") if parsed.get("status") in ("ok", "partial") else "ok"
         note = f"解析 UE 日志 {parsed.get('log_files_scanned', 0)} 个，识别出错误 {len(parsed.get('signatures') or [])} 类"
+        if lang == "en":
+            note = f"UE logs parsed {parsed.get('log_files_scanned', 0)}, distinct errors {len(parsed.get('signatures') or [])}."
         if parsed.get("obfuscated_log_observed"):
-            note += "；检测到私有编码日志（_XYP_），按红线不逆向解密"
+            note += " Private _XYP_ encoding detected. No decoding attempted." if lang == "en" else "。检测到私有编码日志（_XYP_），未解码。"
         return parsed, (st, note)
 
     ue_parsed = _probe(
@@ -530,6 +580,8 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         parsed = parse_crash_contexts(raw_logs.get("contexts"), raw_logs.get("dumps"))
         st = parsed.get("status") if parsed.get("status") in ("ok", "partial") else "ok"
         note = f"读取 CrashContext {parsed.get('context_count', 0)} 份，跳过不安全的 XML {parsed.get('rejected_unsafe_xml', 0)} 份"
+        if lang == "en":
+            note = f"CrashContext files read {parsed.get('context_count', 0)}, unsafe XML skipped {parsed.get('rejected_unsafe_xml', 0)}."
         return parsed, (st, note)
 
     crc_parsed = _probe(
@@ -546,6 +598,8 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             parsed.setdefault("scan_stats", wer_raw.get("stats") or {})
         st = parsed.get("status") if parsed.get("status") in ("ok", "partial") else "ok"
         note = f"读取 Windows 错误报告 {parsed.get('reports_scanned', 0)} 份，保留相关 {parsed.get('kept_count', 0)} 份。"
+        if lang == "en":
+            note = f"Windows error reports read {parsed.get('reports_scanned', 0)}, relevant {parsed.get('kept_count', 0)}."
         return parsed, (st, note)
 
     wer_parsed = _probe(
@@ -560,6 +614,9 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             f"相关事件 {parsed.get('kept_count', len(parsed.get('signatures') or []))} 条，"
             f"排除无关事件 {parsed.get('filtered_unrelated_count', 0)} 条，异常关机事件 41 共 {parsed.get('kernel_power_41_count', 0)} 条"
         )
+        if lang == "en":
+            note = (f"Relevant events {parsed.get('kept_count', len(parsed.get('signatures') or []))}, "
+                    f"unrelated {parsed.get('filtered_unrelated_count', 0)}, event 41 records {parsed.get('kernel_power_41_count', 0)}.")
         return parsed, ("ok" if raw_events.get("ok") else "partial", note)
 
     ev_parsed = _probe(
@@ -586,6 +643,9 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             f"合并相同报错后，共 {len(ce.get('signatures') or [])} 类（重复出现或有多个来源的记录 {ce.get('corroborated_signature_count', 0)} 组），"
             f"时间线上有 {len(ce.get('timeline') or [])} 条记录，相关官方说明 {len(ce.get('official_issue_matches') or [])} 条"
         )
+        if lang == "en":
+            note = (f"Distinct errors {len(ce.get('signatures') or [])}, corroborated {ce.get('corroborated_signature_count', 0)}, "
+                    f"timeline entries {len(ce.get('timeline') or [])}, related notices {len(ce.get('official_issue_matches') or [])}.")
         return ce, ("ok", note)
 
     crash_evidence = _probe("crash_correlator", _correlate_safe, _empty_crash_evidence())
@@ -597,6 +657,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         official_snapshot_data,
         load_tier_map(),
         generated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        player_version=(test or {}).get("game_version"),
     )
     snapshot["official_verification"] = official_verification
 
@@ -642,6 +703,23 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             dict(triage_plan),
         )
 
+    if seconds is not None or deep_enabled:
+        stop = system_incident(symptom_hint, validate_answers(getattr(args, "answer", None)))
+        pre = build_analysis({"crash_evidence": crash_evidence, "input": {"system_stop": stop},
+                              "triage": triage_result}, incident_at=incident_at)
+        if pre["scope"].get("system_stop") or pre["scope"].get("fatal_hardware_error"):
+            skip_reasons["deep_sampling"] = skip_reasons["monitor_sampling"] = (
+                "Pause testing after a system incident." if lang == "en" else "发现系统严重异常，暂停采样和复测。")
+    if seconds is not None:
+        def _capture():
+            profile = collect_live(seconds)
+            count = profile["sample_count"]
+            note = f"Timed samples: {count}" if lang == "en" else f"限时监测获得 {count} 组有效样本"
+            return profile, ("ok" if count else "unavailable", note)
+
+        live = _probe("monitor_sampling", _capture, None)
+        if live:
+            traces.append(live)
     if deep_enabled:
         deep_profile = _probe(
             "deep_sampling",
@@ -736,9 +814,16 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
                             "process termination or log uploads. Cache changes require separate confirmation."),
         },
     }
+    if has_monitor:
+        report["monitoring"] = traces
+    if performance_goal:
+        report["performance_goal"] = performance_goal
+    report["reference_review"] = review_references(
+        official_snapshot_data, official_verification, branch=(triage_result or {}).get("branch"),
+        game_version=(test or {}).get("game_version"), adapter=primary_gpu_adapter(report))
     if test:
         report["test_info"] = test
-    report = align_graphics_advice(ensure_decision(report, lang))
+    report = align_graphics_advice(prioritize_retest(ensure_decision(report, lang), previous))
     if getattr(args, "emit_actions", False):
         def _build_actions_safe() -> dict[str, Any]:
             action_set = build_actions(report, triage_result)
@@ -768,8 +853,6 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             lambda: build_support_bundle(report),
             {"available": False, "note": "客服材料清单生成失败；不影响诊断结论"},
         )
-    if previous:
-        report = attach_comparison(report, previous)
     return safety_context(report)
 
 
@@ -779,7 +862,7 @@ def _plan_triage(args: argparse.Namespace) -> dict[str, Any]:
     answers = validate_answers(getattr(args, "answer", None))
     raw_hint = getattr(args, "symptom_hint", None)
     hint = validate_symptom_hint(raw_hint) if raw_hint is not None else None
-    return triage_planner.plan(symptom, hint, answers, bool(getattr(args, "deep", False)))
+    return triage_planner.plan(symptom, hint, answers, bool(getattr(args, "deep", False)), getattr(args, "scenario", None))
 
 
 def _empty_crash_evidence() -> dict[str, Any]:

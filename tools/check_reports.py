@@ -20,9 +20,13 @@ SIZES = ((1366, 768), (390, 844))
 CASES = {"P1": 2, "P3": 2, "cache": 2, "english": 2, "still": 1, "improved": 1,
          "empty": 0, "result": 0, "support": 0, "cache-only": 1, "cache-readonly": 1, "restore": 1,
          "hang": 1, "loading": 0, "stability": 2, "system": 0, "software": 1, "network": 0,
-         "quality-visuals": 0, "quality-balanced": 0, "quality-smooth": 0, "comparison": 2}
+         "quality-visuals": 0, "quality-balanced": 0, "quality-smooth": 0, "comparison": 2,
+         "performance": 0, "frames-en": 0, "monitor": 1, "wardrobe": 0, "retests": 0}
+PERFORMANCE = {"performance", "frames-en", "monitor"}
+ENGLISH = {"english", "frames-en"}
 STANDALONE = {"cache-only", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
-PRINT = ("P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system")
+PRINT = ("P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system",
+         "performance", "frames-en", "retests")
 
 # Record the actual writeText argument in the page and leave the OS clipboard untouched.
 CAPTURE = """() => {
@@ -35,7 +39,7 @@ CAPTURE = """() => {
 
 def check_copy(page: Page, case: str, js: bool) -> None:
     count = CASES[case]
-    verb = "Run" if case == "english" else "执行"
+    verb = "Run" if case in ENGLISH else "执行"
     expected = [f"{verb} A{i}" for i in range(1, count + 1)]
     if count > 1:
         expected.insert(0, "Run all AI actions" if case == "english" else "执行全部 A 项")
@@ -68,7 +72,7 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     page.goto((SAMPLES / f"{case}.html").as_uri())
     assert page.locator("#player").is_visible() and not page.locator("#professional").is_visible()
     assert page.locator("#player section").count() == 3
-    if case != "english":
+    if case not in ENGLISH:
         assert "AI 可以帮你做的" in page.locator("#agent-plan h2").inner_text()
         assert "需要你操作的" in page.locator("#manual-plan h2").inner_text()
     if case in STANDALONE:
@@ -95,7 +99,13 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
             assert "操作成功 1 · 已跳过 1" in page.locator(".plan-jumps").inner_text()
     if case == "support":
         assert page.locator("#manual-plan .support-draft pre").count()
-    if screenshot and case in ("P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability"):
+    if case in ("performance", "frames-en"):
+        assert page.locator("#player .trace-line").count() >= 2
+        assert page.locator("#player .trace-event").count() >= 2
+    if case == "retests":
+        assert page.locator("#player .rounds li").count() == 3
+    if screenshot and case in ("P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability",
+                                "performance", "frames-en", "retests", "monitor", "wardrobe"):
         page.screenshot(path=ROOT / ".screenshots" / f"decision-{case}-{width}x{height}.png")
 
     check_copy(page, case, js)
@@ -107,7 +117,11 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     page.locator("label[for=mode-professional]").click()
     assert not page.locator("#player").is_visible() and page.locator("#professional").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth") <= width
-    if js and case not in STANDALONE:
+    if case in PERFORMANCE:
+        assert not page.locator("#professional #top3, #professional #classification").count()
+        if case != "monitor":
+            assert page.locator("#professional .trace-line").count() >= 2
+    if js and case not in STANDALONE | PERFORMANCE:
         page.locator("button[data-dim=gpu_crash]").click()
         page.locator("button[data-dim=all]").click()
         if case == "P1":

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from math import isfinite
+import re
 
 from scripts.collect_processes import OVERLAY_RULES
 
@@ -41,6 +42,9 @@ def timestamp(value):
     if not isinstance(value, str) or len(value) > 40:
         return None
     try:
+        # Normalize nanosecond and Windows time strings for Python 3.10's ISO parser.
+        value = re.sub(r"(?<=\d{2}:\d{2}:\d{2})[.,](\d{1,9})(?=Z|[+-])",
+                       lambda m: "." + m[1][:6].ljust(6, "0"), value)
         dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
         return dt.astimezone(timezone.utc) if dt.tzinfo is not None else None
     except (ValueError, OverflowError):
@@ -198,6 +202,7 @@ def software_check(report, t, *, graphics=False, network=False):
         step = t(f"先确认出错时是否开启了{name}。若没有，跳过这一步。若已开启，先保存工作，只暂停这项功能。",
                  f"Check whether {name} was active then. If not, skip this step. Otherwise save work and pause only this feature.")
     return dict(title=t(f"核对{name}", f"Check {name}"), why=why, steps=[step],
+                change=None if tested else {"overlay": "overlay_off", "recording": "recording_off"}.get(FEATURES[key]),
                 impact=t("核对记录即可，无需改设置。", "Review only. No changes needed.") if tested or network else
                        t("暂停期间，这项功能暂时不可用。", "The feature will be unavailable while paused."),
                 verify=t("对照时间和当时的记录。", "Compare times and observations.") if tested or network else

@@ -33,12 +33,12 @@ from scripts.validate import (
 
 EXPECTED_BRANCHES = {
     "launch_fail", "update_fail", "crash_in_play", "crash_rt",
-    "crash_scene", "crash_on_exit", "gpu_timeout", "app_hang", "loading_stall", "unknown",
+    "crash_scene", "crash_on_exit", "gpu_timeout", "app_hang", "loading_stall", "performance", "unknown",
 }
 
 
 class TestBranchData(unittest.TestCase):
-    def test_all_ten_branches_present(self):
+    def test_all_branches_present(self):
         self.assertEqual(set(BRANCHES), EXPECTED_BRANCHES)
         for key in EXPECTED_BRANCHES:
             meta = branch_meta(key)

@@ -46,6 +46,7 @@ ALLOWED_READ_OPEN_MODULES = {
     "collect_log_source_scan.py",
     "collect_wer_files.py",
     "collect_summary.py",
+    "collect_monitor.py",
     "collect_game_config.py",
     "collect_dump_structure.py",
 }

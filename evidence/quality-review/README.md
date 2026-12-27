@@ -1,12 +1,22 @@
 # Nikki Doctor 暖暖诊所 · 模拟报告
 
-[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.6.1 发布说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1) · [下载安装包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/infinity-nikki-doctor-0.6.1.zip)
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.7.0 变更](../../CHANGELOG.md)
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
-**22 份报告全部使用模拟数据**，未对真实设备执行操作。部分样例使用测试快照，无法反映最新公告。按钮只会复制确认语，不能发送消息或执行操作。
+**27 份报告全部使用模拟数据**，未对真实设备执行操作。部分样例使用测试快照，无法反映最新公告。按钮只会复制确认语，不能发送消息或执行操作。
 
-All 22 reports use simulated data. Select **English report** below, choose **Download raw file** on GitHub and open the HTML locally. The buttons only copy text.
+All 27 reports use simulated data. Select **English report** below, choose **Download raw file** on GitHub and open the HTML locally. The buttons only copy text.
+
+## v0.7.0 场景与趋势 · New in v0.7.0
+
+| 样例 | 重点 |
+|---|---|
+| [家园掉帧](performance.html) | 查看同一时段的帧率与 GPU 占用，区分异常前后，尝试只调整一项 |
+| [拍照时卡顿 · Frame intervals in English](frames-en.html) | Separate application and display intervals, long frames, 1% Low and P99 |
+| [申请限时监测](monitor.html) | 没有现成读数时，先列出两分钟采样的范围和确认语 |
+| [衣柜换装闪退](wardrobe.html) | 没有对应报错时先核对具体操作和时间 |
+| [多轮复测](retests.html) | 对照首次诊断、关闭悬浮窗后复现、降低贴图后暂未复现的记录 |
 
 ## 清理与恢复
 

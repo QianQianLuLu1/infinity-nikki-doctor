@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
+import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -46,7 +48,15 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
     args = ["--lang", lang, "--official-snapshot", str(FIXTURES / "official_snapshot_verified.json")]
     names = []
     events = []
-    if case in ("hang", "loading", "stability", "system", "software", "network"):
+    if case in ("performance", "frames-en", "monitor", "wardrobe"):
+        hint = {"performance": "在家园摆放家具时持续掉帧", "frames-en": "Intermittent stutter in photo mode",
+                "monitor": "大世界跑图越玩越卡", "wardrobe": "在衣柜里给服装染色时闪退"}[case]
+        args += ["--symptom-hint", hint]
+        if case in ("performance", "frames-en"):
+            args += ["--target-fps", "60", "--resolution", "2560x1440",
+                     "--monitor-start", "2026-12-25T20:30:00+08:00",
+                     "--incident-at", "2026-12-25T20:30:" + ("40" if case == "performance" else "04") + "+08:00"]
+    elif case in ("hang", "loading", "stability", "system", "software", "network"):
         symptom = {"hang": "游戏窗口提示未响应", "loading": "传送后卡在加载界面", "stability": "黑屏后恢复",
                    "system": "游戏卡死后整机重启", "software": "游戏窗口无响应", "network": "启动器下载失败"}[case]
         args += ["--symptom-hint", symptom]
@@ -105,6 +115,18 @@ def examples():
     yield "empty", diagnose("empty")
     yield "cache", diagnose("cache")
     yield "english", diagnose("P3", "en")
+    yield "monitor", diagnose("monitor")
+    yield "wardrobe", diagnose("wardrobe")
+    with tempfile.TemporaryDirectory() as folder:
+        csv = Path(folder) / "simulated.csv"
+        csv.write_text("elapsed_s,fps,gpu_pct,gpu_c,vram_mb,cpu_pct,gpu_w\n" +
+                       "".join(f"{2*i},{round(45+4*math.sin(i*0.6))},{98-i%4},{67+i//9},{6190+14*i},"
+                               f"{35+i%6},{180-3*(i%7)}\n" for i in range(31)), encoding="utf-8")
+        yield "performance", diagnose("performance", extra_args=("--monitor-file", str(csv)))
+        csv.write_text("Application,CPUStartTime,FrameTime,DisplayedTime,FrameType\n" +
+                       "".join(f"X6Game.exe,{i*20},{18+i%4},{90 if i in (100,200,308) else 17+i%3},Application\n"
+                               for i in range(400)), encoding="utf-8")
+        yield "frames-en", diagnose("frames-en", "en", extra_args=("--monitor-file", str(csv)))
     yield "cache-only", cache_delivery("example-clean", groups=["DirectX", "NVIDIA"])
     yield "cache-readonly", cache_delivery("example-list", groups=["DirectX"], allow_write=False)
     yield "restore", cache_delivery("example-restore", restore=True)
@@ -130,10 +152,16 @@ def examples():
         input=dict(gpu["input"], incident_at="2026-12-24T12:31:04Z")),
         test={"scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1,
               "test_at": "2026-12-24T12:05:00Z", "outcome": "recurred"})
-    yield "comparison", prepare_delivery(dict(gpu, generated_at_utc="2026-12-25T13:00:00Z"),
+    middle = prepare_delivery(dict(gpu, generated_at_utc="2026-12-25T13:00:00Z"),
         test={"scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1, "same_scene": True,
               "test_at": "2026-12-25T12:05:00Z", "outcome": "recurred", "changes": ["overlay_off"]},
         previous=build_summary(earlier))
+    yield "comparison", middle
+    yield "retests", prepare_delivery(dict(gpu, generated_at_utc="2026-12-26T13:00:00Z",
+        input=dict(gpu["input"], incident_at=None), crash_evidence={"incident_records": []}),
+        test={"scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1, "same_scene": True,
+              "test_at": "2026-12-26T12:05:00Z", "outcome": "no_recurrence", "changes": ["texture_down"]},
+        previous=build_summary(middle))
     for name, summary, next_step in (
         ("still", "玩家反馈，退出一个后台应用后，同一场景仍然闪退。", "不重复刚才的操作。请记下新报错和时间，用它核对这次闪退。"),
         ("improved", "玩家反馈，退出一个后台应用后游玩 30 分钟暂未复现。", "保持设置不变，再观察相同时长。一次改善还不能证明已修复。"),
@@ -158,10 +186,10 @@ def examples():
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name, report in examples():
-        report["sample_note"] = ("Simulated example · No real changes made" if name == "english"
+        report["sample_note"] = ("Simulated example · No real changes made" if report["lang"] == "en"
                                  else "演示样例 · 模拟数据，未对真实设备执行操作")
         html = render_html_report(report)
-        (OUTPUT / f"{name}.html").write_text(html, encoding="utf-8")
+        (OUTPUT / f"{name}.html").write_text(html, encoding="utf-8", newline="\n")
         plan = report["repair_plan"]
         print(name, report["analysis"]["cause"], [(i["code"], i["id"], i["status"]) for i in plan["agent"] + plan["manual"]])
 

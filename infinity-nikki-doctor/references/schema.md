@@ -1,6 +1,6 @@
 # Nikki Doctor · 暖暖诊所｜诊断、缓存与复测数据格式
 
-0.6.1 更新了 Skill 名称和报告署名，保留原有 JSON 字段和 `schema_version`。旧的脱敏摘要和备份清单仍可按原流程校验。旧报告中的执行授权不会沿用。
+0.7.0 保留 `m2.v1` 与 `m1.clean.v1`。对比文件升级为 `diagnosis_summary.v2`，读取 v1 时在内存中补上空历史和空性能指标。旧报告、历史摘要及快照均不能授权。
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
@@ -12,14 +12,18 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `schema_version` | string | 固定 `"m2.v1"`（保留历史字段，向后兼容） |
-| `skill_version` | string | 固定 `"0.6.1"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
+| `skill_version` | string | 固定 `"0.7.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
 | `analysis` | object | 本次判断，字段见下文 |
 | `repair_plan` | object | 默认提供两类清单，与是否传入 `--emit-actions` 无关 |
 | `mode` | string | 固定 `"M2_READ_ONLY"` |
 | `generated_at_utc` | string | ISO-8601 UTC 生成时间 |
 | `redaction` | object | `{applied: bool, forced_on_markdown: true, policy: string}`；Markdown 与 HTML 始终强制脱敏 |
 | `write_policy` | object | 记录默认零写、游戏目录是否修改（恒 `false`）、缓存是否清理（恒 `false`）、注册表/系统策略是否修改（恒 `false`）、是否请求 `--output`、`diagnostic_never_invokes_clean_cache: true` |
-| `input` | object | `{crash_days, incident_at, extra_log_path_supplied, symptom_hint_supplied, symptom?, deep_enabled, deep_seconds, lang, official_snapshot_supplied, summary_requested}`；`official_snapshot_supplied` 表示本次是否传了有效 `--official-snapshot`；**用户 `--symptom-hint` 原文绝不写入 JSON 或报告** |
+| `input` | object | `crash_days`、`incident_at`、`extra_log_path_supplied`、`symptom_hint_supplied`、`system_stop`、`deep_enabled`、`deep_seconds`、`lang` 和 `official_snapshot_supplied`。不写入症状原文，摘要导出意愿放在 `write_policy.summary_requested` |
+| `monitoring[]` | array | 有监测请求时提供。按来源独立展示，文件名、原始行和截图不进入字段。系统异常时限时采样可跳过 |
+| `performance_goal` | object | 可选 `resolution`（宽、高组成的数组）及 `target_fps`。未知项为 null |
+| `reference_review` | object | `sources[]`、`topics[]`、`game_version`、`version_mismatch`、`baseline_review_due`。厂商资料与社区线索仅供复核，详见 `references/official_verification.md` |
+| `test_info` / `comparison` / `prior_rounds` | object / object / array | 本轮复测、与上次对比及有序历史。均为可选项 |
 | `game_discovery` | object | `{found, source, install_dir, x6game_dir, steam_libraries[], notes[]}`；脱敏后路径显示为 `<GAME_ROOT>` 或 `<STEAM_LIB_n>` |
 | `system` | object | `{os_caption, os_version, os_build, os_architecture, total_ram_gb, free_ram_gb, pagefile}` |
 | `gpu` | object | `{adapters[], physical_adapter_count, virtual_adapter_count, has_discrete_gpu, has_integrated_gpu, only_integrated, has_basic_display_only, user_gpu_preference}` |
@@ -59,7 +63,7 @@
 
 #### 本次判断与授权清单
 
-- `analysis` 含 `cause`、`confidence`（high / medium / low）、`basis[]`、`factors[]`、`limitations[]`、`direction`、`incident_at`、`status`（likely / historical / insufficient / observed）、`dimension`、`rule_ids[]` 和 `scope`。后两项限定能用于本次处理的实际报错、适配器和显存样本。用户提供的时间存于 `input.incident_at`。
+- `analysis` 含 `cause`、`confidence`（high / medium / low）、`basis[]`、`factors[]`、`limitations[]`、`direction`、`incident_at`、`status`（likely / historical / insufficient / observed / reported）、`dimension`、`rule_ids[]` 和 `scope`。后两项限定能用于本次处理的实际报错、适配器和显存样本。`reported` 表示根据玩家反馈暂未复现，不能由此判定问题已修复。用户提供的时间存于 `input.incident_at`。
 - `crash_evidence.incident_records[]` 保留各来源事件的时间与对应规则。专业模式全窗口分类和单次故障可能不同。直接签名优先于全局评分。
 - `repair_plan.v2` 含 `purpose`（`diagnosis`、`cache_clean`、`cache_restore`、`quality`）、`plan_id`、`status`、`agent[]`、`manual[]`、`approval_prompt`、`approval_example`。条目包括 `code`、`id`、`title`、`kind`、`why`、`steps[]`、`impact`、`risk`、`verify[]`、`rollback[]`、`manual_reason`、`status`、`result`。无支持证据时可为空。A/U 编号仅在所示清单内有效。`context_id`、`state_id` 只能辅助校验本轮状态，不能从报告中恢复授权。旧版仅供查阅。真实改变缓存文件时在结果项标记 `files_changed=true`。
 - 复核或结果版可附 `follow_up`（`summary`、`next_step`）。初始诊断的 `write_policy` 始终描述采集阶段。执行进度由当前对话管理，仅把实际结论写到相应 A 编号下。不能从导入文件恢复授权。
@@ -179,7 +183,7 @@
 
 ## 二、缓存清理命令 `scripts/clean_cache.py`（M1 独立 CLI）
 
-清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.6.1"`。
+清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.7.0"`。
 
 ### 1. 子命令与参数契约
 - `plan`：`--groups`（`DirectX,NVIDIA,AMD,Intel` 逗号子集，默认全部）。三个子命令均支持 `--format`（默认 `markdown` 或 `json`），可用 `--output` 导出脱敏 Markdown、`--force` 确认覆盖。仅本机调试 JSON 且不导出才可用 `--no-redact`。预览只读扫描，输出 `CLEAN-` 确认令牌。
@@ -205,15 +209,24 @@
 - 报告中的 `GB` 与 `free_gb` / `total_gb` / `min_recommended_free_gb` 统一按 `1 GB = 1024³` 字节（GiB）计算；MB 按 `1024²` 字节计算。
 - 脱敏器保护：用户名、`C:\Users\<name>` 非 ASCII 段、计算机名、邮箱、32 位 hex ID、SteamID64、SID、正文独立 GUID、IP/MAC、PNP 实例序列替换为 `<...>` 占位；**4 段驱动版本号与 `https://` 官方 URL 完整保留**。验收报告不含本机真实用户名。
 
+## 性能与监测记录
+
+- `triage.branch=performance` 代表掉帧或卡顿。`triage.scenario` 独立记录场景。`triage.performance_pattern` 可为 `steady`、`spikes`、`later`、`first`、`unspecified`。不能从历史闪退签名推断本次帧率下降。
+- 每个 `monitoring` 元素含 `source`、`start_utc`、`duration_s`（相对时钟末值）、`sample_count`、`skipped`、`warnings[]`、`metrics` 和 `frames`。有效记录附 `first_s`、`aligned_pairs`。来源可为 `windows`、`table`、`hwinfo`、`presentmon`、`gamepp`、`heybox`、`other`。Windows 还给出 `requested_s`。无可用计数器时返回零样本，不能将缺失读数补为零。
+- `metrics` 按指标存 `count/min/max/avg`，样本充分时有 `delta`。`frames` 分列 `display/application/present/cpu/generated`，包含 `count/avg_fps/low_1/p95_ms/p99_ms/max_ms/long_count/long_limit_ms`。无法计算时指标为 null。`points` 为最多 96 个 `[相对秒数, 数值]`，只用于绘图。统计按完整有效样本计算。
+- 可对齐的导入记录另有 `window`，含 `at_utc`、`seconds`、`before`、`after`，后两者含对应时段的指标和显示帧统计。`analysis.scope.trace_offsets` 给出每份记录的故障标记相对秒数，无法匹配时为 null。`scene_check` 为场景提示，`performance_step` 为下一步方向。算法和单位见 `references/performance.md`。
+
 ## 独立咨询、缓存和跨次对比
 
 | 入口 | 数据与边界 |
 |---|---|
 | `scripts.quality_advice.quality_delivery` | `quality.v1`，`mode=quality`。`input` 含目标、分辨率、帧率、显存，`quality_advice` 含 `goal`、`settings` 和 `ray_tracing`。只有手动项。默认对话回复，按需导出 HTML |
 | `scripts.report_decision.cache_delivery` | `cache_task.v1`，`mode=cache`。只生成清理或恢复清单，不探测设备或访问缓存。实际预览、清理与恢复使用 `m1.clean.v1` |
-| `prepare_delivery` | `observations` 可含 `monitor`、`stability`、`software`。`test` 转成规范化 `test_info`。`previous` 只用于生成 `comparison`，绝不合并原始报告、指令或授权 |
-| `result_delivery` | 同一方案原编号下的结果，清除之前的复测结论，可重新传入 `test` 和 `previous`。`comparison` 含 `summary`、`details[]`、`limitations[]` 和 `comparable` |
-| `export_summary` / `load_summary` | `diagnosis_summary.v1` 严格校验 `diagnosed_at`、`incident_at`、`branch`、`device`、`signals`、`budget`、`monitor`、`checks`、`test` 和 `system_stop`。只接受已知枚举、数值和规范化时间及型号。无自由文本、路径、日志、凭据或授权。文件上限 32 KB，逐次选择保存，禁止覆盖 |
+| `prepare_delivery` | `observations` 可含 `monitor`、`stability`、`software`。`monitor_samples` 接受同一来源 1–300 组带时区读数。`test` 转成规范化 `test_info`。`previous` 只接收脱敏摘要，用于对比和筛选新的建议 |
+| `monitor_delivery` | 本轮唯一的 `monitor_check` 经批准并进入运行状态后才可调用，直接返回原编号的监测结果 |
+| `retest_delivery` | `mode=feedback`，同一对话中只有新反馈时使用，传入上轮报告和实际 `test`，其中 `test_at` 须晚于上次诊断且不晚于当前时间，`outcome` 须为实际复测结果。不重新采集或继承上轮操作 |
+| `result_delivery` | 同一方案原编号下的结果，清除之前的复测结论，可重新传入 `test` 和 `previous`。`comparison` 含 `summary`、`details[]`、`limitations[]`、`rounds[]` 和 `comparable` |
+| `export_summary` / `load_summary` | `diagnosis_summary.v2` 使用 `diagnosed_at`、`incident_at`、`branch`、`device`、`signals`、`budget`、`monitor`、`performance`、`checks`、`test`、`system_stop`。`history[]` 最多 9 个严格递增的更早轮次，不嵌套。合计保留首次和最近 9 轮。只接受已知枚举、数值及规范化时间和型号。无自由文本、路径、日志、凭据或授权。每份最多 32 KB，逐次选择保存，禁止覆盖 |
 
 常用参数和示例见 `references/player_guidance.md`。只有当前对话新展示的 v2 清单可以接受独立的“执行 A1”“执行 A1、A3”或“执行全部 A 项”。按当前有效编号核对。缓存实际写入需另行核实目标和备份，再按 `confirmation_prompt` 确认。操作规则见 `references/m4_actions.md`。
 
@@ -223,6 +236,13 @@
 |---|---|
 | `--quality-goal` | `visuals` / `smooth` / `balanced`。分辨率、目标帧率与独立显存容量可省略，禁止与故障排查参数混用 |
 | `--summary-out` / `--compare-with` | 前者仅在本次明确要求保存时写入新 JSON，后者仅读指定摘要。复测参数见 `references/player_guidance.md` |
+| `--scenario` / `--game-version` | 场景枚举与玩家确认的游戏版本。详见 `references/player_guidance.md` |
+| `--test-at` / `--test-minutes` / `--test-runs` | 复测开始时间（含时区）、时长 1–10080 分钟、次数 1–500 |
+| `--test-result` / `--changes` / `--same-scene` | 玩家反馈、逗号分隔的实际改动、明确同一场景 |
+| `--resolution` / `--target-fps` / `--vram-mb` | 前两项用于性能诊断或独立画质咨询，显存参数仅用于独立咨询 |
+| `--monitor-seconds [秒]` | 主动限时采样 2–600 秒，指定开关但无数值时为 120。与 `--deep` 互斥 |
+| `--monitor-file` | 单次 1–3 份指定的 CSV 或 JSON，每份使用一次开关。监测需分诊和脱敏，不能用于独立咨询 |
+| `--monitor-start` / `--monitor-offset` / `--monitor-gpu-index` | 分别用于相对时钟起点、本地时间 UTC 偏移、同名显卡列序号（从 1 开始）。仅搭配导入 |
 | `--official-snapshot <路径>` | 传入上文快照，避开受保护目录 |
 | `--game-path <目录>` | 可选已知安装根；须已存在、非链接、不含反作弊段 |
 | `--format <格式>` / `--lang <语言>` | `markdown`（默认）/`json`/`html`；`zh-CN`（默认）或 `en`（日志原文不翻译） |
@@ -230,6 +250,6 @@
 | `--no-triage` / `--emit-actions` | 关闭自适应分诊，按固定流水线取证。仅需原始候选、重启说明与客服草稿时加 `--emit-actions`，两类方案默认提供 |
 | `--deep` / `--deep-seconds <秒>` | 短时只读 CIM 性能采样（1–15 秒） |
 | `--output <文件>` / `--force` | 导出须父目录已存在且不在游戏/缓存/Windows/反作弊路径内；覆盖已有文件需用户同意才加 `--force` |
-| `--incident-at <时间>` | 可选本次闪退时间，ISO 8601 带时区。未提供时定位最近能关联到本游戏的故障 |
+| `--incident-at <时间>` | 异常时间，ISO 8601 带时区。未提供时，闪退诊断定位可关联的最近游戏异常，性能诊断不借用旧闪退时刻 |
 | `--crash-days <天数>` / `--log-path <目录>` | 事件窗口 1–90 天（默认 7）；可选额外只读日志目录 |
 | `--symptom-hint <简述>` / `--no-redact` | 单行提示（1–200 字，原文不入报告）；`--no-redact` 默认禁用（仅限本机调试 JSON 且不落盘） |

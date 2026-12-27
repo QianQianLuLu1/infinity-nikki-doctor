@@ -153,6 +153,7 @@ def builtin_tier_source(tier_map: dict[str, Any]) -> dict[str, Any]:
         "title": "《无限暖暖》机型配置说明（内置官方基线）",
         "url": _clean_text(tier_map.get("baseline_source_url") or "https://infinitynikki.nuanpaper.com/news/1173", 300),
         "published_at": _clean_text(tier_map.get("baseline_published_at") or "2026-11-25", 20),
+        "reviewed_on": _valid_date_str(tier_map.get("baseline_reviewed_on")),
         "applicable_version": _clean_text(tier_map.get("baseline_applicable_version") or "3.0", 40),
         "retrieved_at": None,
         "origin": "builtin_baseline",
@@ -271,6 +272,7 @@ def build_official_verification(
     snapshot_data: dict[str, Any] | None,
     tier_map: dict[str, Any] | None = None,
     generated_at: str | None = None,
+    *, player_version: str | None = None,
 ) -> dict[str, Any]:
     """Validate and build the official_verification report block (pure function)."""
     tmap = tier_map if isinstance(tier_map, dict) else {}
@@ -293,6 +295,9 @@ def build_official_verification(
     if data.get("retrieved_at") is not None and not retrieved:
         issues.append("快照顶层检索时间无效或晚于核验时间")
     sources = _normalize_sources(data.get("sources"), retrieved, checked, issues)
+    if checked and any((checked - _retrieved_time(row["retrieved_at"])).total_seconds() > 30 * 86400
+                       for row in sources):
+        issues.append("部分官方资料已超过 30 天未复核，请重新核对适用版本。")
     offline = status == "offline"
     offline_reason = (_clean_text(data.get("offline_reason"), 600) or "未填写具体离线原因") if offline else None
 
@@ -339,7 +344,12 @@ def build_official_verification(
             version = _version_number(source["applicable_version"])
             if not version:
                 issues.append("档位来源缺少适用版本号")
-            game_version = _version_number(observed)
+            snapshot_version = _version_number(observed)
+            game_version = player_version or snapshot_version
+            if (player_version and snapshot_version and player_version != snapshot_version
+                    and not player_version.startswith(snapshot_version + ".")
+                    and not snapshot_version.startswith(player_version + ".")):
+                issues.append("本次填写的游戏版本与快照不一致，请重新核对公告适用范围。")
             if version and game_version and game_version.split(".")[:2] != version.split(".")[:2]:
                 issues.append(f"记录的游戏版本 {game_version} 与配置公告适用版本 {version} 不一致，请核对适用范围")
             if status == "verified" and not issues:

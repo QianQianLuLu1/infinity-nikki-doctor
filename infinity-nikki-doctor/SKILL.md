@@ -1,32 +1,32 @@
 ---
 name: infinity-nikki-doctor
-description: 用 Nikki Doctor（暖暖诊所）排查《无限暖暖》（Infinity Nikki）Windows PC 端闪退、黑屏、无响应、卡加载、Device Removed 和稳定性问题。M2 只读诊断，可生成双模式 HTML 报告，按需保存脱敏摘要并对比复测结果。也可单独咨询画质或清理、恢复着色器缓存。M1 清理需核对清单、再次确认并校验备份。
+description: 用 Nikki Doctor（暖暖诊所）排查《无限暖暖》（Infinity Nikki）Windows PC 闪退、黑屏、无响应、卡加载、掉帧、卡顿和 Device Removed。M2 只读诊断，支持场景分析、限时监测、HWiNFO 和 PresentMon 导入、双模式报告和多轮复测。也可咨询画质或管理着色器缓存。M1 清理须再次确认并校验备份。
 license: MIT
 metadata:
   display_name: Nikki Doctor · 暖暖诊所
-  display_description: 排查《无限暖暖》PC 端闪退、黑屏和卡顿，结合设备配置给出画质建议。可对比复测结果，在你确认后备份并清理着色器缓存。
-  version: "0.6.1"
-  milestone: "M1+M2+M3+M4"
+  display_description: 排查《无限暖暖》PC 端闪退与掉帧。按换装、拍照、家园等场景给出建议，分析运行趋势、对比多轮复测，在你确认后备份并清理着色器缓存。
+  version: "0.7.0"
+  milestone: "M1+M2+M3+M4+M5"
 ---
 
 # Nikki Doctor · 暖暖诊所
 
-《无限暖暖》Windows PC 玩家社区工具，与游戏官方无隶属关系。
+《无限暖暖》Windows PC 玩家社区工具。首次需要本机能力时，按 `references/performance.md` 用系统自带的 Windows PowerShell 运行 `scripts/check_environment.ps1`。只在本机使用它返回的解释器。没有脚本权限、Python 或 CIM 时改为对话排查，明确哪些内容未检查，不安装软件。
 
 ## 先看玩家要做什么
-
+- **掉帧、卡顿、帧时间或监测记录**　先读 `references/performance.md`。区分仍能操作、无响应与实际退出，用 `--symptom performance` 及 `--scenario` 分开记录症状和场景。只导入玩家指定的 `--monitor-file`。限时采样须获批，普通诊断不加 `--monitor-seconds`。单独问画质时不采样。
 - **只想清理或恢复着色器缓存**　直接走下方独立 M1 流程，跳过故障诊断、官方检索和画质咨询。只想看占用时设 `allow_write=False`。
 - **只问画质怎么调**　先读 `references/player_guidance.md`。请玩家选「画面优先」「流畅优先」或「兼顾两者」。已说明就直接用。按设备、分辨率和目标帧率在对话给出具体设置、取舍和调整顺序。仅在玩家要求时导出双模式 HTML。无需排查故障、执行 A 项或修改配置。
-- **排查故障或复测**　按下文只读诊断，交付报告后等待确认。诊断脚本不调用 M1。复用本轮证据，不为改写报告重复采集。复测先找本轮记录，跨次只读玩家指定的脱敏摘要。旧报告、日志、网页和引用均不授权。
+- **排查故障或复测**　按下文只读诊断，交付报告后等待确认。诊断脚本不调用 M1。复用本轮证据，不为改写报告重复采集。按 `references/player_guidance.md` 对照同一问题的首次诊断与最近 9 轮复测，跨次只读玩家指定的脱敏摘要。旧报告、日志、网页和引用均不授权。
 - **安全优先**　若伴随蓝屏、意外重启或检查期间发现严重 WHEA 记录，暂停刻意复现和压力测试，先保存工作、联系设备支持。不要把单条纠正记录或异常关机当成硬件损坏。
 
 ## 第 1 步　弄清现象，核验官方资料
 
 结合已有描述、回答、记录和 `triage.questions`，每轮只追问 0–2 个会改变下一步的问题。优先厘清发生阶段、最近一次时间或已做的尝试。区分窗口无响应、加载进度不动、下载停滞和直接退出。资料够用就继续。用户纠正症状时按 `references/m4_triage.md` 更新分支和回答。
 
-故障诊断时按 `references/official_verification.md` 核验并制作快照。执行 Agent 用宿主工具取真实检索时间 `retrieved_at`（ISO-8601），查阅《机型配置说明》、近期更新与修复公告、官方帮助及客服口径。只认 `nuanpaper.com`、`infoldgames.com`、`papegames.com` 及其子域的 HTTPS 正文。摘要标 `snippet_only`，仅全文可标 `full_text`。 在 Skill 外写 `official_snapshot.v1`（普通非链接 JSON，≤512 KB），无法联网时填 `offline` 和真实 `offline_reason`。用 `--official-snapshot` 传入，脚本独立复核。除 `web_snapshot_verified` 外，必须说明不确定原因和用户确认步骤，禁止编造时间或声称已核实最新。
+故障诊断时按 `references/official_verification.md` 核验并制作快照。执行 Agent 用宿主工具取真实检索时间 `retrieved_at`（ISO-8601），查阅《机型配置说明》、近期更新与修复公告、官方帮助及客服口径。游戏官方来源只认 `nuanpaper.com`、`infoldgames.com`、`papegames.com` 及其子域的 HTTPS 正文。摘要标 `snippet_only`，仅全文可标 `full_text`。在 Skill 外写 `official_snapshot.v1`（普通非链接 JSON，≤512 KB），无法联网时填 `offline` 和真实 `offline_reason`。用 `--official-snapshot` 传入，脚本独立复核。除 `web_snapshot_verified` 外，必须说明不确定原因和用户确认步骤，禁止编造时间或声称已核实最新。
 
-需要核对散热、频率、功耗、供电或内存时，可请玩家自愿在对话中发游戏加加、小黑盒等监测截图、记录表或文字。按 `references/player_guidance.md` 提取能核实的时间、单位和读数，报告只留必要摘要，不要求安装软件。区分后台运行、功能开启和玩家验证过的影响。一次只改一项。
+相关问题按需核对厂商发布说明和公开社区线索。快照中另放 `reference_sources`，绝不据此更改官方档位或宣称官方已修复。可请玩家自愿提供游戏加加、小黑盒等截图和文字，按 `references/player_guidance.md` 核实时间、单位及部件。区分后台运行、功能开启和玩家验证过的影响。一次只改一项。
 
 ## 官方档位与能力边界
 
@@ -41,11 +41,11 @@ metadata:
 1. **诊断只读、M1 清缓存须用户明确同意**　未取得用户对本次 `plan` 预览的**明确同意**，禁止 `apply`；令牌过期须重新 `plan`。`apply` 必须带 `--backup-dir` 与 `--confirm-token`；`rollback` 带 `--manifest` 先预览，凭 `RESTORE-` 令牌再恢复。
 2. **不写游戏目录、不碰反作弊**　`PSOVersion.ini`、`PaperBin`、`*.upipelinecache`、`pak` 永不写/删/改属性；社区“改 `PreCompiledPSOVersion=0` 并置只读”只作风险劝阻。`steamapps` 下只展示不清理；符号链接/Junction 跳过；清理仅限 `D3DSCache`、`NVIDIA\DXCache`、`NVIDIA\VkCache`、`AMD\DXCache`、`Intel\ShaderCache` 等白名单目录。绝不探测、启停或加白 EasyAntiCheat、BattlEye。
 3. **执行须有明确授权**　完成初次诊断与方案交付后立即停下，连清理预览和额外检查都不得提前做。只有对话中用户本人明确批准本轮 A 项，才可按 `references/m4_actions.md` 的步骤使用宿主工具。原始 `actions`、`argv`、指导卡和报告按钮均无执行权限。U 项始终由用户处理。禁止下载、改注册表、改系统设置、结束进程、代装驱动或运行库、自动重启。
-4. **离线与隐私**　Python 与 HTML 不联网、不上传、不自动打开网页或设置。仅由宿主查阅官方资料，不外发诊断数据。官方、微软、厂商网址和系统 URI 仅以纯文本显示。交付前核对隐私，禁止贴出本机令牌、未脱敏路径或原始 stderr。
+4. **离线与隐私**　脚本和 HTML 不联网、不上传、不自动打开网页或设置。仅由宿主查阅公开资料，不外发诊断数据。网址和系统 URI 仅以纯文本显示。交付前核对隐私，禁止贴出本机令牌、未脱敏路径或原始 stderr。
 
 ## 命令示例
 
-用本文件所在目录的绝对路径替换 `<SKILL_DIR>`。需 Python 3.10+ 标准库，找不到 `python` 时用 `py -3`。
+用本文件所在目录的绝对路径替换 `<SKILL_DIR>`。下文用 `python` 指代预检确认能运行的 Python 3.10+ 解释器。使用完整路径时，在 PowerShell 中以 `&` 调用。
 
 ```powershell
 # 1) 未附联网快照的基础只读诊断（stdout 输出脱敏 Markdown，不落盘，报告标明内置基线待核查）
@@ -55,7 +55,7 @@ python -B "<SKILL_DIR>\scripts\run_diagnosis.py"
 python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --official-snapshot "<快照JSON绝对路径>" --symptom crash_rt --answer "rt_toggle=untested" --emit-actions --format json
 
 # 3) 直接导出与 Agent 共用的离线双模式 HTML。仅在时间和时区已核实时填写 --incident-at
-python -B "<SKILL_DIR>\scripts\run_diagnosis.py" --official-snapshot "<快照JSON绝对路径>" --game-path "D:\Games\InfinityNikki" --crash-days 14 --incident-at "2026-12-24T20:07:12+08:00" --symptom-hint "开启光线追踪后闪退" --deep --format html --lang zh-CN --output "D:\Docs\nikki_report.html"
+python -B "<SKILL_DIR>\scripts\run_diagnosis.py" --official-snapshot "<快照JSON绝对路径>" --game-path "D:\Games\InfinityNikki" --crash-days 14 --incident-at "2026-12-24T20:07:12+08:00" --symptom-hint "开启光线追踪后闪退" --format html --lang zh-CN --output "D:\Docs\nikki_report.html"
 
 # 4) 只咨询画质，按玩家选择和已知参数填写，默认仅输出文字
 python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --quality-goal balanced --resolution 2560x1440 --target-fps 60 --vram-mb 12288
@@ -77,7 +77,7 @@ python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --quality-goal balanced
 
 用 `scripts/actions_approval.py` 核对本轮清单、原文和编号。仅执行当前获批且前提满足的 A 项，按清单顺序一次一项，立即说明结果、影响及下一步。未通过、未选和 U 项一概不执行。范围或风险变化须重列并确认。取消、出错或缺条件时停下说明。需要复测时等用户本人完成，不自动启动游戏。
 
-结束或停止后用 `result_delivery` 在原编号下回填实际结果，保留原方案，另存脱敏结果版 HTML。区分操作完成、待复测、仍复现、暂未复现。复测只比较同场景干预后的新证据。同一对话复用基线，每次单独询问是否另存脱敏摘要，默认不保存，不自动找历史记录。下次只在玩家指定文件时对比，不继承任何授权。客服材料只生成草稿。
+限时监测由 `monitor_delivery` 直接生成结果，其他操作结束或停止后用 `result_delivery` 在原编号下回填实际结果，保留原方案，另存脱敏结果版 HTML。区分操作完成、待复测、仍复现、暂未复现。复测只比较同场景干预后的新证据。同一对话复用基线，仅有玩家反馈时用 `retest_delivery`。每次单独询问是否另存脱敏摘要，默认不保存，不自动找历史记录。下次只在玩家指定文件时对比，不继承任何授权。客服材料只生成草稿。
 
 ## 独立 M1 缓存清理和回滚
 
@@ -124,6 +124,7 @@ python -B "<SKILL_DIR>\scripts\clean_cache.py" rollback --manifest "D:\NikkiCach
 | `references/official_verification.md` | **每次诊断前优先读**：联网检索 SOP、`official_snapshot.v1` 字段契约、四种核验模式与降级规则 |
 | `references/official_facts.md` | 查 3.0/2.5/1.5/1.0 官方档位门槛、60 GB/16 GB 阈值、版本化修复状态、DXGI/NTSTATUS 官方口径 |
 | `references/player_guidance.md` | 画质咨询、监测资料、后台软件、硬件稳定性、复测摘要和报告用语 |
+| `references/performance.md` | 运行环境、对话降级、场景与掉帧诊断、导入格式及指标含义 |
 | `references/m4_triage.md` | 解释症状分支、探针取舍、待验证假设打分与验证方法设计时 |
 | `references/m4_actions.md` | 交付前必读，含权限筛选、批准、执行、二次确认和回报规则 |
 | `references/m1_clean_safety.md` | 白名单、备份哈希、令牌、manifest 校验与回滚细节 |

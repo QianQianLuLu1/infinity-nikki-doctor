@@ -4,17 +4,17 @@
 
 > 让每一位搭配师，都能安心探索奇迹大陆。
 
-暖暖诊所是一款为《无限暖暖》Windows 玩家设计的非官方 AI Skill。它能帮你排查闪退、黑屏和无响应，按设备推荐画质，管理着色器缓存，还能对比两次测试的结果。
+暖暖诊所是一款面向《无限暖暖》Windows 玩家的非官方 AI Skill。它能帮你区分闪退、黑屏、无响应、加载停滞和掉帧，结合换装、拍照、家园等场景给出下一步建议。你也可以单独咨询画质、查看着色器缓存，或对比多轮复测。
 
-**[下载 Nikki Doctor v0.6.1 安装包（ZIP）](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/infinity-nikki-doctor-0.6.1.zip)**
+**当前源码为 v0.7.0，尚未发布到 GitHub。** 使用本地生成的 `infinity-nikki-doctor-0.7.0.zip`，或按[构建说明](CONTRIBUTING.md)打包。上传平台要求双语信息时选 `-marketplace.zip`。两个包的诊断能力相同。
 
-[版本说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1) · [SHA-256 校验值](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/SHA256SUMS.txt) · [22 份样例报告](evidence/quality-review/README.md)
+[v0.7.0 变更](CHANGELOG.md) · [27 份模拟报告](evidence/quality-review/README.md) · [上一公开版 v0.6.1](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1)
 
 ## 安装与第一次使用
 
-请在玩游戏的 **Windows 电脑**上使用。脚本需要 Python 3.10 或更高版本、Windows PowerShell 和 CIM，无需安装第三方 Python 包。想在对话里使用，请选择支持本地 Skill、能在这台电脑上运行脚本的 AI 助手。
+在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会检查运行环境，不安装软件。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
 
-1. 下载上方的 `infinity-nikki-doctor-0.6.1.zip`。在发布页下载时，选择同名附件，跳过 GitHub 自动生成的 `Source code`。
+1. 准备好本地 v0.7.0 安装包。若使用上一公开版，下载该发布页中同版本的 Skill ZIP。下文新增的监测、场景及多轮复测功能需要 v0.7.0。
 2. 如果助手支持导入 Skill ZIP，直接导入。手动安装时，把解压出的 `infinity-nikki-doctor` 文件夹整体放进助手的技能目录。打开这个文件夹就应该能看到 [SKILL.md](infinity-nikki-doctor/SKILL.md)、`scripts`、`assets` 和 `references`。
 3. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
 
@@ -25,14 +25,20 @@
 <details>
 <summary>如何校验安装包，或检查 Python 是否可用？</summary>
 
-在 ZIP 所在文件夹打开 PowerShell，运行下面两行。第一行显示的版本号应为 3.10 或以上。第二行的哈希值应与 [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/SHA256SUMS.txt) 中该 ZIP 对应的值一致，大小写不影响比对。如不一致，请暂停安装，重新从发布页下载。
+在安装包所在文件夹打开 PowerShell。核对 ZIP 的 SHA-256 是否与同版本 `SHA256SUMS-0.7.0.txt` 中对应条目一致。下面以通用版为例。
 
 ```powershell
-python --version
-Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
+Get-Content -LiteralPath '.\SHA256SUMS-0.7.0.txt'
+Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.7.0.zip' -Algorithm SHA256
 ```
 
-如果 Windows 找不到 `python`，可以试试 `py -3 --version`。确认版本后，下文命令中的 `python` 也可以换成 `py -3`。
+解压后，在 `infinity-nikki-doctor` 目录运行以下预检。`mode` 为 `local` 时可运行本机脚本。`conversation` 表示改用对话排查。若系统策略阻止运行，请保留当前策略。输出中的解释器路径只供本机使用。
+
+```powershell
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
+```
+
+下文用 `python` 代表预检通过的解释器。如果它不在 PATH 中，可在 PowerShell 中用 `& "解释器的完整路径"` 替换 `python`。
 
 </details>
 
@@ -41,17 +47,26 @@ Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
 | 你想做什么 | 试着这样说 | 你会得到什么 |
 | --- | --- | --- |
 | 排查闪退或卡住 | 昨天换装时窗口无响应，五分钟后恢复了，能查到原因吗？ | 区分闪退、黑屏、无响应和加载停滞，列出当时的记录和还缺的线索。 |
+| 看掉帧和卡顿 | 进家园摆家具后还能操作，但经常从 60 帧掉到 40 帧。我有 HWiNFO 和 PresentMon 表格。 | 分开看负载和逐帧数据，标出可对齐的异常时刻，优先给一项可恢复的验证建议。 |
 | 调整画质 | 我用 2560×1440 的显示器，想保留裙子的纹理，也想尽量跑到 60 帧。 | 按设备和目标给出具体设置，说明先调哪一项、会影响哪些细节。 |
 | 管理着色器缓存 | 只看 DirectX 着色器缓存占了多少空间，先别清理。 | 查看文件数量和大小。需要清理或从备份恢复时，可以再单独提出。 |
-| 对比复测结果 | 对比我选的上次摘要。关掉悬浮窗后，同一个传送点试了三次，半小时没再闪退。 | 对照两次的场景、版本、改动和新记录，说明问题是否再次出现，以及还需要观察什么。 |
+| 对比复测结果 | 对比我选的上次摘要。关掉悬浮窗后，同一个传送点试了三次，半小时没再闪退。 | 对照各轮的场景、版本、改动和新记录，说明问题是否再次出现，以及还需要观察什么。 |
 
 ## 看一份诊断报告
 
 **普通模式**先讲原因、依据和不确定的地方，再列出 AI 可以帮你做的事和需要你操作的步骤。切换到**专业模式**，可以核对时间线、错误码、设备信息和日志摘录。
 
-[浏览 22 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟数据。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
+[浏览 27 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟数据。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
+
+### 看懂运行趋势
+
+- [家园掉帧样例](evidence/quality-review/performance.html)展示帧率和显卡负载。红色虚线标明可对应的故障时刻。前后各 30 秒分开解释，无法对应的读数只作背景。
+- [英文逐帧样例](evidence/quality-review/frames-en.html)展示显示帧、应用帧间隔、1% Low 和长帧。Windows 自带采样只看系统负载，实际帧时间、温度和功耗需要已有的外部记录。无需另装监测软件。
+- 仅导入你指定的本地 CSV 或 JSON。也可在对话里提供隐去个人信息的截图和文字。助手按需查阅游戏公告、显卡厂商发布说明和公开社区反馈，并分开标注来源、时间、版本和不确定性。
 
 ## 哪些操作需要我确认？
+
+- **限时监测默认关闭。** 查看[监测授权样例](evidence/quality-review/monitor.html)。在对话中确认本轮检查后，助手才会观察约 120 秒系统负载。你可以取消。
 
 - **A 项由 AI 协助。** 核对本轮清单后，在当前对话单独发送 `执行 A1`、`执行 A1、A3` 或 `执行全部 A 项`，以实际编号为准。报告里的按钮只复制确认语。你可以随时叫停，旧报告里的授权不会沿用。
 - **U 项由你操作。** 游戏内调整画质、退出程序、校验资源和进游戏复测等都由你完成。暖暖诊所不会改写游戏文件或注册表、接触反作弊组件、代装驱动或重启电脑。
@@ -67,7 +82,7 @@ Python 脚本和 HTML 报告都不联网，也不会自动提交客服工单。A
 
 **下一次还能接着查吗？**
 
-可以。暖暖诊所默认不保存供下次使用的摘要。希望下次对比时，告诉助手“这次请另存一份脱敏摘要”。摘要只保留设备型号、版本、时间、必要读数、错误类别和复测信息等，不含原始日志、图片、路径或操作授权。下一次由你指定这份 JSON 文件。
+可以。暖暖诊所默认不保存供下次使用的摘要。希望下次对比时，告诉助手“这次请另存一份脱敏摘要”。摘要只保留设备型号、版本、时间、必要读数、错误类别和复测信息等，不含原始日志、图片、路径或操作授权。下一次由你指定这份 JSON 文件。同一问题最多保留首次诊断和最近 9 轮复测，旧版摘要仍能读取。[查看多轮复测示例](evidence/quality-review/retests.html)。
 
 **能保证找到原因或稳定在 60 帧吗？**
 
@@ -104,7 +119,18 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom crash_in_play --scenario 
 示例假设你关闭了悬浮窗，在同一场景测试一次，30 分钟内没有再次闪退。请填写实际的开始时间和时区。若仍有闪退，改用 `--test-result recurred`。只有确认场景相同时才保留 `--same-scene`。
 
 ```powershell
-python -X utf8 -B .\scripts\run_diagnosis.py --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at "2026-12-25T20:00:00+08:00" --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
+python -X utf8 -B .\scripts\run_diagnosis.py --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at "2026-12-25T20:00:00+08:00" --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
+```
+
+若要把本轮也留给下次，可加 `--summary-out "$HOME\nikki-second.json"`。不加就不保存摘要。
+
+**5. 导入已有监测记录或主动开启限时监测**
+
+下面两条按需选择。第一条把路径替换成你自己的记录。第二条主动开始采样，允许 2–600 秒，按 Ctrl+C 可以停止。格式、时间对齐与隐私限制见[监测说明](infinity-nikki-doctor/references/performance.md)。
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario photo --target-fps 60 --monitor-file "$HOME\frames.csv" --format html --output "$HOME\nikki-photo.html"
+python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario home --monitor-seconds 120 --format html --output "$HOME\nikki-home.html"
 ```
 
 默认输出脱敏 Markdown。`--format json` 输出结构化结果，`--lang en` 切换报告界面语言，原始引文保留原文。已知故障时间时可加 `--incident-at` 并注明时区。更多参数见 `python -B .\scripts\run_diagnosis.py --help` 和 [JSON 字段说明](infinity-nikki-doctor/references/schema.md)。

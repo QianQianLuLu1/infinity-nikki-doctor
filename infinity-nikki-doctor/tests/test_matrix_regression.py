@@ -233,12 +233,12 @@ class TestPathAndEnvMatrix(unittest.TestCase):
 
             # Normalize via resolve() paths so comparisons reflect real Windows path canonicalization.
             resolved_lib = lib.resolve()
-            drive_upper = str(resolved_lib).upper()  # uppercases whole path -> mixed-case duplicate test
+            escaped_upper = str(resolved_lib).upper().replace("\\", "\\\\")
             fwd_slash = str(resolved_lib).replace("\\", "/")
             vdf = (
                 '"libraryfolders"\n{\n'
-                f'\t"1"\n\t{{\n\t\t"path"\t\t"{str(resolved_lib).replace(chr(92), chr(92)*2)}"\n\t}}\n'
-                f'\t"2"\n\t{{\n\t\t"path"\t\t"{fwd_slash.replace("/", "\\")}"\n\t}}\n'
+                f'\t"1"\n\t{{\n\t\t"path"\t\t"{escaped_upper}"\n\t}}\n'
+                f'\t"2"\n\t{{\n\t\t"path"\t\t"{resolved_lib}"\n\t}}\n'
                 "}\n"
             )
             (lib / "steamapps" / "libraryfolders.vdf").write_text(vdf, encoding="utf-8")

@@ -33,6 +33,7 @@ row = next(item for item in plan["agent"] if item["status"] == "running")
 
 | operation | 宿主动作与完成条件 |
 |---|---|
+| `monitor_check` | 仅在本轮清单单列这项检查、玩家已准备好并明确批准后，按下方流程观察 120 秒系统负载。若出现系统严重异常就停止，不启动游戏或其他工具 |
 | `deep_check` | 仅调用 `scripts.collect_deep_sampler.collect_deep_profile(5)`，据实际计数器回报当前余量、换页和 GPU 峰值。无读数记为未完成。当前采样不能还原崩溃现场 |
 | `diagnostics_compare` | 收到本次故障的时间、时区和现象或玩家复测记录后，按原渠道与选项重新只读诊断，传入对应时间。只有本次故障时间时可核对历史记录，不能声称已复测。按分诊规范对齐前后记录，不再执行新报告提出的操作 |
 | `sfc_verify` | 已拥有管理员权限且系统 DLL 检查有依据时，宿主只使用 Windows 系统目录的 `sfc.exe /verifyonly`。不提权，不替换为修复参数。核对真实退出结果 |
@@ -40,6 +41,20 @@ row = next(item for item in plan["agent"] if item["status"] == "running")
 | `cache_apply` / `cache_restore` | 只有第二次确认成功并满足 M1 全部条件后才可执行对应的写操作。禁止自行改删任何文件 |
 
 普通检查结束后调用 `plan = gate.record_result(plan, row["code"], status, summary, **scope)`。使用 succeeded、failed、blocked 或 cancelled，summary 为实际脱敏短句。检查成功不等于闪退已修复。用户取消后调用 `plan = gate.stop_plan(plan, **scope)`，已完成部分不撤销。在 active 状态才可继续取下一项。复测等待期间不视为失败、不伪造结果。
+
+### 限时监测
+
+先读 `references/performance.md`。普通诊断可导入玩家指定的记录。需要新采样时，列明时长、能读取的指标和取消方式。收到本轮的“执行 A1”后按上文调用 `gate.approve_plan` 与 `gate.start_next`，编号以当次清单为准。只有 `row["operation"] == "monitor_check"` 时走此分支。
+
+```python
+from scripts.report_decision import monitor_delivery
+from scripts.report_writer import export_delivery
+
+result = monitor_delivery(report, plan, current_plan_id=scope["current_plan_id"])
+export_delivery(result, new_html_path, game_root=game_root, steam_libraries=steam_libraries)
+```
+
+`monitor_delivery` 会检查本轮编号、原方案、运行状态和系统异常，再调用 Windows 计数器，并在原编号下回报样本数或失败。它已调用 `record_result` 及 `result_delivery`，本轮到此结束。不要再次调用、继续使用传入的旧 `plan` 或自动重试。未获批准、当前方案已变或玩家取消时不启动采样。运行中被中断则如实回报中止，不能把空数据当作低负载。
 
 ### 缓存清理和恢复的二次确认
 

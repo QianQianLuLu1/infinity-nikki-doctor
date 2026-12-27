@@ -168,7 +168,7 @@ def validate_output_target(
         raise ValidationError("--output 不能包含控制字符")
 
     candidate = Path(raw).expanduser()
-    if fmt == "summary":
+    if fmt in ("summary", "monitor"):
         if (is_protected_path(candidate)[0] or str(candidate).startswith(("\\\\", "//"))
                 or any(":" in part for part in candidate.parts if part != candidate.anchor)
                 or ".." in candidate.parts):
@@ -178,6 +178,10 @@ def validate_output_target(
         if candidate.is_symlink() or (candidate.exists() and is_reparse_or_link(candidate)):
             raise ValidationError("摘要不能使用链接或重解析点")
     expected_suffix = OUTPUT_SUFFIX_BY_FORMAT.get(fmt, ".md")
+    if fmt == "monitor" and candidate.suffix.lower() in {".csv", ".json"}:
+        expected_suffix = candidate.suffix.lower()
+    elif fmt == "monitor":
+        raise ValidationError("请选择 CSV 或 JSON 监测记录")
     if candidate.suffix.lower() != expected_suffix:
         raise ValidationError(f"--format {fmt} 时 --output 文件后缀必须是 {expected_suffix}")
 
@@ -364,6 +368,7 @@ SYMPTOM_CHOICES = (
     "gpu_timeout",
     "app_hang",
     "loading_stall",
+    "performance",
     "unknown",
 )
 

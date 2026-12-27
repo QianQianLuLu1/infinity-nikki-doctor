@@ -21,6 +21,7 @@ class ApprovalError(ValueError):
 
 
 _OPERATIONS = {
+    "monitor_check": "monitor_check",
     "deep_check": "deep_check", "diagnostics_compare": "diagnostics_compare",
     "sfc_scan": "sfc_verify", "cache_clean": "cache_preview", "cache_restore": "restore_preview",
 }
@@ -133,6 +134,16 @@ def start_next(plan, *, current_plan_id, retest_ready=False):
     _require(not row.get("requires_retest") or retest_ready is True, "Wait for the player's retest first")
     row.update(status="running", operation=_OPERATIONS[row["id"]])
     return _seal(out)
+
+
+def active_monitor(plan, *, presented, current_plan_id):
+    """A standalone observation cannot be mixed with pending fixes or a different duration."""
+    _copy(presented, current_plan_id, "pending")
+    running = _copy(plan, current_plan_id, "active")
+    row = _current(running, "running")
+    _require(len(running["agent"]) == 1 and row["id"] == row["operation"] == "monitor_check"
+             and row.get("seconds") == 120, "Present the timed monitoring action first")
+    return row
 
 
 def _safe_text(text):

@@ -3,6 +3,7 @@
   "evidence_level": "官方配置门槛 + 技术推断（显存上限与参考子项估算）",
   "baseline_source_url": "https://infinitynikki.nuanpaper.com/news/1173",
   "baseline_published_at": "2026-11-25",
+  "baseline_reviewed_on": "2026-12-27",
   "baseline_applicable_version": "3.0",
   "source_note": "官方门槛和版本取自本次生效的配置表。未列名型号的定位比较、显存估算和画质子项映射属于技术推断。",
   "tiers": [

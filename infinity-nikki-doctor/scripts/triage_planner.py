@@ -20,6 +20,7 @@ from scripts.triage_evidence import build_evidence_flags, eligible_actions
 from scripts.triage_hypothesis import score_hypotheses, top_hypothesis
 from scripts.triage_questionnaire import MAX_QUESTIONS, after_update, decide_branch, pick_questions, system_incident
 from scripts.triage_symptom_branches import ALL_PROBES, branch_meta
+from scripts.scene_guidance import infer_scene, performance_pattern
 
 _DEFERRED_PROBES_BY_FLAG = {
     "whea": "crash_events_query", "tdr_4101": "crash_events_query",
@@ -34,9 +35,10 @@ def plan(
     hint: str | None,
     answers: dict[str, str] | None,
     deep_enabled: bool,
+    scenario: str | None = None,
 ) -> dict[str, Any]:
     """Phase 1: choose the branch and the probe set (runs before any collection)."""
-    branch, source, matched_keywords = decide_branch(symptom, hint, answers)
+    branch, source, matched_keywords = decide_branch(symptom, hint, answers, scenario)
     meta = branch_meta(branch)
 
     skip = set(str(p) for p in (meta.get("skip_probes") or []))
@@ -60,6 +62,9 @@ def plan(
 
     notes: list[str] = []
     questions = pick_questions(branch, answers, hint)
+    pattern = performance_pattern(hint, answers) if branch == "performance" else None
+    if pattern and pattern != "unspecified":
+        questions = [q for q in questions if q["key"] != "performance_pattern"]
     label = meta.get("label")
     if system_incident(hint, answers):
         label = "系统蓝屏或意外重启"
@@ -70,7 +75,7 @@ def plan(
         notes.append("你提到已经安装完成，但游戏打不开。请先确认是否有启动报错。")
         questions = pick_questions("launch_fail", answers)
     if after_update(hint) and branch != "update_fail":
-        notes.append("更新后才出现异常。先核对游戏或驱动版本、首次闪退时间和发生阶段，时间相邻不能证明更新导致闪退。")
+        notes.append("更新后才出现异常。先核对游戏或驱动版本、首次异常时间和发生阶段，时间相邻不能证明更新导致异常。")
         if branch == "crash_in_play" and source == "hint":
             label = "更新后闪退（需核对发生阶段）"
             questions = (pick_questions("unknown", answers) + questions)[:MAX_QUESTIONS]
@@ -83,6 +88,8 @@ def plan(
         "enabled": True,
         "system_stop": system_incident(hint, answers),
         "branch": branch,
+        "scenario": scenario or infer_scene(hint),
+        **({"performance_pattern": pattern} if pattern else {}),
         "branch_label": label,
         "branch_source": source,
         "matched_keywords": matched_keywords,
@@ -98,13 +105,19 @@ def refine(pre: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, An
     """Phase 2: score hypotheses and attach actions once evidence exists."""
     branch = str(pre.get("branch") or "unknown")
     skipped = {str(s.get("probe")) for s in (pre.get("skipped_probes") or []) if isinstance(s, dict)}
-    flags = build_evidence_flags(snapshot, skipped_probes=skipped)
+    # Historical crash signatures do not describe a loss of frame rate.
+    context = snapshot
+    if branch == "performance":
+        context = {k: (snapshot or {}).get(k) for k in ("system", "gpu_usage", "processes")}
+    flags = build_evidence_flags(context, skipped_probes=skipped)
 
     deferred = {flag for flag, probe in _DEFERRED_PROBES_BY_FLAG.items() if probe in skipped}
     answers = pre.get("answers") or {}
-    toggle = answers.get("rt_toggle")
+    toggle = answers.get("rt_toggle") if branch != "performance" else None
     hypotheses = score_hypotheses(branch, flags, deferred, rt_toggle=toggle)
     actions = eligible_actions(snapshot or {}, flags, answers, triage_enabled=True)
+    if branch == "performance":
+        actions = []
 
     leading = top_hypothesis(hypotheses)
     notes = list(pre.get("notes") or [])

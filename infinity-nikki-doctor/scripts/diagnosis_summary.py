@@ -9,30 +9,30 @@ from scripts.parse_analysis import signal_label
 from scripts.parse_quality_budget import gpu_model, primary_gpu_adapter
 from scripts.parse_signature_rules import RULES
 from scripts.player_context import metric_label, readings, timestamp
+from scripts.scene_guidance import SCENES
 from scripts.triage_symptom_branches import BRANCHES
 from scripts.validate import ValidationError
 
-SCHEMA = "diagnosis_summary.v1"
-SCENES = {"unknown": ("场景未说明", "Scene unknown"), "launcher": ("启动器", "Launcher"),
-          "login": ("登录", "Sign-in"), "loading": ("加载", "Loading"), "teleport": ("传送", "Teleport"),
-          "world": ("地图探索", "World exploration"), "cutscene": ("过场动画", "Cutscene"),
-          "wardrobe": ("换装", "Wardrobe"), "photo": ("拍照", "Photo mode"), "exit": ("退出游戏", "Exit")}
+SCHEMA = "diagnosis_summary.v2"
+LEGACY_SCHEMA = "diagnosis_summary.v1"
+MAX_PRIOR = 9
 CHANGES = {"rt_off": ("关闭光追", "Ray tracing off"), "texture_down": ("降低贴图质量", "Lower textures"),
            "cache_clean": ("清理缓存", "Cache cleared"), "cache_restore": ("恢复缓存", "Cache restored"),
            "driver": ("更换驱动", "Driver changed"), "verify_files": ("验证游戏文件", "Game files verified"),
            "overlay_off": ("关闭悬浮窗", "Overlay off"), "recording_off": ("停止录制", "Recording off"),
            "close_app": ("退出后台程序", "Background app closed"), "runtime": ("更改运行库", "Runtime changed"),
-           "other": ("其他改动", "Other change")}
+           "shadow_down": ("降低阴影质量", "Lower shadows"), "other": ("其他改动", "Other change")}
 OUTCOMES = {"not_tested": ("尚未复测", "Not retested"), "recurred": ("仍然复现", "Recurred"),
             "no_recurrence": ("暂未复现", "No recurrence so far"), "inconclusive": ("结果不明", "Inconclusive")}
-CHECKS = {"deep_check": ("检查资源占用", "Resource sample"), "diagnostics_compare": ("检查新记录", "Checked new logs"),
+CHECKS = {"monitor_check": ("限时监测", "Timed monitoring"),
+          "deep_check": ("检查资源占用", "Resource sample"), "diagnostics_compare": ("检查新记录", "Checked new logs"),
           "sfc_scan": ("验证系统文件", "System file check"), "cache_preview": ("查看缓存清单", "Cache listing")}
 _VERSION = re.compile(r"[0-9]{1,5}(?:\.[0-9]{1,5}){1,4}")
 _GPU = re.compile(r"(?:(?:RTX|GTX|RX|GT)\d{3,4}(?:TI|SUPER|TISUPER|XT|XTX|GRE|M)?(?:LAPTOP|MOBILE|MAXQ)?|ARC[AB]\d{3}M?)")
 _CPU = re.compile(r"(?:I[3579]-\d{4,5}[A-Z]{0,3}|RYZEN[3579]-\d{4,5}(?:X3D|[A-Z]{0,3})|ULTRA[579]-\d{3}[A-Z]{0,3})")
 _RULES = {r["rule_id"] for r in RULES}
 _TEST_KEYS = {"scenario", "game_version", "test_at", "minutes", "runs", "outcome", "changes", "same_scene"}
-_KEYS = {"schema_version", "diagnosed_at", "incident_at", "branch", "device", "signals",
+_KEYS = {"diagnosed_at", "incident_at", "branch", "device", "signals", "performance",
          "budget", "monitor", "checks", "test", "system_stop"}
 _DEVICE = {"cpu", "gpu", "ram_gb", "driver_version", "os_build"}
 
@@ -78,9 +78,18 @@ def test_info(*, scenario="unknown", game_version=None, test_at=None, minutes=No
                                runs=runs, outcome=outcome, changes=list(changes), same_scene=same_scene))
 
 
-def validate_summary(data):
-    """Reject extra keys, nonfinite readings, custom labels, free text and unknown schemas."""
-    _require(isinstance(data, dict) and data.keys() == _KEYS and data["schema_version"] == SCHEMA)
+def _validate_round(data):
+    _require(isinstance(data, dict) and data.keys() == _KEYS)
+    perf = data["performance"]
+    _require(isinstance(perf, dict) and perf.keys() <= {"target_fps", "resolution", "display_fps", "low_1", "p99_ms", "sample_fps"})
+    for key, value in perf.items():
+        if key == "resolution":
+            _require(isinstance(value, list) and len(value) == 2 and
+                     all(type(v) is int and 320 <= v <= 16384 for v in value))
+        elif key == "target_fps":
+            _require(type(value) is int and 15 <= value <= 1000)
+        else:
+            _require(type(value) in (float, int) and 0 <= value <= (600000 if key == "p99_ms" else 5000))
     device = data["device"]
     _require(isinstance(device, dict) and device.keys() == _DEVICE)
     for key, pattern in (("cpu", _CPU), ("gpu", _GPU), ("driver_version", _VERSION), ("os_build", re.compile(r"[0-9]{4,6}"))):
@@ -104,6 +113,59 @@ def validate_summary(data):
                 incident_at=_time(data["incident_at"]) if data["incident_at"] is not None else None,
                 device=dict(device), budget=dict(budget), monitor=monitor, test=_validate_test(data["test"]),
                 signals=_codes(data["signals"], _RULES), checks=_codes(data["checks"], CHECKS))
+
+
+def validate_summary(data):
+    """Upgrade one legacy observation in memory. History is flat, chronological and inert."""
+    _require(isinstance(data, dict))
+    current = dict(data)
+    schema = current.pop("schema_version", None)
+    if schema == LEGACY_SCHEMA:
+        _require(current.keys() == _KEYS - {"performance"})
+        current["performance"], history = {}, []
+    else:
+        _require(schema == SCHEMA)
+        history = current.pop("history", None)
+    _require(isinstance(history, list) and len(history) <= MAX_PRIOR)
+    earlier = [_validate_round(entry) for entry in history]
+    latest = _validate_round(current)
+    dates = [timestamp(row["diagnosed_at"]) for row in [*earlier, latest]]
+    _require(all(x < y for x, y in zip(dates, dates[1:])))
+    return dict(latest, schema_version=SCHEMA, history=earlier)
+
+
+def _performance(report):
+    values = {key: v for key, v in (report.get("performance_goal") or {}).items()
+              if key in {"target_fps", "resolution"} and v is not None}
+    analysis = report.get("analysis") or {}
+    offsets = analysis.get("scope", {}).get("trace_offsets", [])
+    test = report.get("test_info") or {}
+    since = timestamp(test.get("test_at"))
+    for index, trace in enumerate(report.get("monitoring", [])):
+        if since:
+            origin = timestamp(trace.get("start_utc"))
+            if not origin or not test.get("minutes"):
+                continue
+            distance = (origin - since).total_seconds()
+            if distance + trace.get("first_s", 0) < 0 or distance + trace["duration_s"] > test["minutes"] * 60:
+                continue
+        if analysis.get("incident_at") and (index >= len(offsets) or offsets[index] is None):
+            continue
+        if analysis.get("incident_at"):
+            window = trace.get("window") or {}
+            if timestamp(window.get("at_utc")) != timestamp(analysis["incident_at"]):
+                continue
+            trace = window["before"]
+        display = trace.get("frames", {}).get("display", {})
+        if display.get("count", 0) >= 20 and "display_fps" not in values:
+            for key, field in (("display_fps", "avg_fps"), ("low_1", "low_1"), ("p99_ms", "p99_ms")):
+                value = display.get(field)
+                if value is not None and value <= (600000 if key == "p99_ms" else 5000):
+                    values[key] = value
+        fps = trace.get("metrics", {}).get("fps")
+        if fps:
+            values.setdefault("sample_fps", fps["avg"])
+    return values
 
 
 def _device(report):
@@ -130,6 +192,8 @@ def build_summary(report):
     analysis = report["analysis"]
     scope = analysis.get("scope") or {}
     test = _validate_test(report.get("test_info", test_info()))
+    if test["scenario"] == "unknown":
+        test["scenario"] = (report.get("triage") or {}).get("scenario", "unknown")
     checks = []
     for item in report["repair_plan"].get("agent", []):
         if item.get("status") != "succeeded":
@@ -156,6 +220,7 @@ def build_summary(report):
     if scope.get("corrected_hardware_error") and "whea_corrected_hardware_error" not in signals:
         signals.append("whea_corrected_hardware_error")
     return validate_summary({"schema_version": SCHEMA, "diagnosed_at": report.get("generated_at_utc"),
+        "history": report.get("prior_rounds", []), "performance": _performance(report),
         "incident_at": analysis.get("incident_at"), "branch": (report.get("triage") or {}).get("branch", "unknown"),
         "device": _device(report), "signals": signals, "checks": checks, "budget": measure, "monitor": monitor,
         "system_stop": bool(scope.get("system_stop") or scope.get("fatal_hardware_error")), "test": test})
@@ -164,6 +229,21 @@ def build_summary(report):
 def _stamp(value, en):
     dt = timestamp(value)
     return dt.strftime("%Y-%m-%d %H:%M:%S UTC") if dt else ("Unknown" if en else "未知")
+
+
+def _fps_context(performance):
+    return {key for key in ("sample_fps", "display_fps") if key in performance}
+
+
+def _performance_line(performance, en):
+    parts = []
+    for code, name, unit in (("display_fps", ("显示", "Displayed"), " FPS"),
+                             ("sample_fps", ("采样", "Sampled"), " FPS"),
+                             ("low_1", ("1% Low", "1% Low"), " FPS"),
+                             ("p99_ms", ("P99", "P99"), " ms")):
+        if code in performance:
+            parts.append(f"{name[int(en)]} {performance[code]:g}{unit}")
+    return " · ".join(parts)
 
 
 def _test_line(summary, en):
@@ -184,6 +264,8 @@ def _test_line(summary, en):
         parts.append(names(CHANGES, data["changes"]))
     if summary["checks"]:
         parts.append(names(CHECKS, summary["checks"]))
+    if readings_line := _performance_line(summary["performance"], en):
+        parts.append(readings_line)
     return " · ".join(parts)
 
 
@@ -206,7 +288,9 @@ def compare_summaries(previous, current, lang="zh-CN"):
                              "The selected summary is not older than this run. The sequence is unclear."))
     if repeated:
         limitations.append(t("两份记录指向同一次故障，不重复计数。", "Both records refer to the same incident. Count it once."))
-    elif not earlier or not later or later < earlier:
+    elif (not earlier or not later or later < earlier) and not (
+            b["outcome"] == "no_recurrence" and not later or
+            old["branch"] == new["branch"] == "performance" and not later and not earlier):
         limitations.append(t("缺少更晚的故障记录，不能据此判断问题是否解决。", "No later incident was identified. This cannot establish recovery."))
     if b["same_scene"] is not True or (a["scenario"] != b["scenario"] and "unknown" not in (a["scenario"], b["scenario"])):
         limitations.append(t("尚未确认两次测试场景相同。", "The two scenes have not been confirmed to match."))
@@ -229,10 +313,15 @@ def compare_summaries(previous, current, lang="zh-CN"):
             continue
         elapsed = incident - start if incident else None
         duration = timedelta(minutes=record["minutes"]) if record["minutes"] else None
+        if duration and timestamp((old if name == "old" else new)["diagnosed_at"]) - start < duration:
+            limitations.append(t(f"{zh}记录的复测结束时间晚于诊断时间，请核对时长。",
+                                 f"The {eng} test would finish after its report. Check its duration."))
         if elapsed is not None and (elapsed < timedelta(0) or (duration and elapsed > duration)):
             outside.add(name)
             limitations.append(t(f"{zh}所选故障记录不在复测时段内，不能算作这次复测的新错误。",
                                  f"The {eng} incident is outside its test window. Do not count it as a new test error."))
+            if name == "new" and duration and elapsed > duration:
+                limitations.append(t("复测结束后还有故障记录，请单独核对后续情况。", "A later incident occurred after the test. Check it separately."))
         elif elapsed is not None and record["outcome"] == "no_recurrence":
             limitations.append(t(f"{zh}复测时段仍有故障记录，请核对时间及记录来源。",
                                  f"An incident falls in the {eng} test window. Verify the time and source."))
@@ -242,6 +331,17 @@ def compare_summaries(previous, current, lang="zh-CN"):
         limitations.append(t("还没有明确的复测结果。", "No definite retest result is available."))
     if len(b["changes"]) > 1:
         limitations.append(t("本次改变了多项设置，不能把变化归功于其中一项。", "Several changes prevent attribution to any single one."))
+    if old["branch"] != new["branch"]:
+        limitations.append(t("两次报告的故障类型不同。", "The symptoms differ."))
+    if not later and b["outcome"] == "no_recurrence":
+        details.append(t("本次结果来自玩家反馈。缺少新错误不能单独证明问题已解决。",
+                         "The outcome is player-reported. Missing events alone cannot establish recovery."))
+    for key, label in (("resolution", t("分辨率", "Resolution")), ("target_fps", t("目标帧率", "Target FPS"))):
+        if old["performance"].get(key) != new["performance"].get(key):
+            limitations.append(t(f"{label}不同或未核实。", f"{label} differs or is unconfirmed."))
+    if _fps_context(old["performance"]) != _fps_context(new["performance"]):
+        limitations.append(t("帧率统计口径不同或缺少一轮数据。显示帧与采样帧率不能直接比较。",
+                             "Frame-rate measurements differ or are missing. Compare displayed and sampled FPS separately."))
     if old["system_stop"] or new["system_stop"]:
         limitations.append(t("曾有系统异常，请先确认电脑稳定，避免刻意复现。", "Check system stability first. Avoid forced reproductions."))
 
@@ -284,9 +384,85 @@ def compare_summaries(previous, current, lang="zh-CN"):
         conclusion += t("。两次记录只能作为参考，无法判断哪项操作有效。", ". The records are for reference only and cannot establish which change helped.")
     else:
         conclusion += t("。两次记录可以对照，仍不能凭一次结果确定原因。", ". Conditions are comparable. One result cannot establish the cause.")
-    return {"summary": conclusion, "comparable": not limitations, "details": details, "limitations": limitations}
+    window = [*old["history"], old]
+    window = [window[0], *window[1:][-(MAX_PRIOR - 1):], new]
+    if len(window) > 2:
+        details.append(t("更早的记录（首次诊断和保留的复测）", "Earlier records (baseline and retained tests)"))
+        for row in window[:-2]:
+            details.append(_stamp(row["diagnosed_at"], en) + " · " + _test_line(row, en))
+    rounds = []
+    for record in window:
+        test = record["test"]
+        meta = [SCENES[test["scenario"]][int(en)], test["game_version"]]
+        if test["minutes"]:
+            meta.append(str(test["minutes"]) + t(" 分钟", " min"))
+        if test["runs"]:
+            meta.append(str(test["runs"]) + t(" 次", " runs"))
+        meta.append(_performance_line(record["performance"], en))
+        changes = (", " if en else "、").join(CHANGES[k][int(en)] for k in test["changes"])
+        rounds.append({"when": _stamp(test["test_at"] or record["diagnosed_at"], en),
+                       "context": " · ".join(filter(None, meta)),
+                       "changes": changes or t("未记录改动", "No change recorded"),
+                       "outcome": OUTCOMES[test["outcome"]][int(en)]})
+    return {"summary": conclusion, "comparable": not limitations, "details": details, "limitations": limitations,
+            "rounds": rounds}
+
+
+def retest_priorities(report):
+    """Previously tried single changes are hints, never commands. Stop at any change in context."""
+    prior = report.get("prior_rounds")
+    if not prior:
+        return set(), False
+    current = build_summary(report)
+    current_test = current["test"]
+    if current["system_stop"] or prior[-1]["system_stop"]:
+        return set(), False
+    if current_test["outcome"] == "no_recurrence":
+        # Recording what the player saw needs no version inference. A later event still takes precedence.
+        start = timestamp(current_test["test_at"])
+        event = timestamp(current["incident_at"])
+        minutes = current_test["minutes"]
+        other = prior[-1]["test"]["scenario"]
+        observed = bool(current_test["same_scene"] is True and current_test["runs"] and minutes and start
+                        and (other == current_test["scenario"] or "unknown" in (other, current_test["scenario"]))
+                        and start > timestamp(prior[-1]["diagnosed_at"])
+                        and timestamp(current["diagnosed_at"]) - start >= timedelta(minutes=minutes)
+                        and (not event or event < start))
+        return set(), observed
+    if not current_test["game_version"] or current_test["scenario"] == "unknown":
+        return set(), False
+    suppressed = set()
+    for before, row in reversed(list(zip(prior, [*prior[1:], current]))):
+        now, prev = row["test"], before["test"]
+        if (before["system_stop"] or row["system_stop"] or now["same_scene"] is not True or
+                prev["scenario"] != now["scenario"] or prev["game_version"] != now["game_version"]
+                or row["branch"] != before["branch"] or before["device"] != row["device"]
+                or _fps_context(before["performance"]) != _fps_context(row["performance"])
+                or any(before["performance"].get(k) != row["performance"].get(k) for k in ("resolution", "target_fps"))
+                or (row["signals"] and before["signals"] and set(row["signals"]) != set(before["signals"]))):
+            break
+        start, event = timestamp(now["test_at"]), timestamp(row["incident_at"])
+        if (not start or not now["minutes"] or not now["runs"] or start <= timestamp(before["diagnosed_at"])
+                or start > timestamp(row["diagnosed_at"])):
+            break
+        in_window = event and timedelta(0) <= event - start <= timedelta(minutes=now["minutes"])
+        if now["outcome"] == "recurred" and len(now["changes"]) == 1 and (not event or in_window):
+            change = now["changes"][0]
+            if change != "other":
+                suppressed.add(change)
+    return suppressed, False
 
 
 def attach_comparison(report, previous):
     """Return a new report, leaving this round's plan, facts and consent untouched."""
-    return dict(report, comparison=compare_summaries(previous, build_summary(report), report.get("lang")))
+    old = validate_summary(previous)
+    data = dict(report)
+    data.pop("prior_rounds", None)
+    current = build_summary(data)
+    comparison = compare_summaries(old, current, data.get("lang"))
+    if old["branch"] == current["branch"] and timestamp(old["diagnosed_at"]) < timestamp(current["diagnosed_at"]):
+        prior = [*old["history"], {k: old[k] for k in _KEYS}]
+        data["prior_rounds"] = [prior[0], *prior[1:][-(MAX_PRIOR - 1):]]
+    else:
+        comparison["rounds"] = []
+    return dict(data, comparison=comparison)

@@ -71,6 +71,74 @@ class ReleaseArchiveTests(unittest.TestCase):
                 self.assertEqual(2, error.exception.code)
         self.assertFalse(self.packager.DIST_DIR.exists())
 
+    def test_marketplace_adds_only_five_top_level_fields_to_its_own_zip(self):
+        source = (ROOT / "SKILL.md").read_bytes()
+        version = self.packager.read_version(ROOT)
+        standard = self.packager.DIST_DIR / f"{ROOT.name}-{version}.zip"
+        marketplace = self.packager.DIST_DIR / f"{ROOT.name}-{version}-marketplace.zip"
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, self.packager.main([]))
+            original = standard.read_bytes()
+            self.assertEqual(0, self.packager.main(["--marketplace"]))
+        self.assertEqual(original, standard.read_bytes())
+        self.assertEqual(source, (ROOT / "SKILL.md").read_bytes())
+
+        skill = f"{ROOT.name}/SKILL.md"
+        with zipfile.ZipFile(standard) as before, zipfile.ZipFile(marketplace) as after:
+            self.assertIsNone(after.testzip())
+            self.assertCountEqual(before.namelist(), after.namelist())
+            for name in before.namelist():
+                if name != skill:
+                    self.assertEqual(before.read(name), after.read(name), name)
+            start, header, body = after.read(skill).split(b"---", 2)
+        _, source_header, source_body = source.split(b"---", 2)
+        self.assertEqual(b"", start)
+        self.assertEqual(source_body, body)
+        source_lines = source_header.decode("utf-8").splitlines()
+        expected = {
+            "version": version,
+            "display_name": "暖暖诊所",
+            "display_name_en": "Nikki Doctor",
+            "description_zh": next(line.partition(":")[2].strip() for line in source_lines
+                                   if line.startswith("  display_description:")),
+            "description_en": "Diagnose Infinity Nikki crashes, black screens and stuttering on Windows. "
+                              "Get hardware-based graphics recommendations, compare test results, and safely "
+                              "back up and clear shader caches with your confirmation.",
+        }
+        added = {}
+        preserved = []
+        for line in header.decode("utf-8").splitlines():
+            key, _, value = line.partition(":")
+            if key in expected:  # Keep indentation significant so metadata.version cannot satisfy version.
+                self.assertNotIn(key, added)
+                added[key] = value.strip().strip('"').strip("'")
+            else:
+                preserved.append(line)
+        self.assertEqual(expected, added)
+        self.assertTrue(all(value.strip() for value in added.values()))
+        self.assertEqual(source_lines, preserved)
+        with zipfile.ZipFile(marketplace) as archive:
+            archive.extractall(self.tmp / "marketplace")
+        self._exercise_installation(self.tmp / "marketplace" / ROOT.name)
+
+    def test_marketplace_rejects_missing_or_conflicting_fields_before_publishing(self):
+        root = self.tmp / ROOT.name
+        root.mkdir()
+        self.packager.RELEASE_FILES = self.tmp / "release_files.txt"
+        self.packager.RELEASE_FILES.write_text("SKILL.md\n", encoding="utf-8")
+        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        description = next(line for line in text.splitlines() if line.startswith("  display_description:"))
+        cases = {
+            "missing": text.replace(description, "", 1),
+            "blank": text.replace(description, '  display_description: "  "', 1),
+            "conflict": text.replace("---\n", "---\ndisplay_name: Existing\n", 1),
+        }
+        for case, invalid in cases.items():
+            with self.subTest(case=case), contextlib.redirect_stderr(io.StringIO()):
+                (root / "SKILL.md").write_text(invalid, encoding="utf-8")
+                self.assertEqual(2, self.packager.main([str(root), "--marketplace"]))
+                self.assertFalse(list(self.packager.DIST_DIR.glob("*")))
+
     def test_zip_matches_source_and_runs_offline_without_source_imports(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(0, self.packager.main([str(ROOT), "--suffix", "smoke"]))
@@ -79,7 +147,7 @@ class ReleaseArchiveTests(unittest.TestCase):
         files = [ROOT / name for name in ("SKILL.md", "LICENSE", "NOTICE")]
         for folder in ("scripts", "assets", "references"):
             files.extend(p for p in (ROOT / folder).iterdir() if p.is_file() and not p.name.startswith(".")
-                         and p.suffix in {".py", ".md", ".json"})
+                         and p.suffix in {".py", ".md", ".json", ".ps1"})
         expected = {p.relative_to(ROOT.parent).as_posix(): p for p in files}
         with zipfile.ZipFile(target) as archive:
             self.assertIsNone(archive.testzip())
@@ -89,7 +157,9 @@ class ReleaseArchiveTests(unittest.TestCase):
                 self.assertEqual(expected[entry.filename].read_bytes(), archive.read(entry), entry.filename)
             archive.extractall(self.tmp / "unpacked")
 
-        extracted = self.tmp / "unpacked" / ROOT.name
+        self._exercise_installation(self.tmp / "unpacked" / ROOT.name)
+
+    def _exercise_installation(self, extracted):
         cwd = self.tmp / "unrelated"
         cwd.mkdir()
         # -I ignores PYTHONPATH and the current directory, -S disables site packages.
@@ -177,11 +247,27 @@ for lang in ("zh-CN", "en"):
     assert catalog["ov.title"] in markdown and brand in markdown
     assert report["repair_plan"]["schema_version"] == "repair_plan.v2"
     summary = build_summary(reviewed)
-    assert "repair_plan" not in summary and summary["schema_version"] == "diagnosis_summary.v1"
+    assert "repair_plan" not in summary and summary["schema_version"] == "diagnosis_summary.v2"
     compared = prepare_delivery(report, observations={"stability":["bsod"]}, previous=summary)
     assert not compared["comparison"]["comparable"]
     assert not compared["repair_plan"]["agent"]
     assert compared["repair_plan"]["manual"][0]["id"] == "system_support"
+    frames = Path.cwd() / f"private-{lang}.csv"
+    frames.write_text("Application,CPUStartTime,FrameTime,DisplayedTime,FrameType\n" +
+                      "".join(f"X6Game.exe,{20*i},20,20,Application\n" for i in range(150)), encoding="utf-8")
+    target = Path.cwd() / f"example-{lang}.json"
+    args = ["--lang", lang, "--monitor-file", str(frames), "--scenario", "wardrobe",
+            "--monitor-start", "2026-12-25T11:59:59Z", "--incident-at", "2026-12-25T12:00:00Z"]
+    performance = json.loads(invoke(diag.main, *args, "--format", "json", "--summary-out", str(target)))
+    assert performance["triage"]["branch"] == "performance" and performance["triage"]["scenario"] == "wardrobe"
+    assert performance["analysis"]["scope"]["trace_offsets"] == [1]
+    assert performance["monitoring"][0]["frames"]["display"]["low_1"] == 50
+    exported = json.loads(target.read_text(encoding="utf-8"))
+    assert exported["schema_version"] == "diagnosis_summary.v2" and exported["performance"]["display_fps"] == 50
+    assert exported["history"] == [] and "points" not in str(exported) and "private-" not in str(performance)
+    chart = invoke(diag.main, *args, "--format", "html", "--compare-with", str(target))
+    assert 'class="trace-event"' in chart and 'class="trace-line"' in chart
+    assert catalog["html.title.performance"] in chart and catalog["history.title"] in chart
     for goal in ("balanced", "smooth", "visuals"):
         quality = quality_delivery(goal, lang=lang, resolution="1920x1080", target_fps=60)
         assert quality["skill_version"] == report["skill_version"]

@@ -45,7 +45,7 @@ class HangTests(unittest.TestCase):
         for hint in ("没有蓝屏，电脑却重启了", "系统自行重启", "主机突然关机", "游戏卡住后意外重启", "电脑自己断电", "PC rebooted"):
             self.assertTrue(system_incident(hint), hint)
         self.assertFalse(system_incident("电脑重启", {"system_stop": "no"}))
-        for hint, branch in (("无限暖暖正常加载，掉帧", "unknown"), ("无限暖暖无限加载", "loading_stall"),
+        for hint, branch in (("无限暖暖正常加载，掉帧", "performance"), ("无限暖暖无限加载", "loading_stall"),
                              ("下载没问题，登录转圈", "loading_stall"), ("加载一直卡住，没有提示未响应", "loading_stall"),
                              ("无限暖暖加载完闪退", "crash_scene"), ("传送加载时退回了桌面", "crash_scene")):
             self.assertEqual(decide_branch(None, hint)[0], branch, hint)

@@ -11,8 +11,8 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from scripts import SKILL_VERSION
-from scripts.actions_approval import finished_snapshot
-from scripts.diagnosis_summary import attach_comparison, test_info as validated_test
+from scripts.actions_approval import finished_snapshot, new_plan
+from scripts.diagnosis_summary import CHANGES, attach_comparison, retest_priorities, test_info as validated_test
 from scripts.actions_plan import build_cache_plan, build_repair_plan
 from scripts.parse_analysis import build_analysis
 from scripts.report_redact import Redactor
@@ -44,6 +44,11 @@ def safety_context(data):
     """A system stop also overrides generic testing instructions in the technical view."""
     scope = data["analysis"].get("scope") or {}
     if not (scope.get("system_stop") or scope.get("fatal_hardware_error")):
+        if scope.get("performance"):
+            data["top_reasons"] = []
+            data["guide_cards"] = []
+            data["advice_summary"] = {"immediate": [data["analysis"]["direction"]],
+                                      "needs_confirmation": [], "official": []}
         return data
     notice = ("Pause game tests. Contact device support and review existing records only."
               if data.get("lang") == "en" else "请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。")
@@ -154,9 +159,127 @@ def _check_input(report: dict) -> None:
         raise ValueError("只允许使用已脱敏的诊断结果")
 
 
+def monitor_delivery(report, running, *, current_plan_id):
+    """The host passes its current, pinned in-memory round after approval and start_next."""
+    from scripts import actions_approval as gate
+    from scripts.collect_monitor import collect_live
+
+    _check_input(report)
+    item = gate.active_monitor(running, presented=report["repair_plan"], current_plan_id=current_plan_id)
+    analysis = build_analysis(report, incident_at=(report.get("input") or {}).get("incident_at"))
+    scope = analysis["scope"]
+    if scope.get("system_stop") or scope.get("fatal_hardware_error") or not scope.get("performance"):
+        raise gate.ApprovalError("暂停采样，重新核对当前情况")
+    trace = collect_live(item["seconds"])
+    count = trace["sample_count"]
+    message = (f"Received {count} system samples." if report.get("lang") == "en" else f"获得 {count} 组系统读数。")
+    finished = gate.record_result(running, item["code"], "succeeded" if count else "failed",
+                                  message, current_plan_id=current_plan_id)
+    result = result_delivery(report, finished)
+    result["monitoring"] = [trace]
+    result["analysis"] = build_analysis(result, incident_at=(report.get("input") or {}).get("incident_at"))
+    return result
+
+
+def prioritize_retest(report, previous=None):
+    """Filter only a newly proposed plan. Never edit an approved plan or replay any action."""
+    data = attach_comparison(report, previous) if previous is not None else report
+    if not data.get("prior_rounds") or not data.get("comparison"):
+        return data
+    plan = data["repair_plan"]
+    if plan["status"] not in ("pending", "unavailable") or plan["purpose"] != "diagnosis":
+        return data
+    skipped, observe = retest_priorities(data)
+    if not (skipped or observe):
+        return data
+    en = plan["lang"] == "en"
+    mapping = {"cache_clean": "cache_clean", "prepare_cache": "cache_clean", "launcher_repair": "verify_files",
+               "driver_install": "driver", "runtime_install": "runtime"}
+    def keep(row):
+        return not observe and (row.get("change") or mapping.get(row["id"])) not in skipped
+    actions = [row for row in plan["agent"] if keep(row)]
+    tasks = [row for row in plan["manual"] if keep(row)]
+    names = (", " if en else "、").join(CHANGES[k][int(en)] for k in sorted(skipped))
+    if observe:
+        direction = ("No recurrence so far. Keep the settings unchanged and note any new symptoms."
+                     if en else "本次暂未复现。保持当前设置，正常游玩时留意是否再次出现。")
+    else:
+        direction = (f"The problem recurred after these trials ({names}). Skip repeating them and check new evidence."
+                     if en else f"尝试过的改动包括{names}，之后问题仍出现。先跳过这些步骤，核对新记录。")
+    analysis = dict(data["analysis"], direction=direction,
+                    scope=dict(data["analysis"]["scope"], retest_adjusted=True, observe_only=observe))
+    if observe:
+        analysis["cause"] = ("The player reported no recurrence during this test. Longer-term stability is unknown."
+                             if en else "本次复测期间，玩家反馈暂未复现。长期稳定性还需要观察。")
+        test = data["test_info"]
+        analysis["basis"] = [(f"You reported {test['runs']} run(s) over {test['minutes']} minutes in the same scene."
+                              if en else f"玩家确认在同一场景测试了 {test['runs']} 次，共 {test['minutes']} 分钟。")]
+        analysis["factors"] = []
+        analysis.update(incident_at=None, rule_ids=[], dimension=None, confidence="low", status="reported")
+        analysis["scope"] = dict(analysis["scope"], monitor_near_incident=False, corrected_hardware_error=False,
+                                 quality_budget={}, trace_offsets=[])
+    if not any(row["id"] == "quality_tier_adjust" for row in tasks):
+        analysis["scope"] = dict(analysis["scope"], graphics_trial=None)
+    if not any(row.get("change") == "shadow_down" for row in tasks) and analysis["scope"].get("performance_step") == "shadow_down":
+        if not observe:
+            analysis["cause"] = ("High GPU load was recorded. The retest takes precedence."
+                                 if en else "记录显示显卡负载较高，请结合复测结果判断。")
+        analysis["scope"] = dict(analysis["scope"], performance_step="observe")
+    fresh = new_plan(actions, tasks, plan["lang"], [plan["plan_id"], sorted(skipped), observe])
+    data = dict(data, analysis=analysis, repair_plan=fresh)
+    data["advice_summary"] = {"immediate": [direction], "needs_confirmation": [], "official": []}
+    data["guide_cards"] = []
+    data["top_reasons"] = [dict(row, actions=[]) for row in data.get("top_reasons") or []]
+    data["triage"] = dict(data.get("triage") or {}, actions_planned=[row["id"] for row in actions + tasks])
+    data.pop("actions", None)
+    data.pop("restart_gate", None)
+    return data
+
+
+def retest_delivery(report, *, test, observations=None, monitor_samples=None):
+    """Summarize a later player update in this chat. Never reuse evidence or collect anything."""
+    from scripts.diagnosis_summary import build_summary
+    from scripts.player_context import timestamp
+    from scripts.validate import ValidationError
+
+    old = build_summary(report)
+    info = validated_test(**test)
+    now = datetime.now(timezone.utc)
+    start = timestamp(info["test_at"])
+    if old["system_stop"]:
+        raise ValidationError("上次有系统异常，请暂停复测并优先检查系统稳定性")
+    if not start or not timestamp(old["diagnosed_at"]) < start <= now or info["outcome"] == "not_tested":
+        raise ValidationError("请核实上次诊断后实际复测的开始时间和结果")
+    en = report.get("lang") == "en"
+    data = {"schema_version": "m2.v1", "skill_version": SKILL_VERSION, "mode": "feedback",
+            "redaction": {"applied": True}, "lang": "en" if en else "zh-CN",
+            "generated_at_utc": now.isoformat(timespec="seconds"),
+            "triage": {"branch": old["branch"], "scenario": info["scenario"]}, "input": {}}
+    result = prepare_delivery(data, previous=old, test=info, observations=observations,
+                              monitor_samples=monitor_samples, capabilities={})
+    analysis = result["analysis"]
+    note = ("Player feedback only. This update did not read the device or logs again." if en else
+            "本轮依据玩家反馈，未重新读取设备或日志。")
+    analysis["limitations"].insert(0, note)
+    if not (analysis["scope"].get("system_stop") or analysis["scope"].get("fatal_hardware_error")):
+        if info["outcome"] == "no_recurrence":
+            analysis["cause"] = ("No recurrence was reported during this test." if en else "玩家反馈本次复测暂未复现。")
+            analysis["direction"] = ("Keep the current settings and watch for recurrence." if en else
+                                     "保留当前设置，正常游玩时留意是否复发。")
+            result["repair_plan"] = new_plan([], [], result["lang"], uuid4().hex)
+        elif not analysis["scope"].get("performance"):
+            analysis["cause"] = ("The issue recurred according to the player. The cause remains unknown." if en else
+                                 "玩家反馈同样的问题再次出现，原因仍待核实。") if info["outcome"] == "recurred" else (
+                                 "The test result is unclear." if en else "复测结果还不明确。")
+            analysis["direction"] = ("Check the time and any new error in this test." if en else
+                                     "请核对这次复测的时间和新出现的报错。")
+    return result
+
+
 def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: dict | None = None,
                      exclude_ids=(), follow_up: dict | None = None, observations: dict | None = None,
-                     test: dict | None = None, previous: dict | None = None) -> dict:
+                     test: dict | None = None, previous: dict | None = None,
+                     monitor_samples: list | None = None) -> dict:
     """Review a redacted CLI snapshot before presenting it. Rebuild, never inherit approval."""
     _check_input(report)
     data = dict(report)
@@ -166,6 +289,13 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
         raise ValueError("请用 cache_delivery 创建本轮缓存清单，不能从旧报告恢复授权")
     if observations is not None or "observations" in data:
         data["observations"] = normalize_observations(observations if observations is not None else data["observations"])
+    if monitor_samples is not None:
+        from scripts.collect_monitor import summarize_observations
+        from scripts.player_context import SOURCES
+        trace = summarize_observations(monitor_samples, incident_at=(data.get("input") or {}).get("incident_at"))
+        data["monitoring"] = [row for row in data.get("monitoring", []) if row.get("source") not in SOURCES] + [trace]
+    if test is not None:
+        data["test_info"] = validated_test(**test)
     assessment = build_analysis(data, incident_at=(data.get("input") or {}).get("incident_at"))
     stop = assessment["scope"].get("system_stop") or assessment["scope"].get("fatal_hardware_error")
     if stop and (review or follow_up):
@@ -192,14 +322,12 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
         data["follow_up"] = {key: _note(follow_up[key]) for key in ("summary", "next_step")}
     data["repair_plan"] = build_repair_plan(data, capabilities=capabilities, exclude_ids=exclude_ids,
                                             round_id=uuid4().hex)
+    if previous is None and (test is not None or observations is not None or monitor_samples is not None):
+        data.pop("comparison", None)
+        data.pop("prior_rounds", None)
+    data = prioritize_retest(data, previous)
     if data.get("support_bundle"):
         data["support_bundle"] = build_support_bundle(data)
-    if test is not None:
-        data["test_info"] = validated_test(**test)
-    if previous is not None:
-        data = attach_comparison(data, previous)
-    elif test is not None or observations is not None:
-        data.pop("comparison", None)
     return safety_context(align_graphics_advice(data))
 
 
@@ -224,6 +352,7 @@ def result_delivery(report: dict, finished_plan: dict, *, follow_up: dict | None
     # An earlier retest on the proposal is not the outcome of this round.
     data.pop("follow_up", None)
     data.pop("comparison", None)
+    data.pop("prior_rounds", None)
     prior = data.pop("test_info", None)
     if test is not None:
         data["test_info"] = validated_test(**test)

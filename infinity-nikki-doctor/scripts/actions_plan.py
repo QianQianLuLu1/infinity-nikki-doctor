@@ -202,6 +202,31 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
                                 manual_reason=t("只有你能确认当时使用了哪些功能。", "Only you can verify which features were active.")))
         return bool(details)
 
+    if scope.get("performance"):
+        if caps.get("diagnostics") is True and not report.get("monitoring") and not _dict(report.get("deep_profile")).get("enabled"):
+            agent.append(_item(
+                "monitor_check", t("观察两分钟的系统负载", "Observe system load for two minutes"),
+                t("卡顿可能很短，需要对照连续读数。", "A time series can show brief changes in load."),
+                [t("你准备好后再确认。在你正常游玩时，约每两秒查看 CPU、内存、显卡和磁盘。",
+                   "Confirm when ready. Check CPU, memory, GPU and disk about every two seconds during normal play.")],
+                t("采样会占用少量资源，120 秒后停止。不启动游戏，不记录逐帧画面。",
+                  "Sampling adds some load and stops after 120 seconds. No game launch or frame capture."),
+                t("对照实际卡顿时间。内置计数器无法测量游戏帧率。", "Match the stutter time. System counters do not measure game FPS."),
+                t("可以随时取消，不保存原始记录。", "Cancel at any time. No raw trace is saved."), seconds=120, kind="check"))
+        shadows = scope.get("performance_step") == "shadow_down"
+        manual.append(_item(
+            "performance_check", t("只降低一档阴影质量", "Lower shadows by one step") if shadows else
+            t("核对卡顿发生的时段和场景", "Check the stutter interval and scene"),
+            analysis["cause"], [x for x in (scope.get("scene_check"), analysis["direction"]) if x],
+            t("阴影边缘可能变得粗糙。", "Shadow edges may look coarser.") if shadows else
+            t("可以只查看已有记录，无需刻意复现。", "Existing readings are enough. No forced reproduction is needed."),
+            t("在相同场景和分辨率下对比，保留实际观察时长。", "Compare the same scene and resolution. Note the duration."),
+            t("在同一菜单恢复阴影原值。", "Restore the original setting in the same menu.") if shadows else
+            t("没有更改设置。", "No settings change."),
+            change="shadow_down" if shadows else None,
+            manual_reason=t("需要你在游戏内调整并确认画面是否合适。", "Only you can adjust the setting and judge the result.") if shadows else
+                          t("需要你确认当时是否还能操作游戏。", "Only you can tell if the game was still responsive.")))
+        return finish()
     if analysis.get("status") == "observed" and "application_hang" in ids:
         manual.append(_item(
             "record_stall", t("记录游戏卡住时的情况", "Note when the game stopped responding"),
@@ -221,6 +246,14 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
         return finish()
     if analysis.get("status") != "likely" or not (ids or flags["vram_over"]):
         branch = triage.get("branch")
+        if branch in ("crash_scene", "crash_in_play", "crash_rt") and scope.get("scene_check"):
+            manual.append(_item(
+                "record_scene", t("补充出错前的操作", "Identify the last action"),
+                t("目前只能确认出问题的场景，缺少同时段的故障记录。", "The scene is known but there is no matching fault record."),
+                [scope["scene_check"], t("提供最近一次出错时间、时区和报错原文，隐去账号。", "Share the time, time zone and redacted error message.")],
+                t("不需要再次触发闪退。", "No need to force another crash."),
+                t("把操作时间与已有记录对照。", "Match the action to existing records."),
+                t("没有改动。", "No changes."), manual_reason=t("需要你确认当时的操作。", "Only you can confirm what you were doing.")))
         if branch in ("loading_stall", "app_hang"):
             manual.append(_item(
                 "record_stall", t("记下卡住的画面和等待时长", "Record the frozen screen and duration"),
@@ -292,6 +325,7 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
               t("只把贴图质量调低一档。如果已经是最低档，请跳过这一步。", "Lower only texture quality by one step. Skip if already at minimum."))],
             t("画面细节可能减少。不会改变设备对应的官方配置档位。", "Visuals may change. The official device tier stays the same."),
             retest, t("在原界面恢复记录的值。", "Restore the original value in the same menu."), manual_reason=ui_reason,
+            change="rt_off" if rt else "texture_down",
         ))
     network = bool(ids & {"login_init_failure_text", "update_download_failure", "launcher_download_error"})
     busy = flags["bg_gpu"] and (graphics or memory)
@@ -309,6 +343,7 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
             t("应用会暂停工作，未保存的内容可能丢失。", "The app stops working and unsaved changes may be lost."),
             retest, t("重新打开该应用。", "Reopen the application."),
             manual_reason=t("只有你能确认工作已保存、哪些应用可以退出。", "Only you know which apps can close safely and whether your work is saved."),
+            change="close_app",
         ))
     if graphics and "engine_ini_backup" in by_id:
         manual.append(_item(
