@@ -1,53 +1,43 @@
-# 社区高频信号、置信度与缓存清理边界（【社区高频】）
+# 社区线索与着色器缓存排查
 
-本文件收录玩家社区多帖复现、或社区现象与引擎通用机制相印证的信号。它们**不是游戏官方定论**，报告中必须标注 `【社区高频】`（或与【官方确认】/【技术推断】交叉时如实标注主导等级），措辞用“可能与……相关”“建议对照测试”，禁止写成“肯定是 XX 导致”。
+社区反馈可提示复测方向。说明来源、受影响的场景、玩家实际开启的功能，以及还缺少什么证据。报告中的「社区高频」是线索类别，不代表统计发生率。引用游戏公告或引擎资料时，区分原文确认的事实与对当前设备的推断。
 
-## 1. 覆盖层与硬件监控后台
-- **MSI Afterburner / RivaTuner Statistics Server（RTSS）**：
-  - 社区大量反馈与 UE 官方 Issue **UE-148289**（`Opening Project with MSI Afterburner/Riva Tuner running causes GPU Crashed or D3D Device Removed crash`）方向一致。
-  - 本 Skill 将其标为 `【社区高频】` 并在证据中附 Epic 官方 Issue 跟踪链接佐证，交叉到 GPU Device Removed 签名时提高排查优先级。
-  - 建议动作：完全退出 MSI Afterburner 与 RTSS 后重启游戏做对照测试（由用户手动退出；Skill 进程只读扫描，**绝不 `taskkill` 或终止任何进程**）。
-- **Discord 覆盖层、Xbox Game Bar、OBS/录屏软件、Overwolf、NVIDIA App/GeForce Experience 游戏内覆盖（NVIDIA Overlay / ShadowPlay）及其他叠加层**：
-  - 社区高频与静默退出、切屏崩溃、GPU Device Reset 相关联。
-  - 注意：进程存在**不等于**覆盖层已注入游戏，因此只作为“建议退出后台或关闭覆盖层开关做对照”的低-中权重线索。
-  - **不误报原则**：NVIDIA 常驻后台容器服务进程（如普通 `nvcontainer` 服务实例，非明确 Overlay 前端）或普通显卡驱动服务进程**不**等同于覆盖层；匹配白名单只针对明确的覆盖层/监控前端进程名（如 `NVIDIA Share`、`RTSS`、`RTSSHooksLoader64`、`MSIAfterburner`、`Discord`、`GameBar` 相关进程、`obs64`/`obs32` 等），并把匹配进程名数量如实报告。
-- **远程控制软件虚拟显示适配器（如 GameViewer / Sunlogin 向日葵 Oray / ToDesk Osmium 等虚拟屏驱动）**：
-  - 真机常见多显示器/远程办公 PC 同时存在 1 张物理独显与多个 `virtual_remote` 虚拟显示适配器。虚拟屏适配器本身不代表独显故障，但若用户通过远控串流玩游戏，帧缓冲采集链路可能改变图形呈现路径；报告如实区分物理独显与虚拟适配器数量，不把它们误报成多块物理显卡。
+## 后台程序、覆盖层与远程显示
 
-## 2. 着色器 / 管线缓存（PSO / DXCache）与通用缓存清理边界
-- **社区高频现象**：卡在固定加载百分比、进入特定区域闪退、版本更新或更换显卡驱动后首次启动极慢或边玩边编译卡顿，社区常与 PSO/着色器缓存不匹配或损坏关联（`【社区高频】`）。
-- **机制背景**：Windows DirectX 与显卡厂商维护通用驱动级着色器缓存：
-  - `%LOCALAPPDATA%\D3DSCache`（DirectX）
-  - `%LOCALAPPDATA%\NVIDIA\DXCache`、`%LOCALAPPDATA%\NVIDIA\VkCache`、`%LOCALAPPDATA%\NVIDIA\GLCache`（NVIDIA）
-  - `%LOCALAPPDATA%\AMD\DXCache`、`%LOCALAPPDATA%\AMD\GLCache`（AMD）
-  - `%LOCALAPPDATA%\Intel\ShaderCache`（Intel）
-  此外 Steam 在各游戏库维护 `steamapps\shadercache`，仅作只读展示。
+- Epic 的 UE-148289（`assets/official_links.json` 中的 `ue_issue_afterburner_rtss`）记录了特定环境中运行 MSI Afterburner 或 RTSS 时打开 UE 项目出现 GPU 崩溃的案例。它不能证明《无限暖暖》中的同类报错由该软件引起。
+- `scripts/collect_processes.py` 匹配已知进程名和窗口标题关键词。Discord、Xbox Game Bar、OBS、NVIDIA Overlay、游戏加加或小黑盒等命中时，先核对故障期间是否开启了悬浮窗、录屏或串流。普通 `nvcontainer` 服务不足以证明启用了覆盖层。即使命中程序，也无法由此确认它已挂接游戏。
+- 若故障与切屏、录制或叠加显示同时出现，可由玩家暂时关闭一项相关功能，在相同条件下复测并记录结果。复用已经做过的对照，不重复要求退出无关软件。工具不终止进程。
+- 远程控制软件可能带有虚拟显示适配器（`virtual_remote`）。核对故障发生在本地屏幕还是远程串流期间。虚拟屏不计入物理独显数量，也不能据此判断独显异常。
 
-### 2.1 为什么通用缓存体积大 ≠ 缓存损坏（M2 防误报纪律）
-- 通用着色器缓存是系统/驱动的正常持久化缓存，几个 GB 体积本身完全正常。
-- 因此 M2 的 `cache_corruption` 维度评分**绝不单凭 `D3DSCache`/`DXCache` 体积大就给高分**；只有当日志/崩溃上下文出现着色器编译失败、`CreateGraphicsPipelineState` 失败、`PSO` 报错或 Pak 读取异常签名，或者驱动刚发生变更（`driver_changed_since_log=true`）且有 GPU/加载异常时，才把“缓存不匹配”作为对照线索之一（缓存目录存在仅作低权重辅助信息）。
+## 何时考虑缓存
 
-### 2.2 M1 缓存清理已实现的范围与铁律（与只读诊断严格分离）
-- `run_diagnosis.py` **永远只读**，只列清单（文件数、体积、最近修改时间 UTC、状态）并给出 M1 Dry-Run 入口命令文本，**绝不自动调用清理器**。
-- 清理使用独立入口 `python -B scripts/clean_cache.py`。由宿主代为执行时，必须先取得本轮 A 项授权，核对预览后再取得单独的清理或恢复确认。
-  1. **先 `plan` Dry-Run**：查看精确目标、文件数、体积、`game_process_check` 与 `CLEAN-` 确认令牌，向用户展示并取得**明确同意**。
-  2. **范围严格限 7 个白名单目录**：`D3DSCache`、`NVIDIA\DXCache`、`NVIDIA\VkCache`、`NVIDIA\GLCache`、`AMD\DXCache`、`AMD\GLCache`、`Intel\ShaderCache`；可用 `--groups` 限定分组子集。
-  3. **Steam `steamapps\shadercache` 永不进入自动清理白名单**（只展示；如需处理由用户在 Steam 客户端内自行决定），绝不向任何 `steamapps` 路径写入/删除/建备份。
-  4. **先备份、三方哈希校验、后删除**：`apply` 必须指定已存在且位置合法的 `--backup-dir` 和当前实时匹配的 `CLEAN-` 令牌；工具在备份子目录中复制并验证（源复制前、源复制后、备份副本三方 SHA-256 一致）成功、写入 `manifest.json` 后才开始删除；备份失败退出码 `4` 且源文件一个不动。
-  5. **保护性跳过与故障自动回滚**：备份后被修改的文件记入 `skipped_modified` 保留不删（退出码 `4`）；符号链接/Junction、反作弊目录跳过；删除中途 `PermissionError` 等 I/O 错误立即停止并**自动从备份增量回滚**。缓存根目录本身保留（只清空内部文件与空子目录）。
-  6. **纯增量回滚**：`rollback` 先无令牌预览拿 `RESTORE-` 令牌再执行；只恢复当前缺失且备份哈希完好的文件，绝不覆盖已存在的不同内容文件（记为 `conflict`），天然幂等。
+| 观察 | 下一步 |
+|---|---|
+| 固定进度停滞、更新后首次启动变慢、刚进入新区域时卡顿 | 确认持续时间、能否恢复、是否仍在下载或编译。仅凭等待时间或缓存体积无法确认缓存损坏。 |
+| 同一时段出现着色器编译失败或图形管线状态创建失败 | 结合驱动与游戏版本核对报错。若考虑清理通用缓存，先向玩家说明范围、重建成本与恢复限制。 |
+| `LogPakFile`、`LogIoStore` 出现读取失败、签名或哈希不匹配 | 优先核对对应平台的资源修复或完整性验证入口。通用着色器缓存清理无法修复损坏的游戏资源包。 |
 
-### 2.3 清理通用缓存的预期代价（必须如实告知用户）
-- 清理通用着色器缓存属于**低风险可回滚对照手段**，不是“官方认证的根治方法”（标注 `【社区高频】`）。
-- 清理后的第一次或前几次游戏启动，显卡驱动需要**重新编译着色器**：可能出现首次启动变慢、进入新场景短暂卡顿（shader compilation stutter），属预期现象，通常运行一阵后重新生成缓存即缓解。
-- 如果闪退根因是显卡超频不稳、内存余量不足、运行库损坏或官方版本 bug，清缓存不会解决这些问题；所以报告总是把官方修复/完整性校验、驱动核对、内存与覆盖层排查放在前面或并列呈现。
+`cache_corruption` 是诊断分类名，涵盖着色器、管线和资源包异常。缓存较大、目录存在或驱动版本变化都不能单独支持清理。签名判定见[崩溃证据与关联](m2_crash_signatures.md)。
 
-## 3. 游戏私有缓存与 `PSOVersion.ini` 偏方（高风险提示区，永不自动执行）
-- **涉及对象**：游戏目录下 `X6Game\Saved\PSOVersion.ini`、`X6Game\Saved\PaperBin`、`*.upipelinecache`。
-- **社区流传偏方**：把 `PSOVersion.ini` 中 `PreCompiledPSOVersion=1` 改为 `0` 并将文件设为“只读”，试图强制重新编译 PSO 管线缓存；或删除 `PaperBin` 目录。
-- **为什么本 Skill 只提示风险、绝不动手**
-  1. 这些对象位于**游戏安装目录内**，改写/删除属于修改游戏目录文件，触碰本工具合规红线，并可能影响反作弊或完整性校验。
-  2. 可能副作用包括：每次启动重新编译导致启动/加载持续变慢、游戏版本更新后文件被官方覆盖回滚、文件校验异常或启动失败。
-  3. “只读”属性修改同样是对游戏目录的写入变更，**M1/M2 永不执行**。
-  4. 官方 1.0 已把特定光追闪退列为已修复版本项：对于旧社区偏方，报告明确劝阻继续修改 `PSOVersion.ini`，引导走官方更新与正常画质开关。
-- **Skill 展示内容**：仅展示 `PSOVersion.ini` 的“是否存在、字节大小、最后修改时间（UTC）、是否链接”元数据（内容永不 `open` 读取，属性永不修改），以及 `PaperBin` 与 `*.upipelinecache` 的存在性/体积/最新 mtime 元数据。
+## 只读清单与清理范围
+
+`scripts/run_diagnosis.py` 可列出缓存状态、数量、大小和修改时间，不会调用清理器。独立入口 `scripts/clean_cache.py` 只允许处理下列位于 `%LOCALAPPDATA%` 的七个目录。
+
+| 分组 | 允许清理的相对目录 |
+|---|---|
+| DirectX | `D3DSCache` |
+| NVIDIA | `NVIDIA\DXCache`、`NVIDIA\VkCache`、`NVIDIA\GLCache` |
+| AMD | `AMD\DXCache`、`AMD\GLCache` |
+| Intel | `Intel\ShaderCache` |
+
+Steam 库中的 `steamapps\shadercache`、引擎共享的 `UnrealEngine\Common\DerivedDataCache` 和 `%ProgramData%\NVIDIA Corporation\NV_Cache` 仅可列入只读清单。以清理器的白名单及本次所选分组为准。
+
+由宿主代办时，首次授权只允许预览。只想查看占用时到此结束。写入前需核对游戏和启动器已退出、目标与备份位置，并单独取得本轮确认。清理前备份并校验，恢复时只补回缺失且校验通过的文件。发生冲突时保留现有文件。流程和异常处理见[清理与恢复安全说明](m1_clean_safety.md)及[命令说明](../scripts/clean_README.md)。
+
+通用缓存供多个程序使用。清理后首次启动或进入新场景可能因重新编译着色器而变慢，其他程序也可能受影响。备份不能保证撤销清理后产生的所有变化。
+
+## 游戏私有文件的读取边界
+
+- `scripts/collect_game_layout.py` 统计游戏 `Saved` 下 `PSOVersion.ini` 的文件元数据、`PaperBin` 目录和 `*.upipelinecache` 文件信息。
+- 当配置探针运行时，`scripts/collect_game_config.py` 可从符合条件的明文 `PSOVersion.ini` 读取白名单键 `PreCompiledPSOVersion`。遇到 `_XYP_` 私有编码则报告 `private_encoded`，不解密。读到值为 `0` 仅说明配置状态，不能据此推断是谁改过文件或是否设置了只读属性。
+- 这些对象均在清理范围之外。手改 PSO 配置、改写只读属性或删除游戏私有缓存可能影响加载、更新和完整性校验。工具不执行这些操作。出现光追报错时核对当前版本和游戏内开关，历史修复条目只说明当时的适用范围。

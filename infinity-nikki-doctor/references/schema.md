@@ -4,7 +4,9 @@
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
-使用 `python -B scripts/run_diagnosis.py --format json` 时，stdout 输出单个 UTF-8 JSON 对象（默认已脱敏）。未脱敏 JSON 仅限本机临时调试，必须显式传 `--format json --no-redact`（**不能与 `--output` 同用**）。`run_diagnosis.py` **永远只读诊断、脚本自身零联网、绝不调用 `clean_cache.py`**（因此 `mode` 恒为 `"M2_READ_ONLY"`）。
+在 Skill 根目录运行 `python -X utf8 -B scripts/run_diagnosis.py --format json`，stdout 输出一个默认脱敏的 JSON 对象。脚本离线读取证据，不调用 `clean_cache.py`。`--no-redact` 仅用于本机 JSON 调试，不能与报告导出、摘要保存或比较、监测或独立画质咨询同用。
+
+下表描述常规故障诊断（`m2.v1`，`mode=M2_READ_ONLY`）。`--quality-goal` 返回 `quality.v1`，`mode=quality`。宿主的缓存清单与对话复测分别使用 `mode=cache` 和 `mode=feedback`，详见下文“独立咨询、缓存和跨次对比”。读取结果时同时核对 `schema_version` 和 `mode`。
 
 > 对话、报告与工单统一引用 `analysis` 及 `repair_plan`。旧字段 `top_reasons`、`triage.hypotheses`、`advice_summary`、`guide_cards` 与 `actions` 仅供专业模式追溯，不能视作执行队列。
 
@@ -30,23 +32,23 @@
 | `storage` | object | `{install_dir, path_analysis, drive, file_system, total_gb, free_gb, free_bytes, min_recommended_free_gb, meets_60gb_recommendation, media_type, unit_note, reason}` |
 | `processes` | object | 覆盖层进程与窗口标题关键字只读匹配计数（`window_title` 匹配后立即丢弃标题原文，只保留 `window_hit_count` 与 `matched_by`） |
 | `shader_caches` | array | 通用着色器缓存只读清单（厂商目录 + 每个 Steam 库 `steamapps\shadercache` 各一项），**仅 LIST 不清理** |
-| `game_layout` | object | 游戏目录结构元数据只读展示；`PSOVersion.ini` 仅元数据字段（文件系统元数据存在性/大小/修改时间，**从不读取其内容或改属性**） |
+| `game_layout` | object | 记录游戏目录及 `PSOVersion.ini` 的存在性、大小与修改时间。配置探针另在 `game_config.psoversion.values` 返回可读的 `PreCompiledPSOVersion`，不修改文件或属性 |
 | `top_reasons` | array | Top-3 候选方向参考（通常 3 项，含 `is_fallback_assumption`），结构见 §2.3 |
 | `advice_summary` | object | `{immediate[], needs_confirmation[], official[]}` 三档建议文案列表 |
 | `crash_classification` | object | 六维崩溃维度参考分类结果，结构见 §2.4 |
 | `crash_evidence` | object | M2 跨源只读崩溃证据关联汇总，结构见 §2.5 |
 | `guide_cards` | array | 官方/技术引导步骤卡列表，见 §2.6 |
 | `official_known_issues` | array | 来自 `assets/official_known_issues.json` 的内置版本化官方已知问题目录，见 §2.7；**最新是否有新增已知问题以 `official_verification` 联网核验结果为准** |
-| `probes` | array | 探针审计记录 `{name, status, elapsed_ms, note}`，`status` 取值 `ok` / `partial` / `error` / `timeout` / `skipped`（分诊按分支跳过项记 `skipped` 并写理由） |
+| `probes` | array | 检查记录 `{name, status, elapsed_ms, note}`。状态包括 `ok`、`partial`、`not_found`、`unavailable`、`error`、`timeout`、`skipped`。区分未找到记录、无法取得读数和按分支跳过 |
 | `scope_notice` | object | `{covered, not_covered}` 明确当前已实现范围与未覆盖项（含脚本自身不联网、`_XYP_` 不解密、内核 ETW 未做、`.dmp` 仅结构解析、联网检索由执行 Agent 完成后经 `--official-snapshot` 传入等说明） |
-| `runtime_libs` | object | `{vc_runtime: {x64, x86}, dotnet, dlls[], missing_critical[], note, ...}`：只读在位检测，不安装不下载 |
+| `runtime_libs` | object | `{available, status, vc_runtime, dotnet, system_dlls[], missing_critical[], note, ...}`。只读检查运行库和系统 DLL |
 | `game_config` | object | `{available, read_only: true, psoversion, user_settings, user_engine_ini, warnings[], note, ...}`；详见下方 `.ini` 结构说明 |
 | `deep_profile` | object | `{enabled, status, duration_sec, sample_count, counters[], findings[], note}`；CIM 计数器统计（无管理员、不加载内核驱动、不落盘 ETL） |
-| `lang` / `i18n` | string / object | 报告语言 `zh-CN` 或 `en`；`i18n` 为 `{lang, supported[], catalog_keys, missing[], extra[], note}`（目录位于 `assets/i18n_zh-CN.json` 与 `assets/i18n_en.json`） |
+| `lang` / `i18n` | string / object | 报告语言 `zh-CN` 或 `en`。`i18n` 为 `{lang, supported[], catalog_dir, catalog_keys, missing[], extra[], evidence_text_policy}`，对应 `assets/i18n_zh-CN.json` 与 `assets/i18n_en.json` |
 | `cpu` | object | `{available, name, cores, logical, max_clock_mhz, status}`：CPU 只读摘要，不采集序列号 |
 | `quality_budget` | object | 官方基准建议档位 + 实测显存预算对照，见 §2.8 |
-| `device_card` | object | 报告第一屏「设备摘要 → 官方配置对照 → 官方基准建议档位」结构化数据，见 §2.9 |
-| `official_verification` | object | **v0.4.1 核心新增**：官方资料联网核验结果与来源索引，见 §2.12（恒存在，未传快照时 `mode="builtin_baseline"`） |
+| `device_card` | object | 设备摘要、官方配置对照及基准档位，见第 2.9 节 |
+| `official_verification` | object | 官方资料核验结果与来源索引，见第 2.12 节。未传快照时 `mode="builtin_baseline"` |
 | `system_policy` | object | `{available, checks[], findings[], finding_count, registry_read_only: true, note}`；`findings[].code` 含 TDR、页面文件、独显首选项、`engine_ini_overridden` 等，只读无写入 |
 | `gpu_usage` | object | 单次后台 GPU 引擎占用采样聚合（无管理员、不持续轮询、不结束进程） |
 | `triage` | object | （仅未加 `--no-triage` 时存在）`{branch, branch_label, branch_source, matched_keywords[], planned_probes[], skipped_probes[], hypotheses[], questions[], evidence_flags{}, actions_planned[], notes[], ...}`，见 §2.10 |
@@ -55,9 +57,9 @@
 | `support_bundle` | object | （加 `--emit-actions` 时由 `scripts/report_support_bundle.py` 生成）客服工单草稿与附件清单，见 §2.13 |
 
 #### `game_config.user_settings` 白名单与诊断字段
-- 每项公共字段：`{exists, path_label, status, values{}, size_bytes, mtime_utc, diagnostics{}, note?}`。`values` 只含白名单键（`user_settings` 为 17 键，含 `sg.ShadowQuality` 等 10 个 `sg.*` 子项与 `sg.PostProcessQuality`），白名单外内容不解析不回显。
-- `status`：`ok` / `not_found` / `skipped_link` / `skipped_oversize` / `read_error` / **`private_encoded`**（文件以 `_XYP_` 私有编码开头，本机实测存在）。
-- `diagnostics`：`{format, encoding, scanned_key_count, whitelist_matched_count, sg_matched_count, sg_keys_observed, read_note}`。`format` 为 `plain_ini` 或 `xyp_private_encoded`；`read_note` 始终给出透明中文说明（如 `_XYP_` 不逆向解密的原因与“游戏内 设置 → 图像”核对建议、0 命中时的实际编码与扫描键数说明）。
+- 基本字段为 `exists`、`path_label`、`status` 和 `values`。视读取结果附加 `size_bytes`、`mtime_utc` 和 `diagnostics`。`user_settings` 白名单有 17 个键，其中 11 个以 `sg.` 开头，包含 `sg.ResolutionQuality` 和 10 个画质子项。
+- `status` 可为 `ok`、`not_found`、`skipped_link`、`skipped_oversize`、`read_error` 或 `private_encoded`。最后一种表示文件以 `_XYP_` 开头，`values` 为空。
+- `diagnostics` 包含 `format`、`encoding`、`scanned_key_count`、`whitelist_matched_count`、`sg_matched_count`、`sg_keys_observed` 和 `read_note`。`format` 可为 `plain_ini`、`xyp_private_encoded` 或 `unknown`。读取失败或未命中时结合 `status` 和 `read_note` 核对原因。
 
 ### 2. 关键嵌套结构
 
@@ -92,6 +94,7 @@
 - `driver_comparison` / `driver_changed_since_log`：`{driver_changed_since_log, comparison_basis, log_driver_version, log_driver_tail, current_wmi_driver_version, current_driver_tail, note}`，按末两段版本号比对；`true` 表示日志生成之后驱动版本已变化，不等于新驱动导致旧崩溃。
 - `crash_context_insights.rhi_summary.multi_driver_recurrence`：跨多个不同显卡驱动版本仍复现的标记（为 `true` 时候选动作不再生成驱动重装项）。
 - `timeline[]`、`clusters[]`、`official_issue_matches[]`（`fixed_in_version_notes` 与 `acknowledged_in_statement`，后者 `fixed_in_version` 恒 `null`，报告显示“无（原文未标修复版本）”）、`symptom_hints_matched[]`、`dumps_metadata`、`privacy_and_time_notes[]`。
+- `dumps_metadata` 统计转储文件的数量、大小与时间。`dumps_metadata.structure` 单列有界结构解析的状态、结果及拒绝原因，不含转储内存和线程上下文。
 
 #### 2.6 `guide_cards[]`
 引导卡结构 `{card_id, title, category, emphasized, relevance, priority, tier, tier_label, evidence_level, evidence_level_tag, summary, steps[], links[], safety_note, triggered_by[]}`：
@@ -110,7 +113,7 @@
 | `peak_used_mb` / `budget_mb` / `over_budget_ratio` / `budget_basis` | 崩溃窗口 `Local Used / Local Budget`；无预算行时 `over_budget_ratio=null`、`budget_basis="insufficient"` 并注明“不以外推替代实测” |
 | `official_tier` / `official_tier_label` | **官方基准建议档位 key 与标签**（`balanced/平衡档`、`refined/精致档`、`ultra/极致档`；完全无硬件参考依据时可为 `null` 并说明原因） |
 | `recommended_tier` / `recommended_tier_label` | 向后兼容字段，取值**恒与 `official_tier` / `official_tier_label` 一致**（绝不再输出 `"recommended"` key 或“推荐档”标签） |
-| `gpu_tier_match` | 显卡与官方参考档匹配详情（命中型号、匹配方式、参考 GPU 字符串） |
+| `gpu_tier_match` | 核对 `basis` 和 `evidence_level` 区分官方列名型号与技术外推。仅凭 `tier_basis=official_gpu_match` 不能断定该型号已列入公告 |
 | `tier_basis` | `official_gpu_match`（显卡对照官方门槛）/ `settings_reference`（按可读子项参考）/ `vram_reference`（显存粗估参考）/ `unresolved`（证据不足） |
 | `confirmation_label` | `官方配置对照结论` 或 `参考对照（需结合现场复核）` |
 | `tier_source` | 档位依据来源 `{title, url, published_at, applicable_version, retrieved_at, origin, evidence_level}`，直接取自 `official_verification.tier_source`（联网核验时为 `origin="web_snapshot"`，否则 `"builtin_baseline"`） |
@@ -133,10 +136,10 @@
 - 文案禁区由 `assets/wording_rules.json` 约束，回复和报告均须复核。
 
 #### 2.10 `triage`
-- `branch`：`launch_fail` / `update_fail` / `crash_in_play` / `crash_rt` / `crash_scene` / `crash_on_exit` / `gpu_timeout` / `app_hang` / `loading_stall` / `unknown`；`branch_source`：`explicit` / `hint` / `answer` / `default`。
-- `planned_probes[]` 与 `skipped_probes[]`（`{probe, reason}`）：跳过项在报告中写明理由。
+- `branch`：`launch_fail` / `update_fail` / `crash_in_play` / `crash_rt` / `crash_scene` / `crash_on_exit` / `gpu_timeout` / `app_hang` / `loading_stall` / `performance` / `unknown`；`branch_source`：`explicit` / `hint` / `answer` / `default`。
+- `planned_probes[]` 为计划执行的探针名列表，`skipped_probes[]` 每项为 `{probe, reason}`。
 - `hypotheses[]`：`{id, label, score, confidence, confidence_label, rank, prior, cost, evidence_keys[], matched_evidence[], evidence_deferred[], basis_note, status: "pending_verification", status_label: "待验证假设", verification: string[]}`。全部为待验证候选排序，`verification` 给出可操作的验证/证伪建议，供执行 Agent 复核、调整或否定。
-- `questions[]`：`{key, text, options[{value, label}]}`；`--answer 键=值` 回填（最多 4 组）。
+- `questions[]` 最多提供两个候选问题，格式为 `{key, text, options[{value, label}]}`。同次命令通过 `--answer 键=值` 最多传入 4 组回答。
 - `evidence_flags{}` 与 `actions_planned[]` 驱动候选参考动作筛选；`--no-triage` 时不存在 `triage` 键。
 
 #### 2.11 `actions` / `restart_gate`
@@ -191,23 +194,30 @@
 - `rollback`：必填 `--manifest`。**不传 `--confirm-token` 时为只读预览**（输出 `restore_token`，`RESTORE-...`）；带匹配 `--confirm-token` 时执行纯增量恢复。
 
 ### 2. 清理与回滚 JSON 关键字段
-- 通用字段：`schema_version, skill_version, action, generated_at_utc, local_appdata`（stdout 中替换为 `%LOCALAPPDATA%`）, `groups`。
-- `apply` 结果：`status`（`ok` / `noop` / `partial` / `backup_failed` / `aborted_rolled_back` / `aborted_rollback_incomplete` 等）、`backup_result`、`clean_result`。**stdout 与导出 Markdown 绝不包含真实 `backup_root` 或 `manifest.json` 路径**（真实路径只在本机 stderr 提示中给出）。
-- `manifest.json`（`schema_version: "m1.manifest.v1"`，`status: "verified"`）：含 `local_appdata`、`groups`、`targets[]`（`target_key`、`target_rel_posix`、`target_root`、`files[]`（`relpath, size_bytes, sha256`）、`subdirs[]`）与 `total_files, total_bytes`。
-- `rollback` 结果：`status`（`preview` / `ok` / `partial`）、`preview`、`restored_count`、`already_ok_count`、`conflict_count`（不覆盖冲突文件）、`failed_count`。
+三种操作的 JSON 结果都包含 `schema_version`、`skill_version`、`action`、`generated_at_utc`、`game_process_check`、`exit_code` 和 `redaction`。其余字段按阶段读取。
+
+| 阶段 | 可用字段与含义 |
+|---|---|
+| `plan` | `dry_run=true`、`write_performed=false`。包含 `local_appdata`、`groups`、`targets[]`、`total_files`、`total_bytes`、`required_backup_space_bytes`、`scan_degraded` 和 `confirm_token`。默认对本机路径脱敏 |
+| `apply` 早期结束 | `status=noop` 表示当前无文件可清，`clean_result=null`。`status=backup_failed` 时检查 `error` 和 `backup_created`，未进入删除阶段 |
+| `apply` 备份通过后 | `backup_summary` 记录 `backed_up_files`、`backed_up_bytes` 和 `status=verified`。`clean_result` 记录实际删除、保留与回滚结果。状态可为 `ok`、`partial`、`aborted_rolled_back` 或 `aborted_rollback_incomplete` |
+| `rollback` 预览 | `mode=preview`、`dry_run=true`、`write_performed=false`。查看 `restore_token`、`would_restore`、`already_ok`、`conflict_count`、`unavailable_count`、`can_execute` 和 `per_target[]`。预览不返回执行状态 `status` |
+| `rollback` 执行 | `mode=execute`、`dry_run=false`，`status` 为 `ok` 或 `partial`。`restored_count` 大于 0 时 `write_performed=true`。`already_ok` 统计相同文件，`conflict_count` 统计保留的冲突，`failed_count` 统计失败项 |
+
+`manifest.json` 是本机恢复清单，包含真实路径，勿随报告分享。其 `schema_version` 为 `m1.manifest.v1`，`status` 为 `verified`。清单含 `local_appdata`、`backup_root`、`groups`、`targets[]`、`total_files` 和 `total_bytes`。每个目标记录 `target_key`、`target_rel_posix`、`target_root`、`files[]`（`relpath`、`size_bytes`、`sha256`）和 `subdirs[]`。
 
 ### 3. 清理 CLI 退出码与流约定
 
 | 退出码 | 含义 | stdout | stderr |
 |---:|---|---|---|
-| `0` | `plan` 成功；`apply` 完整成功或 `noop`；`rollback` 预览成功或执行成功 | 脱敏 Markdown 或 JSON | 本机终端提示（含真实备份/manifest 本地路径提示，勿外发） |
-| `2` | 参数、令牌不匹配、备份目录越界、空间不足、游戏运行中、进程预检 fail-closed、manifest 防篡改校验失败 | 空（零写入） | 中文原因与处理指引 |
-| `3` | 未预期内部异常（删除中非预期异常会先自动回滚） | 视异常发生点 | 脱敏错误摘要 |
-| `4` | 执行期安全中止/未完成：备份或哈希校验失败未删源、删除中止已回滚、保留备份后被改动项、回滚有失败项 >0 | 已生成的脱敏审计结果（若有） | 中止原因与本机备份位置提示 |
+| `0` | 预览成功、清理成功或 `noop`、恢复成功（保留冲突项） | 默认脱敏的 Markdown 或 JSON | 实际备份位置等本机提示，勿外发 |
+| `2` | 参数、路径、空间、令牌、进程或清单校验失败。游戏运行状态仅阻止写入，不阻止只读预览 | 空 | 校验原因 |
+| `3` | 未预期内部异常。删除中止时尝试回滚 | 视异常发生点而定 | 错误提示 |
+| `4` | 备份失败未删源、删除中止并尝试回滚、保留已改动项或恢复不完整 | 以实际状态和计数为准 | 本机备份位置等提示 |
 
 ## 三、单位与脱敏口径
 - 报告中的 `GB` 与 `free_gb` / `total_gb` / `min_recommended_free_gb` 统一按 `1 GB = 1024³` 字节（GiB）计算；MB 按 `1024²` 字节计算。
-- 脱敏器保护：用户名、`C:\Users\<name>` 非 ASCII 段、计算机名、邮箱、32 位 hex ID、SteamID64、SID、正文独立 GUID、IP/MAC、PNP 实例序列替换为 `<...>` 占位；**4 段驱动版本号与 `https://` 官方 URL 完整保留**。验收报告不含本机真实用户名。
+- 脱敏器使用占位符替换可识别的用户名、用户路径、计算机名、邮箱、账号标识、SID、GUID、IP、MAC 和设备实例序列，保留四段驱动版本号和官方 HTTPS 链接。分享前仍需检查摘录、相对路径和缓存确认令牌。
 
 ## 性能与监测记录
 
@@ -249,7 +259,7 @@
 | `--symptom <分支>` / `--answer <键=值>` | 症状分支名；回答分诊问题（最多 4 组） |
 | `--no-triage` / `--emit-actions` | 关闭自适应分诊，按固定流水线取证。仅需原始候选、重启说明与客服草稿时加 `--emit-actions`，两类方案默认提供 |
 | `--deep` / `--deep-seconds <秒>` | 短时只读 CIM 性能采样（1–15 秒） |
-| `--output <文件>` / `--force` | 导出须父目录已存在且不在游戏/缓存/Windows/反作弊路径内；覆盖已有文件需用户同意才加 `--force` |
+| `--output <文件>` / `--force` | 另存脱敏报告。HTML 用 `.html`，Markdown 和兼容 JSON 报告用 `.md`。使用游戏、缓存、Windows 和反作弊目录之外的现有目录。`--force` 仅允许覆盖报告，摘要必须使用新文件 |
 | `--incident-at <时间>` | 异常时间，ISO 8601 带时区。未提供时，闪退诊断定位可关联的最近游戏异常，性能诊断不借用旧闪退时刻 |
 | `--crash-days <天数>` / `--log-path <目录>` | 事件窗口 1–90 天（默认 7）；可选额外只读日志目录 |
 | `--symptom-hint <简述>` / `--no-redact` | 单行提示（1–200 字，原文不入报告）；`--no-redact` 默认禁用（仅限本机调试 JSON 且不落盘） |

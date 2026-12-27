@@ -1,9 +1,9 @@
 # Nikki Doctor · 暖暖诊所更新日志
 
-## v0.7.0 · 本地构建，尚未发布
+## v0.7.0 · 源码已公开，尚未发布正式安装包
 
 - **按场景分诊**　独立记录游戏当时的场景和最终现象。换装、拍照、传送、家园、副本、特定地图和限时活动都有对应检查。区分持续低帧、首次进入卡顿、间歇停顿和长时间游玩后变卡。
-- **监测和导入**　经本轮批准后可限时读取 Windows 系统计数器。支持指定 HWiNFO、PresentMon、通用 CSV 或 JSON，以及由助手核实的截图和文字读数。默认不启动限时监测。
+- **监测和导入**　限时监测默认关闭。可在对话中批准本轮监测，或在命令行指定 `--monitor-seconds` 读取 Windows 系统计数器。支持导入 HWiNFO、PresentMon、通用 CSV 或 JSON，也可由助手核实截图和文字读数。
 - **离线趋势**　中英文 HTML 双模式报告增加时间曲线、故障标记、分段统计及逐帧指标。不同来源和生成帧分开标注。只在相应证据充足时建议单项可撤回的验证。
 - **多轮复测**　保存须逐次选择。摘要 v2 保留首次诊断和最近 9 轮复测，兼容读取 v1。对话反馈无需再次采集。符合条件时跳过已单独尝试且仍复现的改动。不会沿用旧授权。
 - **资料维护**　按需核查游戏公告、厂商说明和社区线索，分别记录版本和时效。超过 30 天未复核时提醒重查。脚本及报告保持离线。
@@ -23,4 +23,4 @@
 
 ### 安装与示例
 
-下载 [infinity-nikki-doctor-0.6.1.zip](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/infinity-nikki-doctor-0.6.1.zip)，按[中文说明](README.md)或[英文说明](README.en.md)安装。安装包只包含运行所需文件、说明和许可。[22 份模拟报告](evidence/quality-review/README.md)可单独下载查看。
+下载 [infinity-nikki-doctor-0.6.1.zip](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.6.1/infinity-nikki-doctor-0.6.1.zip)，按 v0.6.1 的[中文说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)或[英文说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)安装。安装包只包含运行所需文件、说明和许可。该版本的 [22 份模拟报告](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/evidence/quality-review/README.md)可单独下载查看。

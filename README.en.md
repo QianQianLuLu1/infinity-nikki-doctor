@@ -6,15 +6,15 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS and stutter. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
-**The source tree contains v0.7.0. It has not been published to GitHub.** Use the local `infinity-nikki-doctor-0.7.0.zip` or follow the [build instructions](CONTRIBUTING.md). Platforms that require bilingual metadata can use the `-marketplace.zip` build. Both include the same diagnostic tools.
+**This branch contains the v0.7.0 source. There’s no GitHub Release for it yet.** The latest release is [v0.6.1](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1). To use the new features in v0.7.0, [build the ZIP from source](CONTRIBUTING.md).
 
-[Changes in v0.7.0](CHANGELOG.md) · [27 sample reports](evidence/quality-review/README.md) · [Previous public release v0.6.1](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1)
+[Changes in v0.7.0](CHANGELOG.md) · [27 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
 
 ## Get started
 
 Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library and installs nothing. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
 
-1. Locate the local v0.7.0 ZIP. If you choose the previous public version, use the matching Skill ZIP on that release page. Monitoring, the additional scenes and multi-round history require v0.7.0.
+1. This guide covers timed monitoring, additional scenes and multi-round history in v0.7.0. After building, choose `infinity-nikki-doctor-0.7.0.zip` in `dist`. Platforms that require bilingual metadata can use the separate `-marketplace.zip` build. Both packages include the same diagnostic tools.
 2. Import the ZIP if your assistant supports it. For manual installation, extract the entire `infinity-nikki-doctor` folder into your assistant’s Skills directory. You should see [SKILL.md](infinity-nikki-doctor/SKILL.md), `scripts`, `assets`, and `references` directly inside that folder.
 3. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
 
@@ -25,14 +25,14 @@ Nikki Doctor matches game logs to Windows events around that time. The initial c
 <details>
 <summary>Check Python and verify the download</summary>
 
-Open PowerShell in the folder containing the ZIP and run these commands.
+The local build script produces only a ZIP. If a trusted source provides a checksum file for the same version, compare the ZIP’s SHA-256 with the entry for its exact filename. For example, download the ZIP and `SHA256SUMS.txt` from the [v0.6.1 release](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1) and open PowerShell in the folder containing both files.
 
 ```powershell
-Get-Content -LiteralPath '.\SHA256SUMS-0.7.0.txt'
-Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.7.0.zip' -Algorithm SHA256
+Get-Content -LiteralPath '.\SHA256SUMS.txt'
+Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
 ```
 
-Check the ZIP against its entry in the checksum file. After extraction, run this from the `infinity-nikki-doctor` folder to check the local runtime. Keep the interpreter path private.
+**Check the v0.7.0 runtime.** After extracting v0.7.0, run this command from the `infinity-nikki-doctor` folder. Keep the interpreter path private.
 
 ```powershell
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
@@ -52,7 +52,7 @@ Use local scripts in `local` mode. In `conversation` mode or if execution is blo
 | Check shader caches | “How much space does my DirectX shader cache use? Just show me the size and file count.” |
 | Compare retests | “Use the summary I selected. After turning off the overlay, I tried the same teleport three times in 30 minutes without a crash. What changed?” |
 
-The report starts with the likely cause, supporting evidence, open questions, and next steps. Switch to **Professional mode** to see the timeline, error codes, hardware details, and log excerpts. For an offline preview, choose a file from the [sample index](evidence/quality-review/README.md) or open the [English sample](evidence/quality-review/english.html). Click **Download raw file** on GitHub, then open the HTML file in your browser. All samples use simulated data.
+The HTML report opens in **Summary**, with the likely cause, supporting evidence, open questions, and next steps. Switch to **Technical** to see the timeline, error codes, hardware details, and log excerpts. For an offline preview, choose a file from the [sample index](evidence/quality-review/README.md) or open the [English sample](evidence/quality-review/english.html). Click **Download raw file** on GitHub, then open the HTML file in your browser. All samples use simulated data.
 
 ### Read performance charts
 
@@ -62,11 +62,13 @@ Windows counters measure system load. Frame timing, temperatures and power need 
 
 ## What you control
 
-- **Timed sampling is off by default.** Approve the current monitoring item in chat to observe system load for about 120 seconds. You can cancel the check.
+The initial diagnosis is read-only. Timed sampling and cache cleanup stay off. You only need to decide what to approve if the assistant lists actions it can perform in this session.
 
-- **A items** are tasks the assistant can help with. To approve specific items, send a separate message such as `Run A1` or `Run A1, A3` using the current list. `Run all AI actions` approves all current A items. Report buttons only copy text. You can stop at any time. Previous approvals expire.
+- **A items** are tasks the assistant can help with. To approve specific items, send a separate message such as `Run A1` or `Run A1, A3` using the current list. `Run all AI actions` approves all current A items. Approval buttons only copy text. You can stop at any time. Previous approvals expire.
 - **U items** are steps you perform, such as changing graphics settings or testing the game. Nikki Doctor leaves game files, the registry, and anti-cheat components untouched. It won’t install drivers or restart your PC.
-- **Cache cleanup and restoration require two confirmations.** Close the game and launcher. The first approval allows a preview. Check the folders, file count, size, backup location, and risks before sending the exact follow-up prompt, such as `Confirm cache cleanup A1` or `Confirm cache restore A1`. Cleanup verifies backups before deletion. Restoration adds only missing files. Rebuilding shaders can briefly cause stutter.
+- **Timed sampling is off by default.** Approve the [monitoring item](evidence/quality-review/monitor.html) separately in chat to observe system load for about 120 seconds. On the command line, specifying `--monitor-seconds` starts sampling directly.
+- **Checking cache usage ends with a preview.** You can review folders, file counts, and sizes without changing any files.
+- **Cache cleanup and restoration require two confirmations.** Close the game and launcher. The first approval allows a preview only, even if you approved all A items. Check the scope, backup location, and risks. If there are files to clear or restore, send the exact follow-up prompt, such as `Confirm cache cleanup A1` or `Confirm cache restore A1`. Cleanup verifies backups before deletion. Restoration adds only missing files. Rebuilding shaders can briefly cause stutter.
 
 > **Stop testing if your PC shows a blue screen, restarts unexpectedly, or reports a serious hardware error.** Save your work and contact device support.
 
@@ -102,10 +104,16 @@ python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom crash_in_play -
 
 **4. Compare a later test with the summary from step 3.**
 
-Replace the sample time, UTC offset, duration, number of runs, changes, and outcome with your actual results. This example describes one 30-minute run with the overlay off. Use `--test-result recurred` if the game crashed again. Keep `--same-scene` only if you tested the same scene.
+Just before you start the retest, use PowerShell to record the start time and UTC offset. Keep the window open and run the comparison in the same session after the retest.
 
 ```powershell
-python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at "2026-12-25T20:00:00+08:00" --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
+$testAt = Get-Date -Format o
+```
+
+This example describes one 30-minute run with the overlay off. Enter the actual duration, number of runs, changes, and outcome. Use `--test-result recurred` if the game crashed again. Keep `--same-scene` only if you tested the same scene. If you’re recording an earlier test, replace `$testAt` with its actual start time including the UTC offset.
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at $testAt --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
 ```
 
 Add `--summary-out "$HOME\nikki-second.json"` only if you want to keep this round for a later comparison.
@@ -119,7 +127,9 @@ python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom performance --s
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom performance --scenario home --monitor-seconds 120 --format html --output "$HOME\nikki-home.html"
 ```
 
-Run `python -B .\scripts\run_diagnosis.py --help` for more options. The default output is redacted Markdown. Use `--format json` for [structured data](infinity-nikki-doctor/references/schema.md).
+By default, the script writes redacted Markdown to standard output (the terminal). Use `--format json` for [structured data](infinity-nikki-doctor/references/schema.md). To save a copy with `--output`, use `.html` for HTML and `.md` for Markdown. For compatibility, JSON reports saved with `--output` also require `.md`. Use `--summary-out` with a new `.json` filename to save a separate redacted summary for retests.
+
+If you know when the incident happened, include the time and UTC offset with `--incident-at`. Run `python -B .\scripts\run_diagnosis.py --help` for more options.
 
 ## Contribute
 

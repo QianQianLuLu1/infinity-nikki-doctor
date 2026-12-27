@@ -1,9 +1,9 @@
 """Tiny JSON-catalog i18n layer for the report skeleton (M3/T7).
 
 Why not gettext: `.mo` compilation adds a build step for a two-language, report-only
-vocabulary. A flat JSON catalog (i18next-style keys, `{name}` placeholders) is enough,
-keeps the package pip-free, and lets new languages be added by dropping one
-`i18n_<lang>.json` file into `assets/`.
+vocabulary. A flat JSON catalog (i18next-style keys, `{name}` placeholders)
+keeps the package pip-free. Adding a language also requires updating language
+selection, localized report text outside the catalogs and the release manifest.
 
 Fallback contract: unknown key -> fall back to the default catalog -> fall back to the key
 itself. A missing/corrupt catalog never raises; it degrades to the default language.

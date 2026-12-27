@@ -515,7 +515,7 @@ def correlate_evidence(
         },
         "privacy_and_time_notes": [
             "日志行首时间戳为本地时间（无时区后缀），已按本机当前时区解释为 UTC；WER EventTime 与事件日志 TimeCreated 按 UTC/FILETIME 精确转换；CrashDateTime 为本地时间字符串，与 TimeOfCrash 互证",
-            "CrashContext.runtime-xml 仅白名单提取，CommandLine/UserName/LoginId/EpicAccountId/MachineId/GameData/PaperSDK.User.OpenID 等已在解析层忽略；.dmp 只统计元数据不读取二进制",
+            "CrashContext.runtime-xml 仅提取白名单字段，忽略命令行、用户名和账号等信息。.dmp 扫描先统计元数据，结构检查仅读取指定字段，不读取转储内存。",
             "反作弊应用/模块相关报告与事件已直接丢弃；无关第三方软件崩溃只计入整数计数，不输出其名称或路径",
         ],
     }

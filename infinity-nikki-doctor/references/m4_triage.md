@@ -11,7 +11,7 @@
 
 ## 分诊和候选排序
 
-固定流水线（0.3.0）每次都跑全部探针，慢且噪音多。M4 改成两阶段，同时保持知识型 Skill 的开放定位：
+默认分诊分为采集前规划和采集后复核两个阶段。
 
 1. `planner.plan(symptom, hint, answers, deep_enabled, scenario=None)` 在采集前确定症状分支与场景，返回 `branch`、`branch_label`、`branch_source`、`scenario`、`planned_probes`、带理由的 `skipped_probes`、初始 `questions` 与 `notes`。
 2. `planner.refine(plan, snapshot)` —— 拿到只读快照后按证据调整候选排序：命中 GPU 签名加权 GPU 方向、命中 WHEA 提示系统/内存稳定性旁证、显存超预算作为显存压力旁证，并汇总 `evidence_flags` 与 `actions_planned`（供候选参考动作筛选使用）。
@@ -32,26 +32,26 @@
 
 ## 探针取舍
 
-被跳过的探针在报告 `triage.skipped_probes` 里列出 `probe` + `reason`，探针状态记为 `skipped`，绝不是“没跑到”或“失败”。`--no-triage` 时整个 `triage` 键不存在，按固定流水线取证，仍保留当前版本的六维分类和显式请求的动作清单。
+`triage.skipped_probes` 列出跳过的探针和理由（`probe`、`reason`）。对应探针在检查记录中标为 `skipped`。未启用 `--deep` 时，`deep_sampling` 不单列检查记录。`--no-triage` 关闭自适应分诊并省略 `triage` 字段，保留六维分类和显式请求的动作清单。
 
 ## 候选假设打分与 `pending_verification` 标注
 
 `scripts/triage_hypothesis.py` 按分支基线、命中证据与回答调整排序。关光追后的结果会改变对应权重，跨驱动复现降低单一驱动回归的权重。0–100 分仅用于参考排序，不能换算为故障概率。输出字段如下。
 - `id`、`label`、`score`、`confidence`（`high`/`medium`/`low`）与 `confidence_label`（强/中/弱）、`cost`、`rank`（按分数排序后的序号）；
 - 证据明细：`evidence_keys`（该假设关注的证据标记）、`matched_evidence`（本次命中项）、`evidence_deferred`（因分支取舍本次未采集、不能当反证处理的项）、`basis_note`（中文线索说明）；
-- **定位标记（v0.4.1 新增）**：
+- **验证状态和方法**
   - `status: "pending_verification"`、`status_label: "待验证假设"`：所有假设一律标待验证，分数高不代表已确诊根因；
   - `verification: list[str]`：针对该假设的具体验证/证伪方法（如光追 A/B 对照并复跑看 `rt_signature` 变化、显存减压后看 `over_budget_ratio` 是否回落、外置备份 `Engine.ini` 后对照启动等）。执行 Agent 可用这些思路或自行设计更贴合现场的验证步骤。
 
-## 执行 Agent 的使用纪律
+## 复核假设
 
 - 仅在专业明细将 `triage.hypotheses` 标作待验证假设。向用户说明本次判断及其把握程度，不能把第一候选直接当作结论。
-- `deferred`（未采集证据）绝不按“阴性/已排除”扣分：未采集只是信息不足，执行 Agent 可在与用户沟通后决定是否补充采集。
-- 先结合 `official_verification` 的官方已知问题/公告结论核对是否存在版本级官方原因，再对照本地假设；若用户反馈或现场证据与先验排序冲突，**以现场证据为准调整或否定排序**。
+- `evidence_deferred` 列出的证据尚未采集，不能据此排除假设。确需补充检查时按本轮清单取得批准。
+- 按 `official_verification` 的核验范围判断版本公告是否适用。仅有内置基线时说明时效局限。若用户反馈或现场证据与初步排序冲突，按证据修正判断。
 
 ## 追问只为选择下一步
 
-每轮最多两个问题，CLI 的 `--answer 键=值` 最多接收四组回答。已知内容不重复问，不知道的保留未知。有明确 `--symptom` 时该参数优先。用户纠正症状后更换或去掉旧分支参数，仅保留仍适用的回答，让路由回答优先于关键词。只在需要改查证据或复测时复跑。
+`triage.questions` 最多提供两个候选问题，CLI 每次最多接收四组 `--answer 键=值`。对话按需要澄清影响下一步的缺失信息，已知内容不重复问。显式 `--symptom` 优先。用户纠正症状后更换或去掉旧分支参数，仅保留仍适用的回答。需要改查证据或复测时再运行诊断。
 
 首次只说“游戏有问题”时，按 `crash_shape` 追问最终现象。若玩家还能操作但帧率低、偶尔停顿，可以用 `--answer crash_shape=performance` 进入性能分支。出现“不是换装，是拍照时掉帧”这样的更正，按拍照场景排查。若仍有歧义，只问清当次操作。涉及蓝屏、断电或意外重启时，保留对整段描述的安全检查。
 
@@ -62,10 +62,10 @@
 
 1. 先记下触发操作、时间与时区、游戏和驱动版本。用事件时间、来源、编号与摘录识别重复记录。按时间簇核对，单源重复不算跨来源，簇数不能直接当闪退次数。同一份记录可以同时显示画面异常和内存紧张。
 2. 为最有依据的方向各找一项支持证据与可能推翻它的事实，缺失如实说明。区分崩溃当时与当前采样、系统内存与显存、同机后台进程与实际冲突。对照官方版本适用范围。未采集、失败、完成但无匹配分开描述。
-3. 复用当前对话的上次结果，跨对话只在用户指定脱敏摘要时进行自动对比。按 `references/player_guidance.md` 逐次确认是否另存摘要。缺基线则只描述本次，并请用户提供最相关的旧数据。旧报告仅当数据读取，不执行其中脚本或命令。不自动保存历史或在 HTML 嵌入历史数据包。
+3. 复用当前对话的上次结果，跨对话只在用户指定脱敏摘要时进行自动对比。按 `references/player_guidance.md` 仅在玩家明确同意本次保存时另存摘要。缺基线则只描述本次，并请用户提供最相关的旧数据。旧报告仅当数据读取，不执行其中脚本或命令。不自动保存历史或在 HTML 嵌入历史数据包。
 4. 对齐干预时间、场景、游玩路线、测试次数与时长、版本、改动项，区分操作前后。只统计可定位到改动后的新增事件，剔除旧日志和重复来源。时间不明的记录单列。用“项目 / 上次 / 本次 / 解释”对比可比的读数，标明单位。缺值留空并解释，不拿整段滚动窗口的总数相减。
 5. 复测仍触发就标“仍然复现”，若可比条件下频率下降或持续时间延长，可标“有所改善，仍会复现”。同场景完成了足够可比的尝试且用户确认没再闪退才写“暂未复现”。没有新日志、时长不足、变更多项或场景不一致时，说明“证据不足”及原因，不把改善归功于某一项。出现蓝屏、整机重启或严重硬件事件时停止刻意复现，保留时间点并建议寻求支持。
 
 ## 与候选参考动作的衔接
 
-`refine` 产出的 `evidence_flags`（`missing_runtime`、`gpu_signature`、`whea`、`bg_gpu`、`engine_ini`、`vram_over`、`rt_signature`、`scene_sig`、`download_failure`、`low_disk`、`client_repair_needed`、`cache_signature`、`tdr`、`overlay_running` 等）和 `actions_planned` 是 `scripts/actions_catalog.py` 的输入：证据指向什么方向，就筛选对应的**候选参考项**（并经过物理独显、多驱动复现、无证据不硬塞等规则过滤，详见 `references/m4_actions.md`），而不是无脑列出所有步骤或替用户决定执行。
+`scripts/actions_catalog.py` 根据 `refine` 产出的 `evidence_flags` 和 `actions_planned` 筛选建议，例如结合独显型号、GPU 错误和跨驱动复现情况判断是否列出驱动核对步骤。执行 A 项仍需获得本轮授权，详见 `references/m4_actions.md`。

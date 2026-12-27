@@ -67,7 +67,11 @@ class Release06Tests(unittest.TestCase):
                     self.assertNotIn(stale, text)
                 plan = data["repair_plan"]
                 self.assertEqual(plan["schema_version"], "repair_plan.v2")
-                if data["lang"] != "en":
+                if data["lang"] == "en":
+                    self.assertIn("Summary", text)
+                    self.assertIn("Technical", text)
+                    self.assertNotIn("Professional mode", text)
+                else:
                     self.assertIn("AI 可以帮你做的", text)
                     self.assertIn("需要你操作的", text)
                 self.assertEqual('class="copy-phrase"' in page, bool(plan["agent"] and plan["status"] == "pending"))

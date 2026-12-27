@@ -1,57 +1,39 @@
-# UE5 GPU 崩溃分类、显存换页机制与 M1+M2 取证边界
+# UE5 图形崩溃与显存压力
 
-## 1. Epic 官方 GPU 崩溃分类（来源：Epic《Dealing with a GPU Crash When Using Unreal Engine》）
-Epic 官方文档（`epic_gpu_crash_guide` / `epic_gpu_crash_guide_en`）把 Unreal Engine GPU 崩溃的常见诱因归纳为以下几类，说明“闪退不是一个病”，不能把 GPU 报错笼统归为“显卡坏了”：
-1. **内容/资产侧错误**：过密网格、HLSL 着色器死循环、Niagara GPU 粒子超时等。
-2. **自定义渲染 Pass 耗时过长**：单帧 GPU 工作超出 Windows TDR（Timeout Detection and Recovery）阈值。
-3. **引擎资源管理或页错误**。
-4. **显卡驱动 Bug**：特定驱动版本与特定渲染管线组合不稳定（既可能“太旧”，也可能“太新与缓存/特性组合不适配”）。
-5. **硬件过热或稳定性问题**：GPU 温度/供电不稳、核心或显存超频/降压不稳（超频不稳常表现为游戏 `GPU Crashed / Device Removed` 而非整机蓝屏）。
-6. **显存耗尽（VRAM exhaustion）**：Windows 对显存做了虚拟化；显存超额分配后系统会把数据换页到共享内存/系统内存，来回换页极慢，容易进一步触发 GPU 超时（TDR）。
-7. **其他应用引发的 GPU 超时连带拖垮引擎**：Epic 官方文档明确提到其他程序占用 GPU 超时也可能导致引擎 Device Removed（与覆盖层/监控软件问题相互印证）。
+## 先定位本次故障
 
-## 2. 关键日志标记与取证常识（M2 已实现只读解析）
-- **`DXGI_ERROR_DEVICE_REMOVED`（`0x887A0005`）**：识别 GPU 崩溃的核心标记；伴随 `DXGI_ERROR_DEVICE_HUNG`（`0x887A0006`）、`D3D12` 错误时通常指向 GPU 超时/驱动/显存压力方向。
-- **`LogD3D12RHI` 启动段与报错段**：UE 日志中记录显卡适配器名称、`dedicated video memory`（专用显存 MB）、`shared system memory`（共享内存 MB）与驱动版本（`Driver Version: 546.17 (internal:31.0.15.4617, unified:546.17)`）及 `Driver Date`（构建日期）。
-  - M2 已只读提取并展示 `adapter_runtime_info`（来自 `LogD3D12RHI`，弥补 WMI `AdapterRAM` 32 位约 4GB 截断缺陷，如日志读得 `10067MB` 而 WMI 只显示约 4GB）。
-  - 驱动版本对比采用**末两段数字**（如 `15.4617` vs `16.2147`）以兼容 NVIDIA 内部 `31.` 与 WMI `32.` 前缀差异；`Driver Date` 标注为“构建日期”而非“安装日期”。
-- **日志路径与读取上限**：打包 UE 游戏日志位于 `<游戏根>\X6Game\Saved\Logs`、`<安装盘同级或 LOCALAPPDATA>\X6Game\Saved\Logs`（精确为 `%LOCALAPPDATA%\X6Game\Saved\Logs`）与 `Saved\Crashes` 崩溃子目录内 `.log`/`.txt`（另支持用户显式 `--log-path` 指定普通日志目录）。M2 只读有界窗口（每文件头 64 KiB + 尾 512 KiB、总字节预算 ≤8 MiB、最多 16 个日志文件、时间预算 5s），绝不读取任何 `.ini` 正文，绝不跟随符号链接/Reparse Point。
-- **`_XYP_` 私有编码标记（真机观察，诚实降级）**：
-  - 真机实测中，本机《无限暖暖》部分 `Saved\Logs` 日志行使用带 `_XYP_` 标记的私有编码/混淆格式（本次真机 18 探针运行观测到日志行混淆占比指标 `obfuscated_line_ratio ≈ 0.987`）。
-  - 本 Skill **严守合规边界：不逆向工程、不解密 `_XYP_` 私有编码算法**。解析器统计观测到的 `_XYP_` 行比例并设置 `obfuscated_log_observed=True`，在报告 `privacy_and_time_notes` 与 `obfuscation_note` 中如实说明“日志含私有编码内容，工具按安全边界不做逆向解密，日志侧可见信号可能不完整”。
-  - 因此：日志侧只命中少量明文签名（或明文行少）**不等于游戏没有崩溃**，必须结合不依赖日志明文的 `CrashContext.runtime-xml`、WER `Report.wer` 与系统事件日志跨源关联。
-- **`-gpucrashdebugging` 启动参数的适用边界**：Epic 文档推荐的该调试参数主要面向**编辑器/开发构建**；对于商业打包发行版，不能假定添加该参数即可获得有效 Aftermath 调试信息。M1/M2 不修改任何启动参数、不引导用户改启动项注入调试器。
-- **WER 与 `LocalDumps`**：Windows 错误报告（WER）是微软官方 dump 采集通道。写入 `HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps` 注册表属于**系统策略写操作**，本 Skill **永不代写注册表**；M2 只读扫描已存在的 `Report.wer` 文本元报告，**从不读取 `.dmp` 二进制崩溃转储**（只 `lstat` 统计数量、大小与 mtime），也不附加调试器。
+`DXGI_ERROR_DEVICE_REMOVED`（`0x887A0005`）或 `GPU Crashed or D3D Device Removed` 表明游戏失去了可用的图形设备。核对同一时段的 `DEVICE_HUNG`、`DEVICE_RESET`、显存统计、崩溃上下文及 Windows 事件，再考虑诱因。单个错误码无法证明显卡损坏，也无法确认某个驱动版本导致了故障。
 
-## 3. `CrashContext.runtime-xml` 白名单、内存与 RHI 洞察（M2 实现细节）
-`scripts/parse_crash_context_parser.py` 对 `CrashContext.runtime-xml` 实施**严格白名单解析**（先检查 `<!DOCTYPE` / `<!ENTITY` 防 XXE，再用标准库 `xml.etree.ElementTree`，单文件大小上限 `512 KiB`，超限直接 `skipped_oversize_context` 不打开读取）：
+Epic 的 GPU 崩溃指南（`assets/official_links.json` 中的 `epic_gpu_crash_guide`、`epic_gpu_crash_guide_en`）列举了多种可能性。下表用于选择有依据的排查方向。
 
-1. **允许提取的白名单字段**（长度各自截断，防止超长文本）：
-   - 基本崩溃字段：`CrashType`（如 `GPUCrash`、`Exception`、`Assert`）、`ErrorMessage`（≤800 字符）、`TimeOfCrash`（FILETIME/自 1601 秒数/Unix 秒/ISO 字符串多格式归一 UTC）、`CrashDateTime`、`EngineVersion`、`BuildVersion`、`ExecutableName`、`SecondsSinceStart`、`IsEnsure`、`IsStall`、`IsAssert`。
-   - GPU 型号字段：`MiscPrimaryGPUBrand` / `Misc.PrimaryGPUBrand`。
-   - 内存统计字段（`MemoryStats.*`）：`TotalPhysicalGB`、`AvailablePhysical`、`UsedPhysical`、`PeakUsedPhysical`、`bIsOOM`、`OOMAllocationSize`。据此识别 `low_free_ram_pressure`（崩溃瞬间可用物理内存低于总量约 8%）与 `bIsOOM` 内存耗尽标志。
-   - 图形接口字段（`RHI.*`）：`RHIName`、`AdapterName`、`UserDriverVersion`、`InternalDriverVersion`、`DriverDate`、`FeatureLevel`（如 `SM5`、`SM6`）、`GPUVendor`、`DeviceId`、`IntegratedGPU`、`DREDHasBreadcrumbData`、`DREDHasPageFaultData`（DRED 标志位仅记录是否存在面包屑/页错误数据标志）。
-2. **调用栈只取模块基名**：从 `CallStack` / `PCallStack` / 崩溃线程字段中用正则提取 `Module.dll!` / `Module.exe` / `name 0xaddr` 形式的模块基名（剥离全部目录路径与 `0x...` 偏移地址，拒绝纯 hex 短偏移噪声如 `de918e`，去重保留前 10 个），用于识别 `nvlddmkm`/`nvwgf2umx`（NVIDIA 驱动）、`amdkmdag`/`atikmdag`（AMD）、`igdkmd*`（Intel）、`KERNELBASE.dll`、`ntdll.dll` 等故障归属模块。**绝不输出原始大段 PCallStack 字符串或内存地址**。
-3. **解析层直接忽略（永不进入数据结构）的敏感标签**：
-   `CommandLine`、`UserName`、`SessionUserName`、`LoginId`、`EpicAccountId`、`MachineId`、`HostName`、`GameData`、`PaperSDK.User.*`（含 OpenID）、`__sentry` 块、`ExecutionGuid`/`CrashGUID`、`EngineBuildUrl`/`ProjectBuildUrl`、`UserDescription`、`GameSessionID`。
-   —— 它们在解析器白名单阶段就被直接丢弃，比脱敏器更前置一层保护。
+| 方向 | 可核对的线索 | 局限 |
+|---|---|---|
+| 场景或渲染负载 | 故障是否只发生在特定地图、特效、拍照或换装操作，是否出现着色器或图形管线错误 | 渲染任务过长可触发 Windows 超时检测和恢复（TDR）。现有记录通常无法定位具体网格、着色器或渲染步骤。 |
+| 显存与内存压力 | 同一会话的用量和预算、分配失败信息、崩溃瞬间可用物理内存 | 超预算可能引起资源迁移和额外等待，日志不足以证明发生了换页或 TDR。 |
+| 驱动和其他程序 | 事件 4101、LiveKernelEvent 141/117、同一显卡的驱动变化、故障期间的录制或叠加显示 | 系统事件可能来自其他程序。与游戏时间相近只提供旁证。 |
+| 硬件与系统稳定性 | 玩家反馈的超频、降压、供电情况及相关 WHEA 记录 | 单次温度或已纠正事件无法确定硬件故障。有蓝屏、意外重启或严重硬件错误时先保存工作、暂停刻意复现并联系设备支持。 |
 
-### `FeatureLevel = SM5` 与光追排除线索
-- 当崩溃上下文记录的 `FeatureLevel` 集合**仅为 `SM5`**，且日志没有光线追踪报错签名、用户 `--symptom-hint` 也未提到光追时，`blame_ranker` 明确写入一条“关键排除线索”：当前崩溃发生在 SM5 特性级别而非光追典型路径，**不把“开启光追”列为第一主因**。
-- 这避免了“只要看到官方有光追公告就万事归因光追”的偷懒逻辑；若用户提示光追或日志有光追报错，再做游戏内光追开关 A/B 对照与 1.0 已修复版本核对。
+## 日志、崩溃上下文与转储
 
-### 换驱动时点核对（`driver_changed_since_log`）与多驱动复现（`multi_driver_recurrence`）
-- **换驱动时点**：当真机历史崩溃发生在旧驱动 `31.0.15.4617`（统一版号 `546.17`），而当前 WMI 驱动已是 `32.0.16.2147` 时，末两段 `15.4617 != 16.2147` → `driver_changed_since_log = True`。
-  - **方向解释（极易混淆，务必写对）**：是**崩溃日志生成之后才更换了驱动**，而不是“这个新驱动导致了上个月的那次旧崩溃”。引导卡 `driver_tiered_guidance` 据此提示：如果换驱动正是为了修这批旧崩溃，应先观察当前新驱动下是否产生**新的**崩溃目录（看 `Saved\Crashes` 文件夹修改时间即可），不要继续频繁来回换驱动；若新驱动下仍持续新增崩溃，再转向内存压力、超频/叠加层或回退稳定版对照。
-- **多驱动复现**：统计多份 `CrashContext` 中 `RHI.UserDriverVersion` 的去重版本数。若多次 `GPUCrash` 横跨 ≥2 个不同显卡驱动版本（`multi_driver_recurrence=True`），提示“不像是单一驱动版本更新引入的孤立回归”，从而把排查重心更多放到内存压力、显卡超频/硬件稳定性、特定场景负载或游戏自身版本问题上。
+- `LogD3D12RHI` 可记录适配器名称、专用显存、共享内存、驱动版本和驱动日期。日志中的专用显存可补充受 32 位字段限制的 WMI `AdapterRAM`。先核对日志里的显卡和当前设备是否相符。多显卡环境中，编号 0 不能单独证明游戏实际使用哪张卡。
+- `CrashContext.runtime-xml` 可提供 `CrashType`、图形接口（RHI）、内存统计和部分调用栈模块基名。`RHI.DREDHasBreadcrumbData`、`RHI.DREDHasPageFaultData` 只表示记录了相应标志。工具没有解析 DRED 的完整执行轨迹。模块出现也不足以确定出错组件。
+- 当已见的 `FeatureLevel` 只有 `SM5`，日志没有光追错误且玩家未提及光追时，优先核查其他方向。若发现相应错误或玩家明确报告与开关有关，可在设备稳定时单独对照游戏内光追设置。历史公告不证明当前故障已经修复。
+- 遇到 `_XYP_` 私有编码日志，解析器只统计匹配行并分析可读内容，不解密。可读记录很少时，交叉核对崩溃上下文、WER 和事件日志。无法读到签名时仍需保留不确定性。
+- WER 探针读取已有的 `Report.wer`。游戏崩溃目录中的 `.dmp` 先登记元数据，独立的结构探针可打开文件解析有限的 MINIDUMP 结构，不读取内存载荷。工具不启用 `LocalDumps`、修改启动参数、附加调试器或进行符号化。开发构建使用的 `-gpucrashdebugging` 在商业发行版中未必可用。
 
-## 4. 为什么“页面文件关闭/过小”与“物理内存余量极低”是合理加剧因素（标注【技术推断】）
-- 物理内存门槛官方定为 16GB。UE5 大世界流式加载在传送、切区域时会瞬时占用大量内存与显存映射。
-- 若用户手动关闭 Windows 页面文件（分页文件），或固定上限过小，一旦提交内存（Commit）超出物理内存 + 分页文件总和，轻则分配失败（OOM），重则加剧 GPU 显存换页压力与进程异常退出。
-- **当前真机实测区分口径**：本机当前为 `manual`（手动设置，`D:\pagefile.sys` 分配 49152 MB，可用物理内存约 3.47 GB / 总物理内存 15.62 GB）。因此它是“16GB 内存偏紧、换页缓冲依赖手动 48GB 页面文件”的资源压力背景，**不是 `pagefile_disabled`（关闭页面文件）**；`low_ram_memory_pressure` 只有在 CrashContext 实证崩溃瞬间可用物理内存不足 8% 时才触发（基础分 68，页面文件关闭时升至 74），并且清楚标注 `【技术推断】`（内存紧张是诱因或放大器，不是已证实的唯一根因）。
-- **合规边界**：页面文件属于系统级策略。Skill 只检测并给出状态与手动路径说明（恢复“自动管理所有驱动器的分页文件大小”），绝不写注册表、绝不调用 `wmic`/`bcdedit` 修改页面文件或 TDR 设置。
+具体路径、读取上限及时间关联见[崩溃证据与签名](m2_crash_signatures.md)。配置与转储的读取范围见[只读检查](m3_capabilities.md)。
 
-## 5. 为什么 M1+M2 不加载 LibreHardwareMonitor 等内核监控驱动
-- 温度、风扇转速、实时电压等传感器读取需要 Ring0 内核驱动（WinRing0 / PawnIO 等）访问 MSR/PCI 配置空间。
-- 在装有游戏反作弊系统的 PC 上加载第三方内核驱动，存在被反作弊驱动拦截、误报或冲突的风险；同时加载驱动通常需要管理员权限，且会在系统上留下驱动加载/服务记录（不再是纯只读）。
-- 因此 M1+M2 所有硬件信息均取自 Windows 原生 WMI/CIM 静态信息与 PowerShell `Get-WinEvent` 只读查询，**零内核驱动加载、零管理员要求、零驱动写入**。
+## 核对驱动时间线
+
+`driver_changed_since_log` 只比较历史记录和当前系统的版本号。先排除虚拟屏与基础显示适配器，已知日志型号时再按型号筛选。无法唯一对应设备或缺少可比较的版本号时，结果保持未知。
+
+- 当前 WMI 版本的末两段数字与可用的内部版号、统一版号逐一比较。任一候选匹配即视为相同。比如 `31.0.15.4617` 与 `32.0.15.4617` 的末两段相同。驱动日期反映构建或发布信息，无法推断玩家安装日期。
+- 历史版本和当前版本不同，先确认换驱动之后是否有新的同类故障。旧记录不能说明当前驱动有问题。
+- `multi_driver_recurrence=true` 表示同一适配器名称下的 `GPUCrash` 记录跨至少两个驱动版本。此时仅凭某一次版本变更难以解释全部故障。仍需核对游戏版本、触发场景、显存及系统内存。
+
+## 区分显存预算、系统内存与页面文件
+
+1. 将同一日志、同一时间段的 `Local Used` 与 `Local Budget` 配对。专用显存容量和动态预算含义不同。旧显卡的预算不能直接用于当前显卡的画质建议。
+2. `Out of memory` 或 `MemoryStats.bIsOOM` 表明存在分配失败线索。区分系统内存与显存还需要更多记录。崩溃上下文显示可用物理内存低于总量的 8% 时，`low_free_ram_pressure` 提示当时余量较低。事后读取的内存使用情况无法还原崩溃瞬间。
+3. 页面文件可能影响系统提交上限。`manual` 表示手动配置，`disabled` 表示关闭。仅凭手动配置或当前文件大小无法判断提交空间不足。工具不更改页面文件、TDR 或其他系统策略。
+4. `--deep` 采集系统计数器，不能直接测量游戏帧率、GPU 温度或功耗。工具不加载第三方监测驱动。若已有玩家指定的监测记录，先核对来源、时区、单位及采样间隔，再按[性能指南](performance.md)比较故障前后的读数。

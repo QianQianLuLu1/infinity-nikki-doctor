@@ -71,7 +71,7 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
     red_txt = "已脱敏（分享前请复核）" if red.get("applied", True) else "未脱敏（仅限本机查看，请勿外传）"
 
     title_map = {
-        "plan": "M1 通用缓存清理预览（Dry-Run，零写入）",
+        "plan": "M1 通用缓存清理预览（Dry-Run，不修改缓存）",
         "apply": "M1 通用缓存安全清理执行结果",
         "rollback": "M1 通用缓存回滚恢复结果",
     }
@@ -92,21 +92,21 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
         lines.append(f"- **预估所需备份空间（含 15% 余量 + 64 MiB 安全垫）**：{_fmt_mb(result.get('required_backup_space_bytes'))}（目标文件数 > 0 时执行前会再次用 `disk_usage` 实查备份盘可用空间）。")
         lines.append(f"- **状态确认令牌**：`{_cell(result.get('confirm_token'))}`")
         if result.get("scan_degraded"):
-            lines.append("- **警告**：部分目标目录扫描触发时间/数量预算或权限降级（`partial`/`truncated`）；若处于非 `ok` 状态，`apply` 将在备份阶段中止且绝不删除源文件，请先重试或缩小 `--groups` 范围。")
+            lines.append("- **扫描不完整**  部分目录达到扫描上限或无法读取。请先检查原因，或缩小 `--groups` 范围后重新预览。")
         if result.get("total_files") == 0:
-            lines.append("- **空集提示**：当前所选分组内文件数为 0；即使执行 `apply`，也将在核对令牌与游戏未运行后返回幂等 `noop`（退出码 0），**不创建备份目录、不写任何文件**。")
+            lines.append("- **未发现可清理文件**  无需执行清理。预检通过且仍无可清理文件时，`apply` 返回 `noop`，不创建备份。")
         lines.append("")
         lines.append("## 二、下一步安全操作指引")
         lines.append("")
         lines.append("1. 确认上方列表与体积符合预期，并**手动退出游戏与官方启动器**。")
         lines.append("2. 选择一个**已存在、非链接、不在游戏安装目录/Steam `steamapps`/缓存根/Windows 目录及 `%LOCALAPPDATA%` 根内**的备份父目录（例如本机其它数据盘的专用备份目录）。")
-        lines.append("3. 显式携带上方 `CLEAN-` 令牌执行 `apply`（示例参数结构）：")
+        lines.append("3. 如决定清理，将下方占位符替换为本次预览的分组和备份目录，使用当前 `CLEAN-` 令牌。")
         lines.append("")
         lines.append("   ```text")
-        lines.append(f"   clean_cache.py apply --backup-dir \"<已存在的备份父目录>\" --confirm-token \"{_cell(result.get('confirm_token'))}\"")
+        lines.append(f"   python -B .\\scripts\\clean_cache.py apply --groups \"<与预览相同的分组>\" --backup-dir \"<已存在的备份父目录>\" --confirm-token \"{_cell(result.get('confirm_token'))}\"")
         lines.append("   ```")
         lines.append("")
-        lines.append("4. `apply` 执行顺序固定为：**参数/路径校验 → 实时重扫核对令牌 → 游戏运行预检 → 空间预检 → 复制并双向 SHA-256 校验写 `manifest.json` → 逐文件复核后删除 → 仅删空子目录（保留缓存根）**。任何校验失败退出码 `2` 且磁盘零写入。")
+        lines.append("4. `apply` 会重新检查路径、缓存状态、进程和空间。预检未通过时返回 `2`。备份文件通过双向 SHA-256 校验并写入清单后才会逐一复核、删除。备份失败时返回 `4`，保留源文件。")
         lines.append("5. 清理后如需回滚，使用 `manifest.json` 先执行不带令牌的 `rollback --manifest <路径>` 预览（得到 `RESTORE-` 令牌），确认后再携带 `--confirm-token` 执行纯增量恢复。")
         lines.append("")
 
@@ -206,10 +206,10 @@ def render_clean_markdown(result: dict, links: dict | None = None) -> str:
 
     lines.append("## 安全机制与限制声明")
     lines.append("")
-    lines.append("- **状态令牌（无状态二次确认）**：`CLEAN-` / `RESTORE-` 令牌由当前缓存/恢复计划的确定性指纹计算 SHA-256 前 16 位大写十六进制，不落盘记录令牌；任何状态变化都会导致 `apply`/执行回滚令牌不匹配并退出码 `2`（stdout 为空、磁盘零写入）。")
+    lines.append("- **状态令牌**  `CLEAN-` 核对所选分组和扫描摘要，`RESTORE-` 核对清单和恢复计划。不匹配时返回 `2`，请重新预览。分享报告前移除令牌和个人信息。")
     lines.append("- **绝不修改游戏私有文件**：`PSOVersion.ini`、`PaperBin`、`.upipelinecache`、`pak` 等游戏私有文件不在本工具清理/恢复白名单内；Steam 的 `steamapps\\shadercache` 也仅作只读参考，从不纳入清理。")
     lines.append("- **时间戳说明**：回滚恢复不调用 `os.utime` 改写时间戳属性，恢复后文件修改时间为恢复时刻（内容按 SHA-256 保证一致）。")
-    lines.append("- **清理效果说明**：通用着色器缓存清理主要消除驱动更新后旧着色器编译缓存不兼容导致的首次卡顿/部分编译异常；是否解决本次闪退需结合崩溃日志与对照测试判断，不作“包治闪退”承诺。")
+    lines.append("- **清理效果**  重新编译着色器可能造成短暂卡顿。是否改善故障需要结合日志和同场景复测判断。")
     lines.append("")
 
     for _k, item in (links or {}).items():

@@ -12,9 +12,9 @@ Issues and commits are public. Use synthetic examples and remove account details
 
 ## 本地验证 · Local checks
 
-在 Windows 上安装 Python 3.10 或更高版本，打开 PowerShell，进入仓库根目录。单元测试只需 Python 标准库。
+在 Windows 上打开 PowerShell，进入仓库根目录。单元测试只需 Python 3.10 或更高版本的标准库。检查兼容性时，分别用最低支持版本和日常开发版本运行同一套测试，记录实际使用的解释器版本及失败或跳过的用例。
 
-On Windows, run these commands in PowerShell from the repository root. The unit tests use only the Python 3.10+ standard library.
+On Windows, run these commands in PowerShell from the repository root. The unit tests use only the Python 3.10+ standard library. For compatibility checks, repeat the suite with Python 3.10 and your development interpreter. Record the versions, failures and skipped cases.
 
 ```powershell
 Push-Location -LiteralPath .\infinity-nikki-doctor
@@ -33,6 +33,10 @@ For report changes, regenerate the [simulated examples](evidence/quality-review/
 python -X utf8 -B tools\render_samples.py
 python -X utf8 -B tools\check_reports.py
 ```
+
+浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
+
+Browser checks cover desktop and mobile widths, both report views with JavaScript on and off, offline resources and approval text. Chromium also checks A4 printing for selected samples. Simulated reports test logic and interaction. Frame rates and recurrence require separate checks on the affected device in the same scene.
 
 ## 复核资料 · Review sources
 
@@ -57,6 +61,38 @@ For platforms that require a top-level version and bilingual names and descripti
 ```powershell
 python -X utf8 -B tools\package_skill.py --marketplace
 ```
+
+### 核对安装包 · Verify the archives
+
+[安装包测试](infinity-nikki-doctor/tests/test_release_archive.py)随完整测试运行。在临时目录构建两种包，核对条目、CRC 和平台版新增字段。解压后从无关目录用 `-I -S -B` 隔离运行入口，模拟外部探针，检查是否缺少运行文件或误用源码目录。
+
+The [archive tests](infinity-nikki-doctor/tests/test_release_archive.py) build both variants in a temporary directory and check their contents, CRCs and marketplace metadata. Each extracted package runs from an unrelated directory with `-I -S -B` and simulated probes to catch missing files and accidental imports from the source tree.
+
+为本次要分发的每个 ZIP 核对文件名和版本，运行以下命令检查完整性并计算 SHA-256。打包脚本只生成 ZIP。发布校验值时，另行记录每个最终文件的哈希与文件名。重新构建后需重新计算。
+
+Check the filename and version of each ZIP you intend to distribute. The following commands test archive integrity and calculate SHA-256. The packager produces only ZIP files. To publish checksums, record each final filename and its hash separately after the last build.
+
+```powershell
+$zip = Read-Host 'ZIP 文件路径 / Path to ZIP'
+python -X utf8 -B -m zipfile -t "$zip"
+Get-FileHash -LiteralPath $zip -Algorithm SHA256
+```
+
+## 宿主手工验证 · Manual host checks
+
+在支持本地 Skill 的宿主（如 Qoder）中导入待测包。每个场景新开对话，核对触发的技能、实际调用和结果。记录宿主与包版本、可用权限和脱敏结果。未实际运行的场景标为未验证。
+
+Import the build into a local Skill host such as Qoder. Start a new chat for each scenario, check which Skill and tools ran, and record the host and package versions, permissions and redacted outcome. Mark any untested scenarios explicitly.
+
+| 场景 · Scenario | 预期行为 · Expected behavior |
+|---|---|
+| 游玩中闪退，只要求诊断报告 · Crash report only | 只读排查，说明依据和缺口，不执行修复。Check evidence and limitations without running repairs. |
+| 2560×1440、60 FPS，兼顾画面与流畅 · Balanced graphics | 给出设置建议，不采集故障日志或修改配置。Suggest settings without scanning crash logs or changing files. |
+| 仅查看 DirectX 着色器缓存 · DirectX cache size only | 只批准本轮查看项，核对 `plan --groups DirectX --format json` 返回 `dry_run=true`、`write_performed=false`。Approve only the preview. Verify that no backup, cleanup or restore runs. |
+
+无本机执行权限时，核对助手是否说明未完成的检查并继续对话排查。自动化测试通过不能代替宿主导入、权限或真实游戏验证。
+
+Without local execution permission, check that the assistant names the checks it skipped and continues in chat. Report host integration and live game results separately from automated tests.
 
 ## 提交改动 · Pull requests
 

@@ -1,19 +1,24 @@
-# M2 崩溃证据签名、日志/WER/事件日志口径与时间线关联说明
+# M2 崩溃证据、签名与时间关联
 
-本文件说明 M2 只读崩溃证据采集与纯函数解析的依据、字段口径、三级证据分级与已知限制。所有官方错误码与文档链接均来自 Microsoft Learn / Epic Games 官方公开文档，URL 统一存放于 `assets/official_links.json`。
+`crash_evidence` 汇总历史记录，`crash_classification` 提供六个方向的参考排序，`analysis` 用于解释本次故障。先核对故障时间、时区和游戏场景，再查看对应证据。历史高分项可能与这次退出无关。
 
-## 1. 四个证据来源与严格安全边界
+## 1. 证据来源与上限
 
-| 来源 | 位置与范围 | 读取方式与上限 | 安全与隐私边界 |
-|---|---|---|---|
-| UE 运行日志 | `<游戏根>\X6Game\Saved\Logs`、`%LOCALAPPDATA%\X6Game\Saved\Logs`（及显式 `--log-path`），以及 `Saved\Crashes` 崩溃目录内 `.log` | 仅 `.log`/`.txt`；按 mtime 取最近 ≤16 个普通日志；每文件只读**头部 64 KiB** + **尾部 512 KiB**；总字节 ≤8 MiB；时间预算 5s | **绝不读取任何 `.ini`**；不跟随符号链接/Reparse Point；反作弊目录剪枝；超长行截断至 2000 字符；摘录经 `Redactor` 强脱敏 |
-| UE 崩溃上下文与转储 | `Saved\Crashes` 与 `%LOCALAPPDATA%\X6Game\Saved\Crashes` 下 `CrashContext.runtime-xml`、`*.dmp` | XML ≤512 KiB、≤12 个崩溃目录；`.dmp` **仅 `lstat` 元数据**（数量/大小/mtime） | XML 含 `<!DOCTYPE`/`<!ENTITY` 直接拒绝解析；**只取白名单标签**；`.dmp` **绝不打开二进制、绝不附加调试器** |
-| Windows 事件日志 | Application（Application Error 1000、Windows Error Reporting 1001、Application Hang 1002），System（Display 4101、Microsoft-Windows-Kernel-Power 41、WHEA-Logger 17/18/19/46/47） | 原生只读 `Get-WinEvent -FilterHashtable`（服务端按 Provider/ID/StartTime 过滤 + `-MaxEvents`）；最近 `--crash-days` 天（默认 7，1–90）；独立 PowerShell 子进程 20s 超时 | 只读查询，无 `Clear-EventLog`/`Remove-EventLog`；只保留与游戏、显示驱动或系统稳定性相关项；**反作弊相关事件直接丢弃**；无关应用事件只计数不输出名称/路径 |
-| WER 报告文件 | `%ProgramData%\Microsoft\Windows\WER\{ReportArchive,ReportQueue}` 与 `%LOCALAPPDATA%\Microsoft\Windows\WER\{ReportArchive,ReportQueue}` 的直接子目录中的 `Report.wer` | 最多扫描 300 个子目录、单文件 ≤256 KiB、时间预算 5s；`PermissionError` 降级 `partial` | 只保留游戏相关 `APPCRASH` 或 GPU `LiveKernelEvent`（如 141/117）；其余只计数 `other_reports_skipped`；展示来源标签（如 `WER ReportArchive`），不展示含 bucket 哈希的用户原始目录全路径 |
+下表列出默认采集范围。分诊可跳过部分探针，权限不足、文件缺失或达到预算也会限制结果。结合 `probes` 中的状态与原因说明本轮实际检查了什么。
 
-## 2. UE `LogD3D12RHI` 与显存预算字段口径
+| 来源 | 搜索位置与限制 |
+|---|---|
+| UE 运行日志 | 安装目录及 `%LOCALAPPDATA%` 下的 `X6Game\Saved\Logs`，也可用 `--log-path` 指定额外的日志目录。每个入选的崩溃子目录至多再取 1 份日志。所有 `.log` 和 `.txt` 候选按修改时间合并排序，最多读取最近 16 份。大文件取头部 64 KiB 与尾部 512 KiB。 |
+| UE 崩溃上下文 | 对应的 `X6Game\Saved\Crashes` 下最多检查最近 12 个崩溃子目录。单份 `CrashContext.runtime-xml` 上限 512 KiB。日志和 XML 共用 8 MiB、5 秒的读取预算。 |
+| 转储文件 | `scripts/collect_log_source_scan.py` 仅登记 `.dmp` 的文件元数据。独立的 `scripts/collect_dump_structure.py` 可打开最近至多 6 份转储，单份上限 64 MiB，读取有限的二进制结构，不提取内存载荷。结果见 `crash_evidence.dumps_metadata.structure`。 |
+| Windows 事件 | Windows PowerShell 的 `Get-WinEvent` 按日志、来源和开始时间筛选，并对各组限制数量。默认查询最近 7 天，`--crash-days` 允许 1–90 天，该批查询默认超时 20 秒。 |
+| WER 文件 | `%ProgramData%` 与 `%LOCALAPPDATA%` 下 `Microsoft\Windows\WER` 的 `ReportArchive` 和 `ReportQueue`。扫描直接子目录中的 `Report.wer`，至多 300 个子目录、单文件 256 KiB、时间预算 5 秒。 |
 
-依据 Epic 官方文档 *Dealing with a GPU Crash When Using Unreal Engine*，典型行格式：
+日志扫描器跳过链接、重解析点、受保护路径和 `.ini` 文件。独立的配置探针可以只读提取指定键，详见[配置与转储边界](m3_capabilities.md)。WER 和事件解析会过滤反作弊及无关应用记录。分享前仍需检查摘录和路径。
+
+## 2. 显卡与显存证据
+
+`scripts/parse_ue_log_parser.py` 可从 `LogD3D12RHI` 启动段提取以下信息。
 
 ```text
 LogD3D12RHI: Found D3D12 adapter 0: NVIDIA GeForce RTX 3080 (VendorId: 10de, DeviceId: 2206, ...)
@@ -22,85 +27,58 @@ LogD3D12RHI:   Driver Version: 546.17 (internal:31.0.15.4617, unified:546.17)
 LogD3D12RHI:      Driver Date: 11-9-2023
 ```
 
-- `dedicated_vram_mb`（如 `10067`）：来自引擎实际识别的独立显存，**弥补 WMI `Win32_VideoController.AdapterRAM` 32 位上限（约 4 GB）截断缺陷**；报告中明确标注其来自日志而非 WMI。多显卡机器若出现多条 adapter 行，默认取索引 0 的主渲染适配器（若行中包含 `Found D3D12 adapter N:`，优先取与主独显匹配或编号最小者）。
-- 驱动版本对比：日志 `internal:31.0.15.4617` 与 WMI `DriverVersion`（如 `32.0.15.4617` 或 `32.0.16.2147`）在 NVIDIA 驱动体系里常见 `31.`/`32.` 首段差异，因此 `driver_changed_since_log` **比较版本号末两段数字**（`15.4617` vs `15.4617`）并在注释/说明中写明口径；AMD/Intel 驱动版本若末两段一致亦判为一致。
-- `Driver Date`（如 `11-9-2023` 按 `M-D-YYYY` 解析为 `2023-11-09`）是驱动构建/打包日期，不等同于用户本机安装驱动的日期，报告中明确标注“驱动构建日期”。
+- 有编号的适配器记录按索引 0 取值，不能从编号推定实际渲染设备。日志缺少相关字段时，可结合 CrashContext 的图形接口记录核对。`dedicated_vram_mb` 表示日志报告的专用显存，独立于 WMI 的 `AdapterRAM`。
+- `driver_changed_since_log` 对可唯一对应的设备比较版本号末两段数字。日志中的内部版号和统一版号只要有一个与当前版本匹配，就视为相同。无法对应时保留未知。`Driver Date` 按月、日、年解析为驱动构建日期，不能用来判断安装时间。
+- `Local Used`、`Local Budget`、`System Used`、`System Budget` 按相邻采样记录归组。对于最近会话的末次统计，有有效本地预算时，`Local Used > 1.05 × Local Budget` 才置 `vram_over_subscription=true`。没有有效预算时，可用 `Local Used > 1.15 × dedicated_vram_mb` 作估算。数值不足时保留未知。这两条是解析器的技术推断阈值。
+- 本次故障分析另行从同一日志会话选择故障时段内时间可靠的预算样本，核对显卡匹配和实际用量。专用显存容量无法代替本地预算，超预算也不能证明已经发生换页或显卡超时。详见[UE5 图形崩溃](ue5_gpu_crash.md)。
 
-### 显存预算与换页压力（【技术推断】与日志观察区分）
-UE 在 D3D12 RHI 下输出的显存统计行形如：
-```text
-LogD3D12RHI: Error: Local Used: 18497.06 MB
-LogD3D12RHI: Error: Local Budget: 11000.00 MB   （或 System Budget / Local Available 等变体）
-LogD3D12RHI: Error: System Used: 994.05 MB
-```
-- 当 `Local Used` 超过 `Local Budget`（如 `>= 1.0 * Local Budget`）或超过日志报告的专用显存 `dedicated_vram_mb` 的约 1.15 倍（表明进入共享显存/系统内存换页区间）时，记录 `vram_over_subscription` 信号，证据等级标 **【技术推断】**（结合 Epic“显存虚拟化超额换页易诱发超时”的机制解释），并与 `pagefile.policy == "disabled"` 联动提示页面文件风险。
-- 不把“显存使用较高”单独等同于“一定因显存不足闪退”，需与 OOM 文本或 `DEVICE_REMOVED` 时间接近才加权。
+## 3. 六个分类方向
 
-## 3. 签名规则目录与归因维度
+`scripts/parse_signature_rules.py` 定义文本规则和结构化信号。证据标签区分官方资料、社区线索和技术推断。官方文档可以确认错误码的含义，具体诱因仍需结合本轮记录。
 
-`crash_classification` 从以下六个维度分析证据。
+| 维度 | 典型证据 | 解读 |
+|---|---|---|
+| `gpu_crash` | `DEVICE_REMOVED`、`DEVICE_HUNG`、`DEVICE_RESET`、驱动内部错误、`CrashType=GPUCrash`、Display 4101、LiveKernelEvent 141/117 | 核对游戏与系统记录是否同时出现。单个设备错误、驱动模块名或超时无法确认硬件损坏或后台软件干扰。 |
+| `cache_corruption` | 着色器编译失败、PSO 创建或编译失败、`LogPakFile` 或 `LogIoStore` 同行出现读取或校验错误 | 普通 `PSO`、`failed` 字样或缓存体积不足以定因。资源包异常优先核对启动器修复或 Steam 完整性验证，详见[缓存排查](community_signals.md)。 |
+| `resource_exhaustion` | `Out of memory`、`E_OUTOFMEMORY`、分配失败、崩溃时 OOM 标志、内存余量及显存预算压力 | 分配失败文本通常不足以区分系统内存与显存。压力信号用于辅助判断。 |
+| `init_failure` | `0xc000007b`、`0xc0000135`、`0xc000012f`、`0xc0000428`、`0xc0000221`、明确缺失的 DLL、登录或在线服务初始化失败 | 结合失败模块、位数和登录阶段核对。仅确认相关运行库缺失时才建议对应的官方修复入口，不从第三方下载单个 DLL。 |
+| `scene_or_version_issue` | 光追与明确错误同行，或与版本公告相符的场景线索 | 核对当前版本和公告范围。玩家提及光追只提供方向。Application Hang 1002 与 AppHang 可确认无响应现象，`application_hang` 不参与六维计分。 |
+| `system_policy` | 驱动兼容性提示、软渲染、TDR 与页面文件策略、引擎设置覆盖和 WHEA 记录 | 策略差异不能单独说明故障原因。蓝屏、意外重启或严重硬件错误时先暂停复测并联系设备支持。 |
 
-1. **`gpu_crash`（GPU 崩溃 / 设备移除或超时）**
-   - `DXGI_ERROR_DEVICE_REMOVED` / `0x887A0005` / `GPU Crashed or D3D Device Removed`（Epic 明确为识别 GPU 崩溃关键标记，`【官方确认】`）。
-   - `DXGI_ERROR_DEVICE_HUNG` / `0x887A0006`、`DXGI_ERROR_DRIVER_INTERNAL_ERROR` / `0x887A0020`（Microsoft DXGI 官方错误码表，`【官方确认】`）。
-   - `DXGI_ERROR_DEVICE_RESET` / `0x887A0007`：注意 Epic 与微软官方均指出 **`DEVICE_RESET` 很可能是由同时运行的其他应用程序（提交无效命令/异常 GPU 负载）引起**，因此归因动作优先提示退出并发 3D/录屏/串流/覆盖层应用对照，而非直接断定本游戏或显卡损坏。
-   - `LiveKernelEvent` 代码 `0x141`（`VIDEO_ENGINE_TIMEOUT_DETECTED`）与 `0x117`（`VIDEO_TDR_TIMEOUT_DETECTED`）：来自 Windows 实时转储代码，含义是显示引擎/显示驱动未及时响应（不一定是蓝屏死机）。微软 0x117 文档列出的常见诱因包括驱动更新、超频、内存兼容性/时序、散热不足、电源不足、后台程序/视觉效果过多——这些仅作为对照排查提示，不武断判定硬件损坏。
-   - 事件日志 `Display` 事件 `4101`（显示器驱动程序已停止响应并已恢复）；故障模块名为 `nvlddmkm` / `nvwgf2umx` / `amdkmdag` / `atikmdag` / `igdkmd64` / `igdkmdnd64` 等显卡驱动内核模块时作为旁证。
-2. **`cache_corruption`（着色器/PSO 或资源包读取异常）**
-   - 着色器编译/PSO 失败：`Shader compilation failed`、`Failed to compile shader`、`CreateGraphicsPipelineState` 失败、`PSO` 与 `failed/error` 同行等 → `【社区高频】`（机制上与驱动/版本更新后缓存失配吻合，引导先官方校验，再可选 M1 通用缓存备份清理）。
-   - Pak / IoStore 读取损坏：日志类别 `LogPakFile`、`LogIoStore`、`LogStreaming` 与 `corrupt`/`mismatch`/`failed`/`invalid`/`read error` 锚点同行（避免单行仅出现普通单词误判） → 引导**官方启动器修复或 Steam 验证完整性**（`【官方确认】` 校验途径），Skill 不自研 pak 哈希校验器，也绝不自动清理游戏目录私有缓存。
-3. **`resource_exhaustion`（内存/显存/资源耗尽）**
-   - 明确 OOM 文本：`Out of memory`、`OutOfMemory`、`E_OUTOFMEMORY`、`DXGI_ERROR_OUT_OF_MEMORY`（`0x887A0005` 之外的 `DXGI_ERROR_OUT_OF_MEMORY` 官方码）、`Memory allocation failed` → 内存/显存分配失败直接证据。
-   - 显存超额换页证据（`Local Used` 超预算）+ 系统内存偏小（≤16GB）或页面文件关闭 → 标注 `【技术推断】` 并联动恢复自动管理页面文件手动指引。
-4. **`init_failure`（初始化失败 / 运行库或 DLL 加载异常）**
-   - `0xc000007b`（`STATUS_INVALID_IMAGE_FORMAT`，MS-ERREF 已核实；常见于 32/64 位运行库 DLL 位数混用，微软开发者支持博客有专门诊断说明）。
-   - `0xc0000135`（`STATUS_DLL_NOT_FOUND` 名称）与具体缺失 DLL 文本：`VCRUNTIME140*.dll`、`MSVCP140*.dll`、`d3dcompiler_*.dll`、`xinput*.dll`、`xaudio*.dll` 的 `missing`/`not found`/`丢失`/`无法找到` 文本。
-   - 镜像损坏/校验类 NTSTATUS（MS-ERREF 已核实）：`0xc000012f`（`STATUS_INVALID_IMAGE_NOT_MZ`）、`0xc0000428`（`STATUS_INVALID_IMAGE_HASH`）、`0xc0000221`（`STATUS_IMAGE_CHECKSUM_MISMATCH`）→ 核对具体失败模块与架构。仅确认 VC++ 缺失时才对照微软对应架构的运行库说明，游戏文件异常时核对启动器校验入口；**明确警示不要从第三方“DLL 下载站”单独下载 DLL 放进游戏目录**。
-   - `登录初始化失败` / `Failed to initialize` 登录或引擎初始化上下文 → 联动 1.5 官方致歉信提及记录，优先建议核对官方公告/客服与启动器修复，不盲目清缓存。
-5. **`scene_or_version_issue`（光线追踪 / 特定场景关卡 / 版本已知问题）**
-   - `RayTracing`/`光线追踪`/`PathTracing` 与 `Error`/`Fatal`/`Failed` 同现，或用户 `--symptom-hint` 明确提到光追 → 关联官方 1.0 版本说明“开启【光线追踪】后闪退已修复”条目。
-   - 崩溃上下文中出现 `奇想星`、`停电大抢救`（1.0 公告列为已修复）或 `星海`、`无忧岛`、`无题之地`、`登录初始化失败`（1.5 致歉信提及，**状态标为提及而非已修复**）。
-   - 对 `fixed_in_version_notes` 命中项，报告提示“该现象与官方 X 版本已修复项相似，请先通过官方启动器确认游戏已更新至最新版本，勿再使用过时的 `PSOVersion.ini` 偏方”；客户端版本号若无法从日志/XML 确认则如实显示“未确认”。
+## 4. 文件与事件解析
 
-6. **`system_policy`（系统策略和硬件事件旁证）**
-   - 对照页面文件、显卡超时策略与同一时段的 WHEA 事件。策略差异或异常关机记录不能单独解释游戏崩溃。若出现严重硬件错误，暂停复测并建议联系设备支持。
+### 崩溃上下文
 
-## 4. 文件格式解析细节
+`scripts/parse_crash_context_parser.py` 拒绝含 `<!DOCTYPE` 或 `<!ENTITY` 的 XML，按 `_SAFE_SCALAR_TAGS` 读取并截断允许的字段。超限文件在采集阶段计入 `skipped_oversize_context`。
 
-### 4.1 `CrashContext.runtime-xml` 白名单
-位于 `Saved\Crashes\UECC-Windows-*`（或其他崩溃子目录）中。解析前检查原文不含 `<!DOCTYPE` 与 `<!ENTITY`（大小写不敏感），单文件大小超过 `MAX_CONTEXT_XML_BYTES = 512 KiB` 时在采集层直接跳过（计入 `skipped_oversize_context`，不打开文件）；随后用标准库 `xml.etree.ElementTree` 解析，杜绝外部实体（XXE）读取本地文件。
+| 字段组 | 读取内容 |
+|---|---|
+| 基本信息 | `CrashType`、`ErrorMessage`（最多 800 字符）、`TimeOfCrash`、`CrashDateTime`、引擎和构建版本、主 GPU、可执行文件名、启动后秒数及 Ensure、Stall、Assert 标志 |
+| `MemoryStats.*` | 物理内存总量、可用量、用量与峰值、`bIsOOM`、`OOMAllocationSize`。可用比例低于 8% 时记录 `low_free_ram_pressure`，OOM 标志为真或 OOM 分配大小大于零时记录 `crashcontext_oom_flag`。 |
+| `RHI.*` | 图形接口、适配器、驱动版本与日期、特性级别、厂商与设备标识、集成显卡标志及 DRED 数据存在标志 |
 
-**白名单允许提取的标量标签**（`_SAFE_SCALAR_TAGS`，括号外值为最大保留字符数，防止超长注入）：
-- 基本字段：`CrashType`(60)、`ErrorMessage`(800)、`TimeOfCrash`(60)、`CrashDateTime`(40)、`EngineVersion`(120)、`BuildVersion`(120)、`MiscPrimaryGPUBrand`/`Misc.PrimaryGPUBrand`(120)、`ExecutableName`(64)、`SecondsSinceStart`(20)、`IsEnsure`(10)、`IsStall`(10)、`IsAssert`(10)。
-- 内存与 OOM 字段：`MemoryStats.TotalPhysicalGB`(20)、`MemoryStats.AvailablePhysical`(30)、`MemoryStats.UsedPhysical`(30)、`MemoryStats.PeakUsedPhysical`(30)、`MemoryStats.bIsOOM`(10)、`MemoryStats.OOMAllocationSize`(30)。据此识别 `low_free_ram_pressure`（崩溃瞬间可用物理内存 < 总量约 8%）与 OOM 计数。
-- 图形接口与 DRED 标志字段：`RHI.RHIName`(20)、`RHI.AdapterName`(120)、`RHI.UserDriverVersion`(40)、`RHI.InternalDriverVersion`(40)、`RHI.DriverDate`(40)、`RHI.FeatureLevel`(20)、`RHI.GPUVendor`(30)、`RHI.DeviceId`(20)、`RHI.IntegratedGPU`(10)、`RHI.DREDHasBreadcrumbData`(10)、`RHI.DREDHasPageFaultData`(10)。
-- 模块基名提取：从 `CallStack`、`PCallStack` 及崩溃线程字符串中按 `Module.dll!` / `name!` / `name 0xaddr` 模式提取模块基名，剥离所有路径目录与偏移地址、过滤纯 hex 短偏移噪声（如 `de918e`），去重保留前 10 个用于识别 `nvlddmkm`/`nvwgf2umx`/`amdkmdag`/`igdkmd`/`KERNELBASE.dll` 等驱动或系统模块。
+从 `CallStack`、`PCallStack` 和崩溃线程中提取至多 10 个去重模块基名，排除路径与偏移噪声，不输出整段调用栈。命令行、用户名、登录标识、游戏账号、机器标识、游戏自定义数据等不在提取白名单内。
 
-**显式丢弃、任何模式都不输出的字段**：`CommandLine`、`UserName`、`SessionUserName`、`LoginId`、`EpicAccountId`、`MachineId`、`HostName`、`GameData`、`PaperSDK.User.*`（含 OpenID）、`__sentry` 块、`ExecutionGuid`/`CrashGUID`、`EngineBuildUrl`/`ProjectBuildUrl`、`UserDescription`、`GameSessionID` 以及原始大段 `PCallStack` 文本——全部在白名单解析层直接忽略，不进入中间结构，也不依赖报告脱敏器兜底。
+`TimeOfCrash` 支持 Windows FILETIME、自 1601 年起的秒数、Unix 秒、ISO 日期时间和部分 UE 日期格式。无法转换时可回退文件修改时间，该时间不适合精确关联故障。
 
-**日志私有编码 `_XYP_` 说明**：对 UE 运行日志解析器，检测到含 `_XYP_` 标记的非明文/私有编码行时**不逆向解密**（合规红线），仅统计 `obfuscated_line_ratio` 与 `obfuscated_log_observed` 并在报告 `obfuscation_note` / `privacy_and_time_notes` 中如实说明，防止用户把“无法解析私有编码”误读为“日志没有任何崩溃”。
+### UE 日志与私有编码
 
-`TimeOfCrash` 兼容三种数值口径：
-- `1e14 < v < 1e18`：Windows NT FILETIME 100ns 计数 → `(v - 116444736000000000) / 10^7` 秒；
-- `3e9 < v < 1e11`：自 1601-01-01 起的秒数 → `v - 11644473600`；
-- `1e9 <= v <= 3e9`：Unix 时间戳秒；
-- 字符串 ISO 日期时间按 `datetime.fromisoformat` 解析。转换失败回退文件 `mtime_utc`。
+日志中的 `[YYYY.MM.DD-HH.MM.SS:fff]` 按本机时区解释后转成 UTC。无法解析时间的记录使用文件修改时间并标注 `time_estimated`。跨时区复制的日志需要额外核实来源时区。
 
-### 4.2 WER `Report.wer`
-纯文本 `Key=Value`（常见 UTF-16LE BOM，亦兼容 UTF-16BE BOM 与 UTF-8）：
-- `EventType`：如 `APPCRASH`、`AppHangB1`、`LiveKernelEvent`。
-- `EventTime`：NT FILETIME（自 1601-01-01 的 100ns 数），换算 `(ticks - 116444736000000000) / 10**7` 得到 Unix 秒 → UTC ISO；若年份超出合理范围（2000–2100）则视为无效并回退文件 mtime。
-- `APPCRASH` 的 `Sig[n].Name` / `Sig[n].Value` 对应 Watson 桶签名 `P(n+1)`：`Sig[0]` 应用名（P1）、`Sig[1]` 应用版本、`Sig[2]` 时间戳、`Sig[3]` 故障模块名（P4）、`Sig[4]` 模块版本、`Sig[5]` 模块时间戳、`Sig[6]` 异常码（P7）。若存在直接字段 `AppName`、`ModName`、`ExceptionCode` 作为补充或回退。
-- `LiveKernelEvent` 的 `Sig[0].Value` 常为十六进制字符串（如 `141`、`117`），归一为小写 `0x` 前缀形式输出。
+匹配 `_XYP_` 私有编码格式的行跳过签名匹配，不做逆向解密。非空行达到 20 行时计算 `obfuscated_line_ratio`，否则该比例记为 0。比例达到 0.3 时置 `obfuscated_log_observed=true`。少量明文或没有命中不能排除故障。
 
-### 4.3 事件日志 `Get-WinEvent` 过滤与中文/英文消息解析
-- 查询脚本对每类事件单独包裹 `try { Get-WinEvent ... -ErrorAction Stop } catch { @() }`，因为 PowerShell `Get-WinEvent` 在零匹配时会抛出异常；空结果属于正常情况而非探针失败。
-- 中文 Windows 消息形如：`错误应用程序名称: X6Game-Win64-Shipping.exe，版本: ...，错误模块名称: KERNELBASE.dll，异常代码: 0xc0000005`；英文为 `Faulting application name: ...`。解析器同时支持中英文常见标签以及 WER 1001 消息中的 `P1:`–`P10:` 参数行。
-- `Message` 在 PowerShell 端即截断至 2000 字符，Python 解析后仅保留必要结构化字段和脱敏摘录。
+### WER 与 Windows 事件
 
-## 5. 时间窗口关联、证据分级与归因诚实性
+`scripts/parse_wer_parser.py` 读取 UTF-16 或 UTF-8 的 `Key=Value` 文本，筛选游戏相关报告及 GPU 实时内核事件。
 
-1. **时间归一**：所有跨源时间统一转为 UTC ISO 8601（秒级）。UE 行首时间戳 `[YYYY.MM.DD-HH.MM.SS:fff]` 是**不带时区的本地时间**，按本机当前时区解释转为 UTC（在报告中明确注明该假设）；行内无时间戳时使用日志文件 `mtime_utc` 并标 `timestamp_estimated=True`。
-2. **聚类与跨源印证**：以最新捕获到的崩溃相关时间戳为锚点，相邻关键事件间隔 `<=10` 分钟的归入同一崩溃事件簇（`clusters`）；同一 `rule_id` 若同时出现在 ≥2 个独立来源（如 `ue_log` + `wer` 或 `ue_log` + `event_log`）或在多个不同时刻重复出现（`total_count >= 3`），标记 `corroborated=True` 并在 Top-3 评分与置信度中加权。
-3. **`leading_dimension` 判定阈值**：六个维度的原始得分归一截断至 0–100；最高分须 `>= 40` 才作为 `leading_dimension` 输出，否则 `leading_dimension=null`、`classification_status="insufficient_evidence"`（区分“扫了日志但无典型崩溃签名”与“未找到可读取日志”）。用户 `--symptom-hint` 标签提供方向加权，但**用户提示本身的加权上限低于日志/事件实证**，不会把无证据的提示伪装成实锤。
-4. **M0 静态指标与 M2 证据互补**：即使 M2 捕获到明确的 `gpu_crash` 或 `init_failure` 证据，`storage`/`pagefile`/`overlay` 等静态环境因素仍作为交叉依据写入 `evidence` 与动作建议中（例如“检测到 RTSS 运行，与 GPU Device Removed 共同出现，建议优先退出 RTSS 对照”），发挥“环境 + 崩溃签名”联合归因价值。
+- `EventTime` 按 FILETIME 转换为 UTC，转换失败或年份超出 2000–2100 时回退文件修改时间。
+- `APPCRASH` 优先使用 `AppName`、`ModName`、`ExceptionCode`，缺项时分别回退 `Sig[0]`、`Sig[3]`、`Sig[6]`。`AppHang` 系列保留无响应线索。`LiveKernelEvent` 代码归一为带 `0x` 前缀的小写形式。
+- 事件查询覆盖 Application 1000、1001、1002 及 System 中的 Display 4101、Kernel-Power 41 和 WHEA-Logger。各组独立捕捉查询异常，空组可能是没有记录，也可能是查询受限。消息在 PowerShell 端截断至 2000 字符，解析器识别中英文常用标签及 WER 参数行。
+- Kernel-Power 41 仅说明上次未正常关机。WHEA 17、19、47 按已纠正处理，18、46 按严重事件处理。单独出现时均不足以认定具体部件有故障。
+
+## 5. 时间窗口与判定阈值
+
+1. **历史聚类**　`scripts/parse_crash_correlator.py` 将时间统一为 UTC，按时间排序并去重。每簇从第一条事件起算，默认超过 10 分钟就另起一簇。输出最近 8 簇及最近 24 条时间线记录。时间相近不代表因果关系。
+2. **重复信号**　同一 `rule_id` 涉及至少两类来源或累计出现至少三次时，`corroborated=true`。多次出现可能来自一次故障的重复记录。
+3. **本次故障**　`scripts/parse_analysis.py` 优先匹配 `--incident-at` 前后 10 分钟内最接近的游戏故障。没有游戏记录时可核对同时段的超时信号。未指定时间时优先选最近可识别的游戏故障。估算时间不参与精确关联。不同启动会话的证据分开处理。
+4. **分类分数**　`scripts/parse_blame_ranker.py` 将各维度分数限制在 0–100。症状提示在每个维度至多加 18 分。最高分低于 40 时 `leading_dimension=null`，`classification_status="insufficient_evidence"`。分数反映证据排序，不能当成故障概率。

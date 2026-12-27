@@ -4,9 +4,9 @@
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
-**27 份报告全部使用模拟数据**，未对真实设备执行操作。部分样例使用测试快照，无法反映最新公告。按钮只会复制确认语，不能发送消息或执行操作。
+**27 份报告全部使用模拟数据**，未对真实设备执行操作。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
 
-All 27 reports use simulated data. Select **English report** below, choose **Download raw file** on GitHub and open the HTML locally. The buttons only copy text.
+All 27 reports use simulated data. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
 
 ## v0.7.0 场景与趋势 · New in v0.7.0
 

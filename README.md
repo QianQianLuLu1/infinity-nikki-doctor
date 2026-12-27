@@ -6,15 +6,15 @@
 
 暖暖诊所是一款面向《无限暖暖》Windows 玩家的非官方 AI Skill。它能帮你区分闪退、黑屏、无响应、加载停滞和掉帧，结合换装、拍照、家园等场景给出下一步建议。你也可以单独咨询画质、查看着色器缓存，或对比多轮复测。
 
-**当前源码为 v0.7.0，尚未发布到 GitHub。** 使用本地生成的 `infinity-nikki-doctor-0.7.0.zip`，或按[构建说明](CONTRIBUTING.md)打包。上传平台要求双语信息时选 `-marketplace.zip`。两个包的诊断能力相同。
+**当前分支源码版本为 v0.7.0，尚未发布对应的 GitHub Release。** 最新正式发行版为 [v0.6.1](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1)。如需使用 v0.7.0 的新增功能，可按[贡献指南](CONTRIBUTING.md)从源码构建安装包。
 
-[v0.7.0 变更](CHANGELOG.md) · [27 份模拟报告](evidence/quality-review/README.md) · [上一公开版 v0.6.1](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1)
+[v0.7.0 变更](CHANGELOG.md) · [27 份模拟报告](evidence/quality-review/README.md) · [v0.6.1 使用说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)
 
 ## 安装与第一次使用
 
 在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会检查运行环境，不安装软件。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
 
-1. 准备好本地 v0.7.0 安装包。若使用上一公开版，下载该发布页中同版本的 Skill ZIP。下文新增的监测、场景及多轮复测功能需要 v0.7.0。
+1. 下文介绍 v0.7.0 的限时监测、新增场景和多轮复测。构建后，在 `dist` 中选择 `infinity-nikki-doctor-0.7.0.zip`。若上传平台要求双语信息，改用单独构建的 `-marketplace.zip` 包。两个包的诊断能力相同。
 2. 如果助手支持导入 Skill ZIP，直接导入。手动安装时，把解压出的 `infinity-nikki-doctor` 文件夹整体放进助手的技能目录。打开这个文件夹就应该能看到 [SKILL.md](infinity-nikki-doctor/SKILL.md)、`scripts`、`assets` 和 `references`。
 3. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
 
@@ -25,14 +25,14 @@
 <details>
 <summary>如何校验安装包，或检查 Python 是否可用？</summary>
 
-在安装包所在文件夹打开 PowerShell。核对 ZIP 的 SHA-256 是否与同版本 `SHA256SUMS-0.7.0.txt` 中对应条目一致。下面以通用版为例。
+本地打包脚本只生成 ZIP。若有可信来源提供的同版本校验清单，可对照其中同名文件的 SHA-256。以 [v0.6.1 发布页](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1)为例，下载 ZIP 和 `SHA256SUMS.txt` 后，在这两个文件所在的文件夹打开 PowerShell。
 
 ```powershell
-Get-Content -LiteralPath '.\SHA256SUMS-0.7.0.txt'
-Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.7.0.zip' -Algorithm SHA256
+Get-Content -LiteralPath '.\SHA256SUMS.txt'
+Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
 ```
 
-解压后，在 `infinity-nikki-doctor` 目录运行以下预检。`mode` 为 `local` 时可运行本机脚本。`conversation` 表示改用对话排查。若系统策略阻止运行，请保留当前策略。输出中的解释器路径只供本机使用。
+**v0.7.0 环境预检**　解压后，在 `infinity-nikki-doctor` 目录运行以下命令。`mode` 为 `local` 时可运行本机脚本。`conversation` 表示改用对话排查。若系统策略阻止运行，请保留当前策略。输出中的解释器路径只供本机使用。
 
 ```powershell
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
@@ -54,7 +54,7 @@ Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.7.0.zip' -Algorithm SHA256
 
 ## 看一份诊断报告
 
-**普通模式**先讲原因、依据和不确定的地方，再列出 AI 可以帮你做的事和需要你操作的步骤。切换到**专业模式**，可以核对时间线、错误码、设备信息和日志摘录。
+HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再列出 AI 可以帮你做的事和需要你操作的步骤。切换到**专业模式**，可以核对时间线、错误码、设备信息和日志摘录。
 
 [浏览 27 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟数据。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
 
@@ -66,11 +66,13 @@ Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.7.0.zip' -Algorithm SHA256
 
 ## 哪些操作需要我确认？
 
-- **限时监测默认关闭。** 查看[监测授权样例](evidence/quality-review/monitor.html)。在对话中确认本轮检查后，助手才会观察约 120 秒系统负载。你可以取消。
+初次诊断只读取记录，不启动限时监测或清理缓存。只有本轮清单列出可执行的 A 项，才需要选择是否让助手执行。
 
-- **A 项由 AI 协助。** 核对本轮清单后，在当前对话单独发送 `执行 A1`、`执行 A1、A3` 或 `执行全部 A 项`，以实际编号为准。报告里的按钮只复制确认语。你可以随时叫停，旧报告里的授权不会沿用。
+- **A 项由 AI 协助。** 核对清单后，在当前对话单独发送 `执行 A1`、`执行 A1、A3` 或 `执行全部 A 项`，以本轮实际编号为准。报告里的确认按钮只复制文字。你可以随时叫停，旧报告里的授权不会沿用。
 - **U 项由你操作。** 游戏内调整画质、退出程序、校验资源和进游戏复测等都由你完成。暖暖诊所不会改写游戏文件或注册表、接触反作弊组件、代装驱动或重启电脑。
-- **清理和恢复缓存要确认两次。** 先退出游戏和启动器。第一次确认只允许预览。核对目录、数量、大小、备份位置和风险后，再按当轮提示单独发送 `确认清理缓存 A1` 或 `确认恢复缓存 A1`。只处理获批的通用缓存，删除前会备份并校验，恢复时只补回缺失的文件。清理后第一次进游戏，重新编译着色器可能引起短暂卡顿。[查看缓存安全规则](infinity-nikki-doctor/references/m1_clean_safety.md)
+- **限时监测默认关闭。** 在对话中单独批准[本轮监测](evidence/quality-review/monitor.html)后，助手会观察约 120 秒系统负载。直接用命令行时，指定 `--monitor-seconds` 即主动开始采样。
+- **只查看缓存时，预览后就结束。** 预览只显示目录、文件数量和大小，不会更改文件。
+- **实际清理或恢复缓存要确认两次。** 先退出游戏和启动器。第一次批准只允许预览，即使选择了全部 A 项也一样。核对范围、备份位置和风险后，若有可处理的文件，再按当轮提示单独发送 `确认清理缓存 A1` 或 `确认恢复缓存 A1`。只处理获批的通用缓存，删除前会备份并校验，恢复时只补回缺失的文件。清理后第一次进游戏，重新编译着色器可能引起短暂卡顿。[查看缓存安全规则](infinity-nikki-doctor/references/m1_clean_safety.md)
 
 > **如果出现蓝屏、整机意外重启或严重硬件告警**，请先保存工作，暂停复测和压力测试，联系设备技术支持。
 
@@ -94,7 +96,7 @@ Python 脚本和 HTML 报告都不联网，也不会自动提交客服工单。A
 
 ## PowerShell 命令行
 
-在解压出的 `infinity-nikki-doctor` 文件夹里打开 PowerShell。按需选择命令，替换示例中的分辨率、时间、改动和复测结果。`$HOME` 指向你的用户目录。请使用尚未占用的文件名，避开游戏、系统和缓存目录。
+在解压出的 `infinity-nikki-doctor` 文件夹里打开 PowerShell。按需选择命令，替换示例中的分辨率、时间、改动和复测结果。`$HOME` 指向你的用户目录。请在已有目录中使用新文件名，避开游戏、系统和缓存目录。
 
 **1. 游戏无响应时，导出只读诊断报告**
 
@@ -116,10 +118,16 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom crash_in_play --scenario 
 
 **4. 复测后，和第 3 步保存的摘要对比**
 
-示例假设你关闭了悬浮窗，在同一场景测试一次，30 分钟内没有再次闪退。请填写实际的开始时间和时区。若仍有闪退，改用 `--test-result recurred`。只有确认场景相同时才保留 `--same-scene`。
+开始复测前，在 PowerShell 中记下带时区的开始时间。保留这个窗口，复测结束后在同一会话中运行对比命令。
 
 ```powershell
-python -X utf8 -B .\scripts\run_diagnosis.py --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at "2026-12-25T20:00:00+08:00" --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
+$testAt = Get-Date -Format o
+```
+
+示例假设你关闭了悬浮窗，在同一场景测试一次，30 分钟内没有再次闪退。请按实际情况填写时长、次数、改动和结果。若仍有闪退，改用 `--test-result recurred`。只有确认场景相同时才保留 `--same-scene`。若补录已完成的复测，请把 `$testAt` 换成当时的实际开始时间，包含时区。
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at $testAt --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
 ```
 
 若要把本轮也留给下次，可加 `--summary-out "$HOME\nikki-second.json"`。不加就不保存摘要。
@@ -133,7 +141,9 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario ph
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario home --monitor-seconds 120 --format html --output "$HOME\nikki-home.html"
 ```
 
-默认输出脱敏 Markdown。`--format json` 输出结构化结果，`--lang en` 切换报告界面语言，原始引文保留原文。已知故障时间时可加 `--incident-at` 并注明时区。更多参数见 `python -B .\scripts\run_diagnosis.py --help` 和 [JSON 字段说明](infinity-nikki-doctor/references/schema.md)。
+默认将脱敏 Markdown 写到标准输出（终端）。用 `--format json` 获取结构化结果。`--output` 会额外保存一份报告，HTML 用 `.html`，Markdown 和兼容旧版的 JSON 导出都用 `.md`。`--summary-out` 单独保存供复测使用的脱敏摘要，须指定新的 `.json` 文件。
+
+`--lang en` 切换报告界面语言，原始引文保留原文。已知故障时间时可加 `--incident-at` 并注明时区。更多参数见 `python -B .\scripts\run_diagnosis.py --help` 和 [JSON 字段说明](infinity-nikki-doctor/references/schema.md)。
 
 ## 参与项目
 

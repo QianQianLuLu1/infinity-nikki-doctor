@@ -46,7 +46,7 @@ def inspect_game_layout(
     local_appdata: str | None = None,
 ) -> dict[str, Any]:
     """Inspect Saved directories and private cache file/directory metadata read-only."""
-    note = "仅展示存在性、体积与修改时间元数据；未读取配置文件内容，未做任何修改、删除或只读属性变更"
+    note = "本项只检查文件和目录元数据。白名单配置值由独立的配置检查读取，不修改文件或属性。"
     if not install_dir:
         return {
             "available": False,

@@ -22,7 +22,6 @@ htmlcov/
 
 # Local planning notes and diagnostic output
 /实施计划-*.md
-/无限暖暖闪退修复工具Skill可行性分析.md
 /*.html
 /*.json
 /reports/

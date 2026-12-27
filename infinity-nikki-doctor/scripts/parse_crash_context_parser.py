@@ -445,7 +445,7 @@ def parse_crash_contexts(raw_contexts: list[dict[str, Any]] | None, dump_files: 
             "count": len(dumps_in),
             "total_mb": round(dump_total_bytes / (1024 ** 2), 2),
             "latest_mtime_utc": dump_latest,
-            "note": "仅展示 .dmp 文件元数据（数量/体积/修改时间）；本工具从不读取 dump 二进制内容或附加调试器",
+            "note": "此处统计 .dmp 的数量、体积和修改时间。独立的结构检查只读取指定字段，不读取转储内存或附加调试器。",
         },
         "engine_version": engine_ver,
         "build_version": build_ver,

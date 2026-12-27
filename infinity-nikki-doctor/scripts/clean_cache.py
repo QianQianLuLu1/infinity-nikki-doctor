@@ -237,7 +237,7 @@ def _cmd_plan(args: argparse.Namespace) -> int:
         "confirm_token": scan["confirm_token"],
         "game_process_check": ctx["game_proc"],
         "notes": [
-            "本预览为纯只读 Dry-Run，未创建任何目录、未写入任何文件、未修改或删除任何缓存。",
+            "只读预览不修改缓存或创建备份。显式指定 --output 时另存脱敏 Markdown 报告。",
             "Steam steamapps 下的 shadercache 不在清理白名单内，本工具永不清理。",
         ],
     }
@@ -295,7 +295,7 @@ def _cmd_apply(args: argparse.Namespace) -> int:
             "action": "apply",
             "status": "noop",
             "generated_at_utc": _now_iso(),
-            "reason": "所选分组下当前没有任何待清理文件；已校验令牌匹配与游戏未运行，幂等跳过（未创建备份目录、未写入任何文件）。",
+            "reason": "预检通过，所选分组中没有待清理文件。未修改缓存或创建备份。",
             "backup_created": False,
             "manifest_created": False,
             "game_process_check": gc,

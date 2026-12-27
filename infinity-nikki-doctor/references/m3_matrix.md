@@ -1,39 +1,45 @@
-# M3 真机能力矩阵（执行与解读）
+# M3 真机能力矩阵
 
-M3 的 8 项新能力依赖本机的注册表布局、WER 策略、是否产生过转储、显卡栈等条件，**单机通过不等于通用可用**。本文件给出：矩阵生成方式、状态判定标准、填写模板及实测局限。
+`scripts/matrix_run.py` 用一次诊断结果汇总 17 项检查，适合比较不同机器上的采集条件和渲染能力。矩阵只覆盖指定项目，不能用来证明游戏稳定或某种修复有效。
 
-## 一、怎么生成
+## 运行方式
+
+在包含 `SKILL.md` 的目录中运行。矩阵默认请求 3 秒短时采样，`--deep-seconds` 可指定 1–15 秒。宿主代为采样时先说明范围并取得授权，只需静态检查或未授权采样时使用 `--no-deep`。
 
 ```powershell
-# 默认带 3 秒深挖采样，输出 Markdown 到 stdout
-python -B scripts/matrix_run.py
+# 跳过短时采样，在终端显示 Markdown
+python -X utf8 -B scripts/matrix_run.py --no-deep
 
-# 更快（跳过 --deep），或指定游戏路径/时间窗
-python -B scripts/matrix_run.py --no-deep --game-path "D:\Games\InfinityNikki" --crash-days 30
+# 使用默认短时采样，指定游戏根目录和事件日志查询天数
+python -X utf8 -B scripts/matrix_run.py --game-path "D:\Games\InfinityNikki" --crash-days 30
 
-# 机器可读；或导出到文件（父目录须已存在，默认不覆盖已有文件）
-python -B scripts/matrix_run.py --json
-python -B scripts/matrix_run.py --output "D:\Docs\nikki_matrix.md"
+# 在终端输出 JSON
+python -X utf8 -B scripts/matrix_run.py --no-deep --json
+
+# 将 Markdown 另存到已存在的交付目录
+python -X utf8 -B scripts/matrix_run.py --no-deep --output "D:\Docs\nikki_matrix.md"
 ```
 
-脚本只跑**同一条只读诊断流水线**，不新增采集、不起子进程、不联网；`--output` 走与主 CLI 相同的后缀与隐私校验。
+将示例路径替换为实际位置。`--crash-days` 的范围是 1–90 天，默认 7 天。`--output` 会保留终端输出，默认拒绝覆盖同名文件，显式指定 `--force` 才允许覆盖。矩阵入口始终按 Markdown 校验导出路径，即使指定 `--json` 也要求 `.md` 后缀。需要 JSON 时建议直接使用标准输出。`--lang` 传给诊断和渲染检查，矩阵表头仍为中文。
 
-## 二、状态判定标准
+矩阵在当前 Python 进程内调用诊断流程。底层采集可启动系统自带的 Windows PowerShell 查询 CIM 和事件日志。脚本不联网，不修改游戏或系统设置。HTML 检查在内存中渲染，不会额外导出 HTML。
 
-| 状态 | 判定 | 处理 |
+## 如何读结果
+
+每行的 `status` 是检查状态，`grade` 是矩阵归类。`evidence` 指向用于判定的字段或函数，`note` 补充数量、状态等信息。
+
+| `grade` | 对应的 `status` | 复核要点 |
 |---|---|---|
-| `ok` | 该能力取到有效数据（`ok`/`found`/`classified`/`installed`） | 无需处理 |
-| `degraded` | 本机无对应证据：`not_found`、`partial`、`skipped`、`unavailable`、`insufficient_evidence` | **不算缺陷**。例如未崩溃过就没有 `.dmp`；未加 `--deep` 就是 `skipped` |
-| `fail` | 渲染或模块抛异常（如 HTML 渲染失败） | 需排查，附 `evidence` 字段定位 |
+| `ok` | `ok`、`found`、`classified`、`installed` | 检查满足该行判定条件。查看具体条目数量，例如转储解析探针正常时也可能是 `parsed=0`。 |
+| `degraded` | `not_found`、`partial`、`unavailable`、`insufficient_evidence`、`skipped`、`not_installed`、`unknown` | 区分未启用、无样本、权限不足、组件缺失和部分读取。需要该项时再检查原因。 |
+| `fail` | 其他状态，如 `error`、`timeout`、`fail` | 按 `evidence` 和探针信息定位查询、解析或渲染异常。 |
 
-`coverage_pct` 只统计 `ok` 项占比，用于跨机对比"这台机器的证据丰富度"，不是质量分。
+`summary.coverage_pct` 为 `ok` 行数占总行数的百分比，保留一位小数。跳过采样也会影响比例。跨设备比较时记录是否启用采样、系统版本、显卡与驱动、权限、是否安装游戏及有无真实崩溃样本。
 
-## 三、按机型复核
+## 人工复核记录
 
-| 机型 / 场景 | 系统版本 | GPU / 驱动 | 覆盖 | 关键差异项 | 结论 |
+| 机型或场景 | 系统版本 | GPU 与驱动 | 检查选项 | 正常项 / 总项 | 受限原因与未验证项 |
 |---|---|---|---|---|---|
-| 当前实测环境 | 据实填写 | 据实填写 | 有效项 / 总项 | 缺失项及原因 | 覆盖范围与未验证项 |
+| 当前实测环境 | 据实填写 | 据实填写 | 采样与时间窗 | 据实填写 | 记录缺失证据和影响 |
 
-区分有崩溃史的独显台式机、双显卡笔记本、纯核显或虚拟屏、无 WER 权限、未安装游戏等场景。检查混合显卡选择、虚拟屏排除和权限降级。没有相应机器就标未实测。仅在用户要求导出时将脱敏结果交付到 Skill 外，勿外发 stderr 路径。
-
-单机环境检查只能验证该设备上的采集能力。缺少真实崩溃样本时，需将转储解析和六维归因标为未完成实机验证。
+可分别核对独显台式机、双显卡笔记本、纯核显或虚拟屏、无 WER 读取权限、未安装游戏等场景。没有真实崩溃记录时，注明哪些解析与归因分支尚未在实机验证。分享前检查机器信息、盘符及错误输出，避免暴露本地路径。

@@ -106,7 +106,7 @@ def _english_verification(official: dict) -> dict:
     status = {
         "builtin_baseline": "Using the bundled requirements. No web check was performed.",
         "web_snapshot_offline": "The official requirements could not be checked online.",
-        "web_snapshot_verified": f"Checked the official requirements ({retrieved}). See Professional mode for other notices."
+        "web_snapshot_verified": f"Checked the official requirements ({retrieved}). See the {tr('en', 'player.view.professional')} view for other notices."
         if retrieved else "Checked the official requirements.",
         "web_snapshot_partial": "Some details still need to be verified. See the checks below.",
     }

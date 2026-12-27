@@ -151,7 +151,8 @@ class TestCleanSafetySandbox(unittest.TestCase):
         self.assertEqual(code3, 0)
         self.assertIn("Dry-Run", md)
         self.assertIn(tok1, md)
-        self.assertIn("Dry-Run，零写入", md)
+        self.assertIn("不修改缓存", md)
+        self.assertIn('apply --groups "<与预览相同的分组>"', md)
         self.assertIn("双向 SHA-256", md)
 
         after = self._tree_state(self.base)

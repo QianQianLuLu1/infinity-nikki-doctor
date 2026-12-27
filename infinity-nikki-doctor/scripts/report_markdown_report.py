@@ -875,7 +875,7 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
             url_cell = _render_url_text(url, item.get("scheme_type"))
             lines.append(f"| {_cell(label)} | {url_cell} |")
     lines.append("")
-    lines.append("> **社区偏方知情风险提示（本工具永不自动执行）**：社区流传将 `X6Game\\Saved\\PSOVersion.ini` 中的 `PreCompiledPSOVersion=1` 改为 `0` 并勾选“只读”，或手动删除 `PaperBin`。这些操作直接改动游戏安装目录文件，可能导致每次启动重新编译变慢、版本更新后被覆盖回滚或文件校验异常；且官方 1.0 版本说明中的光追闪退问题已在后续版本修复。本工具**只展示其存在性与体积元数据，不提供、不执行任何修改或只读属性变更**。")
+    lines.append("> **游戏私有缓存**  手动修改 `PSOVersion.ini`、设置只读属性或删除 `PaperBin` 可能引起重复编译或文件校验异常。本节列出目录和文件元数据。配置检查可另行读取 `PreCompiledPSOVersion`，不会更改文件或属性。")
     lines.append("")
 
     parts["advice"], lines = lines, []
@@ -1129,14 +1129,14 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.append("|---|---|---|---|---|")
     ue_note = f"状态 {ue_s.get('status') or '—'}；脱敏路径仅保留来源标签"
     if ue_s.get("obfuscated_log_observed"):
-        ue_note = f"检测到私有编码封装日志（_XYP_，编码行占比约 {ue_s.get('obfuscated_line_ratio', 0)}）；按合规红线本工具不逆向解密私有封装，仅使用可解析明文行与其余来源"
+        ue_note = f"检测到 _XYP_ 私有编码日志（编码行占比约 {ue_s.get('obfuscated_line_ratio', 0)}）。工具不解密，仅分析可读行和其他来源的记录。"
     lines.append(
         f"| UE 运行日志（Saved/Logs 首 64KiB+尾 512KiB 有界窗口{'+ --log-path' if input_info.get('extra_log_path_supplied') else ''}） | "
         f"扫描 {_cell(ue_s.get('files_scanned', 0))} 个文件 | 含崩溃特征文件 {_cell(ue_s.get('files_with_crash', 0))} 个 | — | {_cell(ue_note)} |"
     )
     lines.append(
         f"| CrashContext.runtime-xml | 解析白名单上下文 {_cell(crc_s.get('context_count', 0))} 份 | 可用：{_yes_no(crc_s.get('available'), '是', '否')} | 拒绝不安全/超限/畸形 XML {_cell(crc_s.get('rejected_unsafe_xml', 0))} 份 | "
-        f"`.dmp` 文件仅记录元数据 {_cell(crc_s.get('dumps_metadata_count', 0))} 个，从不读取二进制内容 |"
+        f"记录了 {_cell(crc_s.get('dumps_metadata_count', 0))} 个 `.dmp` 文件的元数据。结构检查另列，不读取转储内存 |"
     )
     lines.append(
         f"| WER Report.wer | 读取报告 {_cell(wer_s.get('reports_scanned', 0))} 份（状态 {_cell(wer_s.get('status') or '—')}） | 相关报告 {_cell(wer_s.get('relevant_reports', 0))} 份（AppCrash {_cell(wer_s.get('appcrash_count', 0))}、LiveKernel {_cell(wer_s.get('livekernel_count', 0))}） | "
