@@ -23,9 +23,10 @@ METRICS = {
     "ram_mb": ("内存占用", "RAM used", "MB", 4194304),
     "vram_mb": ("显存占用", "VRAM used", "MB", 524288),
     "fps": ("帧率", "Frame rate", "FPS", 5000),
+    "game_ping_ms": ("游戏延迟", "In-game ping", "ms", 60000),
     "frame_ms": ("帧时间", "Frame time", "ms", 600000),
 }
-SOURCES = {"gamepp": ("游戏加加", "GamePP"), "heybox": ("小黑盒", "HeyBox"),
+SOURCES = {"game": ("游戏内读数", "In-game readings"), "gamepp": ("游戏加加", "GamePP"), "heybox": ("小黑盒", "HeyBox"),
            "other": ("玩家提供的监测记录", "Player-provided monitoring data")}
 FEATURES = {rule["key"]: rule["feature"] for rule in OVERLAY_RULES}
 PRODUCTS = {
@@ -252,19 +253,21 @@ def software_check(report, t, *, graphics=False, network=False):
         "improved": t(f"你反馈停用{name}后有所好转。一次好转不能确定原因。", f"You reported improvement with {name} off. One test is inconclusive."),
         "confirmed": t(f"你反馈在同一场景反复对照后，问题只在使用{name}时出现。", f"You reported the issue only with {name} active in repeated comparisons."),
     }[state]
+    trial = state == "enabled" and not network
     if tested:
         step = t("保持上次有效的设置，记录使用的软件版本和测试结果，无需反复触发故障。", "Keep the working setting. Record versions and results without forcing another failure.")
     elif network:
         step = t("只核对此程序是否处理了游戏连接，记录当时的线路和错误码。不要更改系统代理或关闭安全软件。",
                  "Check only whether it routed the game. Note the route and error code. Leave system proxies and security software unchanged.")
+    elif trial:
+        step = t(f"记下原设置，保存工作，只暂停{name}。", f"Note the original setting, save your work and pause only {name}.")
     else:
-        step = t(f"先确认出错时是否开启了{name}。若没有，跳过这一步。若已开启，先保存工作，只暂停这项功能。",
-                 f"Check whether {name} was active then. If not, skip this step. Otherwise save work and pause only this feature.")
+        step = t(f"先核对出错时是否开启了{name}，保持设置不变。", f"Check whether {name} was active then. Keep the settings unchanged.")
     return dict(title=t(f"核对{name}", f"Check {name}"), why=why, steps=[step],
-                change=None if tested else {"overlay": "overlay_off", "recording": "recording_off"}.get(FEATURES[key]),
-                impact=t("核对记录即可，无需改设置。", "Review only. No changes needed.") if tested or network else
+                change=None if not trial else {"overlay": "overlay_off", "recording": "recording_off"}.get(FEATURES[key]),
+                impact=t("核对记录即可，无需改设置。", "Review only. No changes needed.") if not trial else
                        t("暂停期间，这项功能暂时不可用。", "The feature will be unavailable while paused."),
-                verify=t("对照时间和当时的记录。", "Compare times and observations.") if tested or network else
-                       t("在同一场景观察一次，其余设置保持不变。", "Observe the same scene once with other settings unchanged."),
-                rollback=t("没有新改动。", "No new change.") if tested or network else
+                verify=t("对照时间和当时的记录。", "Compare times and observations.") if not trial else
+                       t("保持其余设置不变，回到同一场景一次，记录相同症状是否再次出现。", "Retest the same scene once with other settings unchanged and note whether the symptom recurs."),
+                rollback=t("没有新改动。", "No new change.") if not trial else
                          t("在该软件中恢复原来的开关状态。", "Restore the original switch in that app."))

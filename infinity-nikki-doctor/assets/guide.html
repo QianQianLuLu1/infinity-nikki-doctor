@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="theme-color" content="#fbf6f1">
+<meta name="description" content="暖暖诊所离线向导。记录《无限暖暖》PC 端的故障现象和时间，复制给 AI 助手。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>暖暖诊所 · 离线排查向导</title>
+<style>
+:root{color-scheme:light;--accent:#973753;--ink:#352b2e;--quiet:#715e62;--paper:#fffefa;--edge:#e7dcd8;--green:#186658}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 6% 30%,#fae8e3,transparent 53%),#f9f6f1;color:var(--ink);
+font:16px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;min-height:100vh}
+.shell{width:min(1104px,94%);margin:auto;padding:0 0 20px}
+header,.row,.brand,.actions,footer{display:flex;align-items:center;gap:12px}
+header,footer,.actions,.row{justify-content:space-between}
+header{min-height:92px}
+.brand{font-size:20px;font-weight:700;gap:10px}
+.brand svg{width:36px;height:36px}
+small,#progressText,.eyebrow{font-size:13px;letter-spacing:.06em;color:var(--quiet)}
+.brand small{border-left:1px solid #ccb4b1;padding-left:13px;font-weight:500}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 16px;
+font-size:15px;font-weight:600;transition:transform .15s,background-color .15s}
+button:hover{background:#f5eae6;transform:translateY(-1px)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,a:focus-visible,label:has(:focus-visible),summary:focus-visible{outline:3px solid #187663;outline-offset:3px}
+button:disabled{pointer-events:none;opacity:.45}
+.primary{background:var(--accent);color:#fff;min-width:128px;padding-inline:22px}
+.primary:hover{background:#79273f}
+#lang{border-color:#cdbdb6;padding:8px 17px}
+.skiplink{position:absolute;top:-90px;background:var(--paper);padding:10px}
+.skiplink:focus{top:12px;z-index:2}
+main{display:grid;grid-template-columns:252px minmax(0,1fr);background:var(--paper);border:1px solid var(--edge);
+border-radius:24px;box-shadow:0 18px 56px #7140370d;overflow:hidden}
+aside{position:relative;background:#f9eeea;padding:34px 32px;display:flex;flex-direction:column;isolation:isolate}
+aside .eyebrow{color:#813d51;font-weight:700}
+ol{list-style:none;margin:22px 0 8px;padding:0}
+li{display:flex;align-items:center;gap:14px;position:relative;color:var(--quiet);min-height:58px}
+li span{border-radius:50%;height:30px;min-width:30px;border:1px solid #d7c4bf;display:grid;place-items:center;
+font-weight:600;font-size:14px;background:#f9eeea;z-index:1}
+li+li:before{content:"";position:absolute;left:15px;height:32px;border-left:1px solid #d7c4bf;top:-16px}
+li[aria-current]{color:var(--accent);font-weight:bold}
+li[aria-current] span{color:white;background:var(--accent);border-color:var(--accent)}
+li.done span{color:var(--green);background:#e4f1e9;border-color:#a6cbbb}
+.art{width:100%;margin:auto 0 0;display:block}
+.panel{padding:34px clamp(24px,4vw,52px) 26px;display:flex;flex-direction:column;min-height:614px;min-width:0}
+#progressText{font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums}
+#reset{font-weight:500;color:var(--quiet);padding-right:6px}
+h1{font-size:clamp(24px,2.3vw,32px);line-height:1.32;margin:8px 0;letter-spacing:-.04em;text-wrap:balance;outline:none}
+p{margin:0 0 14px;color:var(--quiet);font-size:15px}
+#content{flex:auto;min-width:0}
+#content.enter{animation:appear .24s ease-out}
+@keyframes appear{from{opacity:.25;transform:translateY(5px)}}
+fieldset{padding:0;margin:18px 0;border:none;min-width:0}
+legend{font-weight:650;margin-bottom:12px;padding:0;font-size:16px}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.choices.many{grid-template-columns:repeat(3,minmax(0,1fr))}
+.option{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;border:1px solid var(--edge);padding:12px;
+border-radius:12px;background:white;cursor:pointer;line-height:1.43;font-size:15px;overflow-wrap:anywhere;
+transition:border-color .14s,transform .14s,background .14s}
+.option:hover{border-color:#c48194;transform:translateY(-1px)}
+.option:has(:checked){background:#fff0f1;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:#802c46;font-weight:600}
+input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+.option svg{width:22px;height:22px;flex:none;stroke:var(--accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.option:not(:has(svg)):before{content:"";width:14px;height:14px;flex:none;border:1px solid #b79fa4;border-radius:50%}
+.option:has(input:checked):before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px white}
+.option:has(svg):has(:checked) svg{background:var(--accent);border-radius:6px;stroke:white;padding:2px}
+.notice{border-left:3px solid #bb6839;background:#fef3e6;border-radius:3px 12px 12px 3px;padding:12px 15px;
+color:#763812;font-size:14px;line-height:1.6;margin:14px 0}
+#stop{color:#854421;background:#fff3e3;border-color:#eac7a3;text-align:left;font-weight:600}
+#stop:hover{background:#ffead0}
+#stop svg{stroke:#a45a24}
+#next{margin-left:0}
+#back[hidden]~#next{margin-left:auto}
+#datetime{width:100%;min-width:0;max-width:360px;height:52px;border:1px solid #bcaba6;border-radius:9px;padding:10px;
+display:block;background:white;margin:8px 0 14px}
+#preview{white-space:pre-wrap;color:var(--ink);line-height:1.8;background:#f6f4ef;overflow-wrap:anywhere;
+border-radius:14px;padding:20px;font:inherit;user-select:all}
+.actions{padding-top:18px;border-top:1px solid var(--edge);margin-top:12px}
+#skip{margin-left:auto;color:var(--quiet)}
+#status{color:var(--green);font-weight:600;margin-top:8px;font-size:14px}
+#status:empty{display:none}
+#status.error{color:#972c32}
+footer{margin-top:17px;color:#776668;font-size:13px;flex-wrap:wrap}
+footer span:first-child:before{content:"";display:inline-block;border-radius:50%;width:8px;height:8px;background:#387864;margin-right:8px}
+noscript{display:block;background:var(--paper);padding:22px;border-radius:16px;line-height:1.9}
+@media(max-width:960px){main{grid-template-columns:194px minmax(0,1fr)}aside{padding:26px 18px}.panel{padding:20px 24px}.choices.many{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:730px){
+header{min-height:72px}.brand small{display:none}.brand{font-size:18px}.shell{width:min(94%,580px)}
+main{display:block;border-radius:18px}aside{padding:18px 16px}aside .eyebrow,.art{display:none}
+ol{margin:0;display:flex;gap:5px}li{flex:1;min-height:4px;height:4px;background:#dfccc8;border-radius:6px;overflow:hidden;font-size:0}
+li[aria-current]{background:var(--accent)}li.done{background:var(--green)}li span,li+li:before{display:none}
+.panel{min-height:460px;padding:8px 18px 20px}.option{font-size:14px;min-height:51px;padding:10px 9px;gap:7px}
+.option svg{height:19px;width:19px}.actions{gap:3px}button{padding:8px 11px;font-size:14px}.primary{min-width:100px;padding-inline:14px}
+p{font-size:14px}h1{margin-top:4px}.notice{font-size:13px;padding:10px}#preview{padding:15px;font-size:15px}footer{gap:6px}
+.choices{gap:8px}.option:not(:has(svg)):before{width:12px;height:12px}fieldset{margin:14px 0}
+}
+@media(max-height:800px) and (min-width:961px){header{min-height:70px}.panel{padding-block:16px}.option{min-height:50px}h1{margin-top:0}}
+@media(max-width:730px){.panel{padding-inline:14px}.option{font-size:14px;padding:9px 7px}.actions{margin-top:0;padding-top:12px}}
+@media(max-width:365px){.panel{padding-inline:13px}.choices,.choices.many{grid-template-columns:1fr}#lang{padding-inline:10px}}
+@media(prefers-reduced-motion:reduce){*,#content.enter{transition:none;animation:none;transform:none!important}}
+</style>
+</head>
+<body>
+<a class="skiplink" href="#title" id="skiplink">跳到当前问题</a>
+<div class="shell">
+<header>
+<div class="brand">
+<svg viewBox="0 0 40 40" aria-hidden="true">
+<path fill="#973753" d="M14 4Q20 -1 26 4L27 12 35 13Q43 20 35 27L27 28 26 36Q20 41 14 36L13 28 5 27Q-3 20 5 13L13 12Z"/>
+<path fill="#fffefa" d="M20 9Q21 19 31 20Q21 21 20 31Q19 21 9 20Q19 19 20 9"/>
+</svg>
+<span id="brand">暖暖诊所</span><small id="product">NIKKI DOCTOR</small>
+</div>
+<button id="lang" type="button" hidden>English</button>
+</header>
+<noscript>
+<h1>离线排查向导 · Offline guide</h1>
+<p>浏览器未启用脚本。你可以把下面的模板复制到 AI 对话，记不清的地方填“不确定”。</p>
+<p>请用暖暖诊所排查《无限暖暖》PC 端问题。我在［场景］遇到［现象］，大约发生于［日期、时间和时区］。后来［结果］。请先说明可能原因和下一步。</p>
+<p>如有蓝屏、整机意外重启或断电，请保存工作、暂停复测并联系设备技术支持。</p>
+<p>Scripts are off. Copy this template into chat. Use “unsure” for unknown details.</p>
+<p>Please use Nikki Doctor to check Infinity Nikki on PC. In [scene], I noticed [symptom] around [date, time and time zone]. Afterwards [outcome]. What should I check first?</p>
+<p>If Windows crashed or the PC lost power or restarted unexpectedly, save work, pause testing and contact device support.</p>
+</noscript>
+<main id="app" hidden>
+<aside>
+<div class="eyebrow" id="guide"></div>
+<ol id="steps"></ol>
+<svg class="art" viewBox="0 0 192 160" aria-hidden="true">
+<g stroke="#b27172" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M41 31Q21 40 30 72Q41 103 61 96Q83 91 76 53Q74 30 61 29M55 97C54 147 130 153 137 98" stroke-width="5" stroke="#c7938e"/>
+<path d="M39 31Q23 41 31 70M75 59Q74 30 61 29" stroke="#895660" stroke-width="3"/>
+<path d="M37 31L43 28M65 30L58 27" stroke-width="8" stroke="#865260"/>
+<circle cx="138" cy="81" r="24" fill="#fffbf5"/>
+<circle cx="138" cy="81" r="18" stroke="#dcad9e"/>
+<path d="M138 70Q139 80 149 81Q139 82 138 92Q137 82 127 81Q137 80 138 70" fill="#a94c64"/>
+<path d="M101 20V40M91 30H111M171 104V118M164 111H178M20 113V123M15 118H25" stroke="#c39557"/>
+<path d="M107 122Q81 105 93 97Q104 91 107 122Q127 104 130 116Q130 127 107 122L104 141M107 122L120 136" stroke="#9e405c" fill="#f8d6d5"/>
+</g>
+</svg>
+</aside>
+<div class="panel">
+<div class="row"><span id="progressText"></span><button id="reset" type="button"></button></div>
+<h1 id="title" tabindex="-1"></h1>
+<p id="hint"></p>
+<div id="content"></div>
+<div id="status" role="status"></div>
+<div class="actions">
+<button type="button" id="back"></button>
+<button type="button" id="skip"></button>
+<button type="button" id="next" class="primary"></button>
+</div>
+</div>
+</main>
+<footer><span id="privacy">离线使用，答案只保留在当前页面</span><span id="version"></span></footer>
+</div>
+<script id="catalog" type="application/json">{"version":"0.9.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}}}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const data = JSON.parse($("catalog").textContent);
+const icons={
+  crash_in_play:"M3 6h18v12H3zM3 10h18M9 12l6 4m0-4-6 4",
+  app_hang:"M12 2v4m0 12v4M4 12h2m12 0h3M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3M10 10v4m4-4v4",
+  performance:"M2 13h4l3-9 5 16 3-9 2 2h3",
+  launch_fail:"M3 4h18v14H3zM8 21h8M12 18v3M10 8l5 3-5 3z",
+  loading_stall:"M5 3h14M5 21h14M7 3v5l10 8v5M17 3v5L7 16v5M8 7h8",
+  gpu_timeout:"M3 4h18v13H3zM8 21h8M12 17v4M6 9h3l2-2 2 6 2-4h3",
+  high_latency:"M2 8q10-9 20 0M5 12q7-6 14 0M9 16q3-3 6 0M12 20h.1",
+  disconnect:"M4 4l16 16M2 8l3-2m4-2q7-2 13 4M5 12l4-2m7 0 3 2M9 16q3-3 6 0M12 20h.1",
+  login_fail:"M12 4h8v16h-8M2 12h13M10 7l5 5-5 5",
+  update_fail:"M12 2v13M7 10l5 5 5-5M3 16v5h18v-5",
+  crash_rt:"M12 2v20M2 12h20M5 5l14 14M5 19 19 5M9 9h6v6H9z",
+  crash_scene:"M4 4h16v16H4zM4 16l5-6 5 6 3-3 3 4M15 8h1",
+  crash_on_exit:"M10 4H4v16h6M9 12h13M17 7l5 5-5 5",
+  unknown:"M8 8c0-6 9-6 9 0 0 4-5 3-5 7M12 20h.01"
+};
+const stepNames=[["故障现象","Symptom"],["游戏场景","Scene"],["发生时间","Time"],["补充信息","Details"],["确认描述","Review"]];
+const titles=[["游戏哪里出了问题？","What went wrong?"],["当时在做什么？","Where were you in the game?"],["还记得发生时间吗？","When did it happen?"],["再补充一点细节","A couple more details"],["带着这段描述回到对话","Take this note back to chat"]];
+const hints=[
+ ["选择最接近的现象。向导不会读取电脑。","Choose the closest match. This page never inspects your PC."],
+ ["同一种故障在不同场景下，排查的重点可能不同。","Choose the scene you were in when the issue occurred."],
+ ["按这台设备的本地时间填写。记不清可以跳过。","Use this device’s local time. Skip this step if you’re unsure."],
+ ["按当时的实际情况选择。不确定的题目可以留空。","Select what you remember. Leave any uncertain answers blank."],
+ ["核对下方内容，复制后粘贴到支持暖暖诊所的 AI 助手中。","Check these details, then copy them into an AI assistant with Nikki Doctor enabled."]];
+let en=0, step=0;
+const blank=()=>({symptom:null,scene:null,time:"",answers:{},stop:false});
+let state=blank();
+const t=(zh,eng)=>en?eng:zh;
+const issue=()=>data.issues[state.symptom||"unknown"];
+function make(name,text,cls){
+  const node=document.createElement(name);
+  if(text)node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
+}
+function feedback(value,err=false){
+  $("status").textContent=value;
+  $("status").className=err?"error":"";
+}
+function choices(key,options,prompt,selected,update){
+  const group=make("fieldset");
+  if(prompt)group.append(make("legend",prompt));
+  else group.setAttribute("aria-labelledby","title");
+  const box=make("div",null,Object.keys(options).length>6?"choices many":"choices");
+  for(const [value,names] of Object.entries(options)){
+    const label=make("label",null,"option"), radio=make("input");
+    radio.type="radio";radio.name=key;radio.value=value;radio.checked=selected===value;
+    radio.addEventListener("change",()=>{update(value);feedback("")});
+    label.append(radio);
+    if(key==="symptom"){
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+      const path=document.createElementNS(svg.namespaceURI,"path");
+      path.setAttribute("d",icons[value]||icons.unknown);svg.append(path);label.append(svg);
+    }
+    label.append(make("span",names[en]));box.append(label);
+  }
+  group.append(box);$("content").append(group);
+}
+function safety(){
+  const button=make("button",null,"option");
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  const path=document.createElementNS(svg.namespaceURI,"path");
+  path.setAttribute("d","M12 3L2 21h20L12 3ZM12 9v5M12 17h.01");svg.append(path);button.append(svg);
+  button.append(make("span",t("电脑蓝屏、重启或断电","PC crash, restart or power loss")));
+  button.type="button";button.id="stop";
+  button.onclick=()=>{state.stop=true;go(4)};
+  const box=$("content").querySelector(".choices");
+  box.insertBefore(button,box.children[3]);
+}
+function localTime(){
+  if(!state.time)return "";
+  const d=new Date(state.time),offset=-d.getTimezoneOffset();
+  if(!Number.isFinite(offset)||d.getTime()>Date.now())return "";
+  const digits=n=>String(Math.floor(Math.abs(n))).padStart(2,"0");
+  const date=[d.getFullYear(),digits(d.getMonth()+1),digits(d.getDate())].join("-")+"T"+digits(d.getHours())+":"+digits(d.getMinutes());
+  if(date!==state.time.slice(0,16))return "";
+  return date+":00"+(offset<0?"-":"+")+digits(offset/60)+":"+digits(offset%60);
+}
+function note(){
+  if(state.stop)return t("《无限暖暖》PC 端游玩期间，电脑出现蓝屏、意外重启或断电等系统异常。请先暂停复测，只帮我整理已有记录和联系设备支持所需的信息。",
+    "My PC had a blue screen, an unexpected restart or power loss while playing Infinity Nikki. I am pausing tests. Help me organize existing records for device support.");
+  const lines=[t("请用暖暖诊所帮我排查《无限暖暖》PC 端问题。","Please use Nikki Doctor to check an Infinity Nikki PC issue."),
+    t("现象　","Symptom  ")+issue().name[en],
+    t("场景　","Scene  ")+data.scenes[state.scene||"unknown"][en],
+    t("发生时间　","Incident time  ")+(localTime()||t("记不清","Unsure"))];
+  for(const q of issue().questions){
+    const answer=q.options[state.answers[q.key]];
+    if(answer)lines.push(q.prompt[en]+" "+answer[en]);
+  }
+  lines.push(t("请先只读排查，说明依据和下一步。","Please start with read-only checks and explain the evidence and next step."));
+  return lines.join("\n");
+}
+async function copyNote(){
+  const text=$("preview");
+  try{
+    await navigator.clipboard.writeText(text.textContent);
+    if(text.isConnected)feedback(t("已复制，请粘贴到 AI 对话。","Copied. Paste it into your chat."));
+  }catch{
+    if(!text.isConnected)return;
+    const range=document.createRange();range.selectNodeContents(text);
+    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+    feedback(t("已选中文字，请按 Ctrl+C 或长按复制。","Text selected. Press Ctrl+C or long-press to copy."));
+  }
+}
+function draw(){
+  document.documentElement.lang=en?"en":"zh-CN";
+  document.title=t("暖暖诊所 · 离线排查向导","Nikki Doctor · Offline guide");
+  $("brand").textContent=t("暖暖诊所","Nikki Doctor");
+  $("skiplink").textContent=t("跳到当前问题","Skip to question");
+  $("product").textContent=t("NIKKI DOCTOR","INFINITY NIKKI");
+  $("lang").textContent=t("English","简体中文");
+  $("reset").textContent=t("重新开始","Start over");
+  $("guide").textContent=t("离线排查向导","OFFLINE GUIDE");
+  $("steps").replaceChildren();
+  stepNames.forEach((pair,i)=>{
+    const item=make("li");const done=i<step&&!state.stop;
+    if(i===step)item.setAttribute("aria-current","step");
+    if(done)item.className="done";
+    item.append(make("span",done?"✓":String(i+1)),document.createTextNode(pair[en]));
+    $("steps").append(item);
+  });
+  $("progressText").textContent=state.stop?t("系统异常","System alert"):("0"+(step+1)+" / 05   ·   "+stepNames[step][en]);
+  $("title").textContent=state.stop?t("请先保存工作，暂停复测","Save work and pause tests"):titles[step][en];
+  $("hint").textContent=state.stop?t("不要为收集记录再次启动游戏或运行压力测试。请联系设备技术支持。","Avoid reopening the game or stress testing. Contact device support."):hints[step][en];
+  $("privacy").textContent=t("离线使用，答案只保留在当前页面","Offline. Your answers stay on this page.");
+  $("version").textContent=t("玩家社区工具","Community tool")+" · v"+data.version;
+  $("back").textContent=t("上一步","Back");
+  $("back").hidden=step===0;
+  $("skip").textContent=t("跳过","Skip");
+  $("skip").hidden=step===0||step===4;
+  $("next").textContent=step===4?t("复制描述","Copy note"):step===3?t("生成描述","Review note"):t("下一步","Next");
+  feedback("");
+  const area=$("content");
+  area.replaceChildren();area.classList.remove("enter");void area.offsetWidth;area.classList.add("enter");
+  if(step===0){
+    const opts=Object.fromEntries(Object.keys(icons).map(k=>[k,data.issues[k].name]));
+    choices("symptom",opts,null,state.symptom,value=>{
+      if(state.symptom!==value)state.answers={};
+      state.symptom=value;
+    });
+    safety();
+  }else if(step===1){
+    const {unknown,...scenes}=data.scenes;
+    choices("scene",{...scenes,unknown},null,state.scene,value=>state.scene=value);
+  }else if(step===2){
+    const label=make("label",t("发生日期和时间","Date and time"));
+    label.htmlFor="datetime";
+    const input=make("input");input.type="datetime-local";input.id="datetime";input.value=state.time;
+    input.addEventListener("input",()=>{state.time=input.value;feedback("")});
+    area.append(label,input,make("p",t("会附上所选日期的本地时区。若事情发生在其他时区，请跳过并在对话中说明。",
+      "The date’s local UTC offset is included. Skip this step if it happened in another time zone.")));
+    if(!["high_latency","performance","login_fail","disconnect","update_fail"].includes(state.symptom)){
+      area.append(make("div",t("记不清时间？回到对话后，助手可以列出近期故障供你选择。","Unsure of the time? Ask the assistant to list recent incidents."),"notice"));
+    }
+  }else if(step===3){
+    for(const q of issue().questions){
+      choices(q.key,q.options,q.prompt[en],state.answers[q.key],value=>state.answers[q.key]=value);
+    }
+  }else{
+    const text=make("pre",note());text.id="preview";area.append(text);
+    area.append(make("p",t("这段文字不会授权执行任何操作。","This text does not authorize any action.")));
+  }
+}
+function go(to){
+  step=to;draw();$("title").focus({preventScroll:true});window.scrollTo(0,0);
+}
+$("back").onclick=()=>{const to=state.stop?0:step-1;state.stop=false;go(to)};
+$("skip").onclick=()=>{
+  if(step===1)state.scene=null;
+  if(step===2)state.time="";
+  if(step===3)state.answers={};
+  go(step+1);
+};
+$("next").onclick=()=>{
+  if(step===4)return copyNote();
+  if(step===0&&!state.symptom){
+    feedback(t("请选择一种现象，也可以选“暂时无法判断出错阶段”。","Choose a symptom, or select Symptom unclear."),true);
+    $("content").querySelector("input").focus();return;
+  }
+  if(step===2&&(!localTime()||!$("datetime").validity.valid)){
+    feedback(t("请填入有效的过去时间，或选择跳过。","Enter a valid past time or choose Skip."),true);
+    $("datetime").focus();return;
+  }
+  go(step+1);
+};
+$("lang").onclick=()=>{en=1-en;draw()};
+$("reset").onclick=()=>{state=blank();go(0)};
+draw();$("app").hidden=false;$("lang").hidden=false;
+</script>
+</body>
+</html>

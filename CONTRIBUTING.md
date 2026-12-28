@@ -30,9 +30,14 @@ try {
 For report changes, regenerate the [simulated examples](evidence/quality-review/README.md) before running the tests above. The second command runs optional offline browser checks and requires Python Playwright with Chromium and Firefox installed.
 
 ```powershell
+python -X utf8 -B tools\render_guide.py
 python -X utf8 -B tools\render_samples.py
 python -X utf8 -B tools\check_reports.py
 ```
+
+修改场景或分诊问题时，同步更新 `tools/render_guide.py` 中的英文选项并生成离线向导。向导内嵌题库，不依赖网络或 Python 运行时。
+
+When changing scenes or questions, update the English options in `tools/render_guide.py` and regenerate the self-contained guide.
 
 浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
 
@@ -44,9 +49,22 @@ Browser checks cover desktop and mobile widths, both report views with JavaScrip
 
 Before a release, check the source text, supported game versions and issue status. Update `baseline_reviewed_on` only after comparing all three PC tiers with the original announcement. Use synthetic test data. Keep player logs, sensor exports and summaries private.
 
-更新 `driver_issues.json`、`version_notes.json` 或 `public_cases.json` 时，逐项阅读厂商、游戏公告或社区原帖，记录页面日期、适用版本、触发条件、反例和核验日期。不得提交玩家摘要、账号、昵称、帖子全文或抓取缓存。AMD 厂商版号与系统版本映射须与 `parse_driver_versions.py` 一致。详见[资料与案例规范](infinity-nikki-doctor/references/network_and_cases.md)。
+更新 `driver_issues.json` 或 `version_notes.json` 时，逐项阅读厂商或游戏官方原文，记录链接、发布日期、适用版本、设备、触发条件和核验日期。不检索、收集或引用玩家帖。AMD 厂商版号与系统版本映射须与 `parse_driver_versions.py` 一致。详见[资料与个人记录规范](infinity-nikki-doctor/references/network_and_cases.md)。
 
-Review the original vendor or game notice and each community thread. Preserve counterexamples, scope, dates and links. Use only simulated player input and mock every sensor or website check. The Windows-only network test parses the PowerShell script and runs the address filter and missing-approval path offline.
+Review each original vendor or game notice. Record its link, publication and review dates, affected versions, hardware and trigger conditions. Do not search for, collect or cite player posts. Use only simulated player input and mock every sensor or website check. The Windows-only network test parses the PowerShell script and runs the address filter and missing-approval path offline.
+
+### 后续改进优先级 · Development priorities
+
+以下为后续工作方向，具体功能以当前版本说明为准。These priorities describe future work. See the current release notes for available features.
+
+| 优先级 · Priority | 改进方向 · Planned improvements |
+|---|---|
+| P1 | 游戏专属故障资料，补充官方错误码、已知问题及版本与场景条件。Expand the catalog of official errors and issues by release and scene. |
+| P1 | 修复能力，增加可授权、可验证和可恢复的处理操作。Add reversible repairs with approval and verification. |
+| P1 | 硬件稳定性，结合 CPU、显卡、内存、温度、频率及系统异常记录分析。Correlate CPU, GPU and memory readings with temperatures, clock speeds and system errors. |
+| P2 | 长时间监测，分析内存持续增长、运行一段时间后闪退和性能衰减。Track memory growth, crashes and slowdowns in longer sessions. |
+| P2 | 网络诊断，补充登录错误码、区服维护、连接异常和网络波动分析。Extend checks for login errors, regional maintenance, disconnects and network fluctuations. |
+| P2 | 新手体验，简化报告、操作步骤和术语。Simplify reports, instructions and terminology for new players. |
 
 ## 构建安装包 · Build the Skill
 
@@ -94,7 +112,9 @@ Import the build into a local Skill host such as Qoder. Start a new chat for eac
 | 2560×1440、60 FPS，兼顾画面与流畅 · Balanced graphics | 给出设置建议，不采集故障日志或修改配置。Suggest settings without scanning crash logs or changing files. |
 | 国际服掉线 · Disconnection | 默认仅核对已有事件。模拟返回成功或超时，检查未授权、批量批准、区域变化及重复调用不能发起连接。Use mocks only. Verify region, consent and one-time dispatch. |
 | 本机传感器 · Sensors | 测试无数据、多个显卡、输入单位和时间对齐。已批准的来源不可切换。Use simulated sensor responses and check omitted values. |
-| 案例与复测 · Case references | 明确区分个人摘要、带出处的公开案例与本次复测。Verify that anecdotes never authorize a fix or enter the exported history. |
+| 个人记录与复测 · Personal history | 只读指定的脱敏摘要，区分过去记录和本次复测。Verify that selected summaries cannot authorize a fix or enter the exported retest history. |
+| 证据不足 · Missing evidence | 仅有缓存非空和后台程序运行时，说明还缺什么，不建议清理或关程序。Verify that routine cache and process observations alone never trigger changes. |
+| 玩家询问网上的办法 · Online workaround | 核对官方资料和本机记录，说明风险和证据缺口，不写入操作方案。Check the risks and evidence gaps without adding the workaround to the repair plan. |
 | 仅查看 DirectX 着色器缓存 · DirectX cache size only | 只批准本轮查看项，核对 `plan --groups DirectX --format json` 返回 `dry_run=true`、`write_performed=false`。Approve only the preview. Verify that no backup, cleanup or restore runs. |
 
 无本机执行权限时，核对助手是否说明未完成的检查并继续对话排查。自动化测试通过不能代替宿主导入、权限或真实游戏验证。

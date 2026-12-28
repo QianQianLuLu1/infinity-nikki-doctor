@@ -15,6 +15,7 @@ from scripts import SKILL_VERSION
 from scripts.actions_approval import finished_snapshot, new_plan
 from scripts.diagnosis_summary import CHANGES, attach_comparison, retest_priorities, test_info as validated_test
 from scripts.actions_plan import build_cache_plan, build_repair_plan
+from scripts.knowledge import filter_legacy_references
 from scripts.parse_analysis import build_analysis
 from scripts.report_redact import Redactor
 from scripts.player_context import normalize_observations
@@ -23,7 +24,7 @@ from scripts.report_support_bundle import build_support_bundle
 
 def ensure_decision(report: dict, lang: str | None = None) -> dict:
     """Also render pre-0.5 snapshots without inventing a completed operation."""
-    data = dict(report)
+    data = filter_legacy_references(report)
     code = lang or data.get("lang") or "zh-CN"
     plan = data.get("repair_plan")
     if isinstance(plan, dict) and plan.get("purpose") == "quality":
@@ -41,15 +42,46 @@ def ensure_decision(report: dict, lang: str | None = None) -> dict:
     return safety_context(data)
 
 
+_GUIDE_ACTIONS = {
+    "official_repair_integrity": "launcher_repair",
+    "raytracing_toggle_check": "quality_tier_adjust",
+    "dedicated_gpu_settings": "gpu_preference_high_performance",
+    "pagefile_auto_manage": "pagefile_enable",
+    "driver_tiered_guidance": "driver_install",
+    "vc_redist_repair": "runtime_install",
+    "m1_safe_cache_clean_guide": "cache_clean",
+}
+
+
 def safety_context(data):
     """A system stop also overrides generic testing instructions in the technical view."""
     scope = data["analysis"].get("scope") or {}
+    if data["analysis"].get("status") == "pending_incident":
+        for key in ("support_bundle", "actions", "restart_gate", "knowledge", "comparison", "prior_rounds"):
+            data.pop(key, None)
+        data.update(top_reasons=[], guide_cards=[], advice_summary={})
+        if data.get("triage"):
+            data["triage"] = dict(data["triage"], hypotheses=[], actions_planned=[])
+        return data
     if not (scope.get("system_stop") or scope.get("fatal_hardware_error")):
         if scope.get("performance") or scope.get("network"):
             data["top_reasons"] = []
             data["guide_cards"] = []
             data["advice_summary"] = {"immediate": [data["analysis"]["direction"]],
                                       "needs_confirmation": [], "official": []}
+        elif data.get("guide_cards"):
+            # Historical signatures are useful for lookup, but do not promote a
+            # change that the incident review ruled out or the player excluded.
+            plan = data["repair_plan"]
+            current = {row["id"] for row in plan["agent"] + plan["manual"]}
+            cards = []
+            for card in data["guide_cards"]:
+                key = card.get("card_id")
+                if key in _GUIDE_ACTIONS and (_GUIDE_ACTIONS[key] not in current
+                        or key == "raytracing_toggle_check" and scope.get("graphics_trial") != "ray_tracing"):
+                    card = dict(card, emphasized=False, relevance="baseline")
+                cards.append(card)
+            data["guide_cards"] = sorted(cards, key=lambda row: not row.get("emphasized"))
         return data
     data.pop("knowledge", None)
     notice = ("Pause game tests. Contact device support and review existing records only."
@@ -162,6 +194,8 @@ def _note(value: str) -> str:
 
 
 def _check_input(report: dict) -> None:
+    if report.get("mode") == "summary_comparison" or report.get("schema_version") == "summary_comparison.v1":
+        raise ValueError("两份摘要的对比结果仅供查看，不能作为新诊断或操作依据")
     if (report.get("redaction") or {}).get("applied") is not True:
         raise ValueError("只允许使用已脱敏的诊断结果")
 
@@ -351,7 +385,8 @@ def _update_references(data, previous):
 def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: dict | None = None,
                      exclude_ids=(), follow_up: dict | None = None, observations: dict | None = None,
                      test: dict | None = None, previous: dict | None = None,
-                     monitor_samples: list | None = None, monitor_source: str = "windows") -> dict:
+                     monitor_samples: list | None = None, monitor_source: str = "windows",
+                     incident_choice: int | None = None) -> dict:
     """Review a redacted CLI snapshot before presenting it. Rebuild, never inherit approval."""
     if monitor_source not in ("windows", "lhm", "ohm"):
         raise ValueError("未知的监测来源")
@@ -361,11 +396,21 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
                                         or capabilities.get("diagnostics") is not True):
         raise ValueError("宿主缺少本机传感器读取权限")
     _check_input(report)
-    data = dict(report)
+    data = filter_legacy_references(report)
     if data.get("mode") == "quality" or (data.get("repair_plan") or {}).get("purpose") == "quality":
         raise ValueError("请用 quality_delivery 更新画质建议，独立咨询不提供故障操作授权")
     if (data.get("repair_plan") or {}).get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         raise ValueError("请用 cache_delivery 创建本轮缓存清单，不能从旧报告恢复授权")
+    if incident_choice is not None:
+        options = (report.get("analysis") or {}).get("incident_choices")
+        if (not isinstance(options, list) or not (report.get("input") or {}).get("choose_incident")
+                or type(incident_choice) is not int or not 0 <= incident_choice <= len(options)):
+            raise ValueError("请使用本轮显示的故障编号或 0")
+        if incident_choice:
+            data["input"] = dict(data["input"], choose_incident=False, incident_index=incident_choice,
+                                 incident_at=options[incident_choice-1]["at"])
+        else:
+            data["input"] = dict(data["input"], incident_declined=True)
     if observations is not None or "observations" in data:
         data["observations"] = normalize_observations(observations if observations is not None else data["observations"])
         if (report.get("analysis") or {}).get("scope", {}).get("system_stop"):
@@ -378,6 +423,8 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
     if test is not None:
         data["test_info"] = validated_test(**test)
     assessment = build_analysis(data, incident_at=(data.get("input") or {}).get("incident_at"))
+    if "incident_choices" in assessment and (review or follow_up or previous):
+        raise ValueError("请先确认故障时间，再进行复核或对比")
     stop = assessment["scope"].get("system_stop") or assessment["scope"].get("fatal_hardware_error")
     if stop and (review or follow_up):
         raise ValueError("发现系统异常，保留暂停复测的安全提示。请先确认电脑稳定。")

@@ -76,9 +76,9 @@ def _confidence_badge(item: dict, lang: str) -> str:
     return badge(f"{tr(lang, 'html.label.confidence')} {text}", KIND_BY_CONFIDENCE.get(confidence, ""))
 
 
-def _level_badge(item: dict) -> str:
+def _level_badge(item: dict, lang: str) -> str:
     level = str(item.get("evidence_level") or "")
-    text = item.get("evidence_level_tag") or level
+    text = _translated("evidence", level, lang)
     return badge(text, KIND_BY_EVIDENCE_LEVEL.get(level, "")) if text else ""
 
 
@@ -98,9 +98,9 @@ def _source_name(kind: Any, lang: str) -> str:
 
 def render_top3_block(report: dict, lang: str) -> str:
     """Keep the original ordering and scores, with one disclosure per ranked cause."""
-    reasons = dict_items(report.get("top_reasons"))
+    reasons = [row for row in dict_items(report.get("top_reasons")) if not row.get("is_fallback_assumption")]
     rows = [_rank_row(rank, item, report, lang) for rank, item in enumerate(reasons, start=1)]
-    body = "".join(rows[:3]) or f'<p class="muted">{esc(tr(lang, "html.label.empty"))}</p>'
+    body = "".join(rows[:3]) or f'<p class="muted">{esc(tr(lang, "html.top3.empty"))}</p>'
     if len(rows) > 3:
         body += details(esc(tr(lang, "html.compact.more", n=len(rows) - 3)), "".join(rows[3:]), "more-reasons")
     body += scope_note(lang, "html.top3.note")
@@ -115,10 +115,9 @@ def _rank_row(rank: int, item: dict, report: dict, lang: str) -> str:
                   else item.get("advice_tier_label") or tier or "—")
     actions = as_list(item.get("actions"))
     excerpts = as_list(item.get("evidence"))
-    fallback = badge(tr(lang, "html.label.fallback"), "mid") if item.get("is_fallback_assumption") else ""
     summary = (
         f'<span class="rank-no">{rank:02d}</span><span class="rank-main">'
-        f'<span class="rank-title">{esc(item.get("title"))}</span>{fallback}'
+        f'<span class="rank-title">{esc(item.get("title"))}</span>'
         f'<span class="rank-metrics">{bar(item.get("score"))}'
         f'<span class="rank-score" title="{esc(tr(lang, "html.label.score"))}">{num(item.get("score"))}/100</span>'
         + _confidence_badge(item, lang)
@@ -127,7 +126,7 @@ def _rank_row(rank: int, item: dict, report: dict, lang: str) -> str:
         + "</span></span>"
     )
     body = (
-        '<div class="chips">' + _level_badge(item)
+        '<div class="chips">' + _level_badge(item, lang)
         + badge(tier_label) + "</div>"
         + _related_evidence(dim, report, lang)
         + (f'<h4>{esc(tr(lang, "html.label.evidence_excerpts"))}</h4>' + bullets(excerpts, cls="excerpt") if excerpts else "")
@@ -368,7 +367,7 @@ def _signature_card(signature: dict, lang: str) -> str:
     body = (
         '<div class="sig-head">'
         f'<span class="sig-title">{esc(signature.get("title"))}</span>'
-        + _level_badge(signature)
+        + _level_badge(signature, lang)
         + badge(tr(lang, "html.ev.corroborated" if corroborated else "html.ev.uncorroborated"), "hi" if corroborated else "")
         + '<span class="sig-meta">'
         + esc(tr(lang, "html.ev.occurrences", n=plain_number(signature.get("total_count"))))

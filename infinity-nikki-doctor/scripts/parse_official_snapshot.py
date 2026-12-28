@@ -14,6 +14,7 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 OFFICIAL_DOMAIN_SUFFIXES = ("nuanpaper.com", "infoldgames.com", "papegames.com")
+_DISCUSSION = re.compile(r"[./](?:communit(?:y|ies)|forums?|discussions?|answers|questions|threads?)(?:[./?#]|$)", re.I)
 TIER_ORDER = ("balanced", "refined", "ultra")
 
 CATEGORY_LABELS = {
@@ -44,12 +45,15 @@ def extract_https_host(url: Any) -> str | None:
     return host
 
 
-def is_official_https_url(url: Any) -> bool:
-    """True only for https URLs whose exact host is or sits under an official domain."""
+def publication_host(url: Any) -> str | None:
+    """Exclude common discussion and Q&A sections even on a publisher's domain."""
     host = extract_https_host(url)
-    if not host:
-        return False
-    return any(host == d or host.endswith("." + d) for d in OFFICIAL_DOMAIN_SUFFIXES)
+    return host if host and not _DISCUSSION.search(url) else None
+
+
+def is_official_https_url(url: Any) -> bool:
+    host = publication_host(url)
+    return bool(host and any(host == d or host.endswith("." + d) for d in OFFICIAL_DOMAIN_SUFFIXES))
 
 
 def _clean_text(value: Any, max_len: int = 500) -> str:
@@ -157,7 +161,7 @@ def builtin_tier_source(tier_map: dict[str, Any]) -> dict[str, Any]:
         "applicable_version": _clean_text(tier_map.get("baseline_applicable_version") or "3.0", 40),
         "retrieved_at": None,
         "origin": "builtin_baseline",
-        "evidence_level": "官方确认（内置官方基线，本次未联网检索）",
+        "evidence_level": "官方资料（内置官方基线，本次未联网检索）",
     }
 
 
@@ -185,7 +189,7 @@ def _normalize_sources(raw_sources: Any, top_retrieved_at: str | None, checked: 
             issues.append(f"来源《{title}》缺检索时间，或检索时间无效、早于发布、晚于核验，已忽略")
             continue
         full_text = item.get("content_access") == "full_text"
-        evidence_level = "官方客服口径" if category == "customer_service" else "官方确认"
+        evidence_level = "官方客服口径" if category == "customer_service" else "官方资料"
         out.append({
             "category": category, "category_label": CATEGORY_LABELS[category],
             "title": title, "url": url, "published_at": published_at,
@@ -290,7 +294,6 @@ def build_official_verification(
         values = data.get(key)
         return [v for v in values if isinstance(v, str)] if isinstance(values, list) else []
 
-    steps = _dedup_strings(strings("user_confirmation_steps"), limit=8)
     agent_uncertainty = strings("uncertainty_reasons")
     if data.get("retrieved_at") is not None and not retrieved:
         issues.append("快照顶层检索时间无效或晚于核验时间")
@@ -340,7 +343,7 @@ def build_official_verification(
         elif tiers:
             effective_tiers = tiers
             tier_source = {k: source[k] for k in ("title", "url", "published_at", "applicable_version", "retrieved_at")}
-            tier_source.update(origin="web_snapshot", evidence_level="官方确认")
+            tier_source.update(origin="web_snapshot", evidence_level="官方资料")
             retrieved = retrieved or source["retrieved_at"]
             version = _version_number(source["applicable_version"])
             if not version:
@@ -374,8 +377,8 @@ def build_official_verification(
         "web_snapshot_verified": f"已查阅官方配置表（{tier_source['retrieved_at']}）。其他公告的适用情况见专业模式。",
         "web_snapshot_partial": "官方资料仅部分通过核验，请查看疑点及核对步骤",
     }
-    if not steps:
-        steps = DEFAULT_CONFIRMATION_STEPS[:1] if mode == "web_snapshot_verified" else list(DEFAULT_CONFIRMATION_STEPS)
+    # Snapshots supply citations, never instructions for the player.
+    steps = DEFAULT_CONFIRMATION_STEPS[:1] if mode == "web_snapshot_verified" else list(DEFAULT_CONFIRMATION_STEPS)
     return {
         "mode": mode,
         "verified": mode == "web_snapshot_verified",

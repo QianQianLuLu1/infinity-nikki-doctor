@@ -113,6 +113,23 @@ class DeliveryTests(unittest.TestCase):
         self.assertNotIn("pagefile_small_manual", str(reasons))
         self.assertFalse(any(c["emphasized"] for c in build_guide_cards(dict(snap, top_reasons=reasons))))
 
+    def test_environment_and_historical_announcements_do_not_promote_repairs(self):
+        report = {
+            "gpu": {"has_discrete_gpu": True, "has_integrated_gpu": True,
+                    "adapters": [{"gpu_kind": "discrete", "name": "RTX 4070", "driver_age_days": 900}],
+                    "user_gpu_preference": {"explicit_high_performance_found": False}},
+            "runtime_libs": {"vc_runtime": {"x64": {"status": "not_installed"}}},
+            "system": {"pagefile": {"policy": "disabled"}},
+            "crash_evidence": {"official_issue_matches": [{"issue_id": "official_1_0_raytracing_crash"}]},
+        }
+        def promoted():
+            return [row["card_id"] for row in build_guide_cards(report) if row["emphasized"]]
+        self.assertEqual(promoted(), [])
+        report["crash_evidence"]["signatures"] = [{"rule_id": "shader_compile_failure"}]
+        self.assertEqual(promoted(), ["m1_safe_cache_clean_guide"])
+        report["crash_evidence"]["signatures"] = [{"rule_id": "pak_iostore_corruption"}]
+        self.assertEqual(promoted(), ["official_repair_integrity"])
+
     def test_use_effective_ram_requirement_in_ranker(self):
         snap = {"system": {"total_ram_gb": 24},
                 "official_verification": {"effective_tiers": [{"ram_gb": 32}]}}

@@ -145,7 +145,7 @@ def _card_ok() -> dict:
                 "retrieved_at": "2026-12-25T12:00:00+08:00",
                 "applicable_version": "3.0",
                 "origin": "web_snapshot",
-                "evidence_level": "官方确认",
+                "evidence_level": "官方资料",
             },
             "reason": "显卡 RTX 5070 高于官方极致配置参考显卡 RTX 3060",
             "adjustments": [],

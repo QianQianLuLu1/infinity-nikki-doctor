@@ -266,7 +266,8 @@ class TestTriageWiring(unittest.TestCase):
         self.assertIsInstance(triage, dict)
         self.assertEqual(triage["branch"], "update_fail")
         self.assertEqual(triage["branch_source"], "explicit")
-        self.assertTrue(triage["hypotheses"])
+        self.assertEqual(triage["hypotheses"], [])
+        self.assertIsNone(triage["leading_hypothesis"])
         self.assertNotIn("crash_events_query", triage["planned_probes"])
         skipped_names = {s["probe"] for s in triage["skipped_probes"]}
         self.assertIn("crash_events_query", skipped_names)

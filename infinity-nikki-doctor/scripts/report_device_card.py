@@ -80,7 +80,7 @@ def _spec_rows(report: dict, tiers: list[dict], budget: dict) -> list[dict[str, 
         kind = adapter.get("gpu_kind")
         if kind == "discrete" and gpu_ref.get("key"):
             verdict = VERDICT_OK
-            source = "官方列名" if gpu_ref.get("evidence_level") == "官方确认" else "按官方参考卡推算"
+            source = "官方列名" if gpu_ref.get("evidence_level") == "官方资料" else "按官方参考卡推算"
             tier_note = f"，{source}：{gpu_ref['label']}"
         elif kind == "discrete":
             verdict = VERDICT_REFERENCE
@@ -229,7 +229,7 @@ def build_device_card(report: dict | None, budget: dict | None = None, tier_map:
     reference = [r["item"] for r in spec_rows if r["verdict"] == VERDICT_REFERENCE]
     gpu_ref = _d(budget.get("gpu_tier_match"))
     if gpu_ref.get("label"):
-        basis = "官方列名" if gpu_ref.get("evidence_level") == "官方确认" else "按官方参考卡推算"
+        basis = "官方列名" if gpu_ref.get("evidence_level") == "官方资料" else "按官方参考卡推算"
         verdict_text = f"显卡对照结果为{gpu_ref['label']}（{basis}）。"
     else:
         verdict_text = "暂不能按显卡确定官方配置档位。"

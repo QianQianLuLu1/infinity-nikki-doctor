@@ -112,6 +112,19 @@ class StabilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare_delivery(data, observations={"monitor": {**monitor, **bad}})
 
+    def test_running_process_needs_confirmation_before_a_feature_trial(self):
+        data = report("dxgi_device_removed", apps=("GamePP.exe",))
+        def check(observations):
+            rows = prepare_delivery(data, observations=observations)["repair_plan"]["manual"]
+            return next(x for x in rows if x["id"] == "background_apps_close")
+        observation = check({})
+        self.assertFalse(observation.get("change"))
+        self.assertNotIn("暂停", str(observation["steps"]))
+        trial = check({"software": {"gamepp": "enabled"}})
+        self.assertEqual(trial["change"], "overlay_off")
+        self.assertIn("同一场景", trial["verify"][0])
+        self.assertIn("恢复", trial["rollback"][0])
+
     def test_feature_checks(self):
         data = report("dxgi_device_removed", apps=("GamePP.exe", "OBS64", "uu"))
         def checks(feedback):

@@ -96,13 +96,13 @@ def _collect_official_matches(
         fixed_in = item.get("fixed_in_version")
         if status == "fixed_in_version_notes":
             guidance = (
-                f"官方在 {fixed_in} 版本说明中已将该问题列为已修复。请先通过官方启动器将《无限暖暖》更新至当前最新版本；"
-                "若已是最新版仍复现，请勿套用改 `PSOVersion.ini` 并置只读等过时社区偏方，建议通过官方客服反馈具体复现场景。"
+                f"官方在 {fixed_in} 版本说明中已将该问题列为已修复。"
+                "请核对本次游戏版本、触发操作和同一时段的错误记录。相似描述不足以认定是同一问题。"
             )
         else:
             guidance = (
                 f"官方曾在 {item.get('game_version') or '相关版本'} 的公告、版本说明或客服指引中提及此类问题，但未在该项中明确给出确切修复版本号。"
-                "请查阅官方最新公告确认当前版本状态，优先使用官方启动器修复/资源检测或官方客服渠道，不建议盲目清理私有缓存或改配置文件。"
+                "请先核对当前版本的官方公告、实际场景及相同时间的报错，保持游戏文件原样。"
             )
 
         src_key = item.get("source_link_key") or ""
@@ -465,7 +465,8 @@ def correlate_evidence(
         "driver_changed_since_log": drv_cmp.get("driver_changed_since_log"),
         "timeline": timeline_out,
         "incident_records": incident_records,
-        "ue_sessions": [{k: s[k] for k in ("log_id", "adapter_info", "budget_samples")} for s in sessions],
+        "ue_sessions": [{k: s[k] for k in ("log_id", "adapter_info", "budget_samples", "chosen_adapter") if k in s}
+                        for s in sessions],
         "clusters": clusters[-8:],
         "latest_relevant_event_utc": anchor_cluster["end_utc"] if anchor_cluster else None,
         "official_issue_matches": official_matches,

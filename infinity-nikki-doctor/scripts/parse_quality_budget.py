@@ -121,7 +121,7 @@ def resolve_gpu_reference_tier(
         key, label = matches[0]
         return {
             "key": key, "label": _official_label_for_key(key, tmap, tiers),
-            "matched_rule": label, "evidence_level": "官方确认",
+            "matched_rule": label, "evidence_level": "官方资料",
             "basis": f"显卡型号与官方{_official_config_name_for_key(key, tiers)}参考显卡 {label} 一致",
         }
     if matches:
@@ -455,7 +455,7 @@ def build_quality_budget(report: dict | None, tier_map: dict | None = None) -> d
               if target else "官方三档参考门槛（待显卡型号确认）")
     confirmation_label = "参考对照（需结合现场复核）"
     if tier_basis == "official_gpu_match":
-        confirmation_label = "官方列名型号" if gpu_ref["evidence_level"] == "官方确认" else "按官方参考卡推算"
+        confirmation_label = "官方列名型号" if gpu_ref["evidence_level"] == "官方资料" else "按官方参考卡推算"
 
     return {
         "status": status,

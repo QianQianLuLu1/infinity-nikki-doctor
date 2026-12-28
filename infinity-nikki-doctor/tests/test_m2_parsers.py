@@ -345,7 +345,10 @@ class TestM2PureParsers(unittest.TestCase):
         om_15 = [m for m in res["official_issue_matches"] if m["status"] == "acknowledged_in_statement"]
         self.assertTrue(om_15)
         self.assertTrue(all(m["fixed_in_version"] is None for m in om_15))
-        self.assertTrue(all("更新至当前最新版本；若已是最新版仍复现" not in m["guidance"] or m["status"] == "fixed_in_version_notes" for m in res["official_issue_matches"]))
+        for match in res["official_issue_matches"]:
+            self.assertIn("版本", match["guidance"])
+            self.assertNotIn("更新至当前最新版本", match["guidance"])
+            self.assertNotIn("优先使用官方启动器修复", match["guidance"])
         for m in om_15:
             self.assertNotIn("已修复版本为", m["guidance"])
             self.assertTrue(m["source_url"])

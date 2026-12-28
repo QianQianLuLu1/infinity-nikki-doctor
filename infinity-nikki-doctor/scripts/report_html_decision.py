@@ -10,6 +10,7 @@ from scripts.report_i18n import tr
 from scripts.report_telemetry import render_monitoring
 from scripts.report_context import render_context
 from scripts.report_step_map import step_map
+from scripts.report_support_bundle import share_summaries
 
 
 _ICONS = {
@@ -27,6 +28,10 @@ def _icon(name: str) -> str:
 
 
 def report_title(report, lang):
+    if report.get("mode") == "summary_comparison":
+        return "Game version comparison" if lang == "en" else "游戏版本对比"
+    if "incident_choices" in as_dict(report.get("analysis")):
+        return "Choose an incident" if lang == "en" else "确认故障时间"
     if report.get("mode") == "feedback":
         return tr(lang, "html.title.feedback")
     if as_dict(as_dict(report.get("analysis")).get("scope")).get("network"):
@@ -97,6 +102,11 @@ def render_review_note(report: dict, lang: str, *, compact=False) -> str:
 
 def _analysis(report: dict, lang: str) -> str:
     data = as_dict(report.get("analysis"))
+    if "incident_choices" in data:
+        choices = "".join(f'<li>{esc(row["local_time"])} · {esc(row["label"])}</li>'
+                          for row in data["incident_choices"])
+        return (f'<section id="analysis"><h2>{esc(data["cause"])}</h2>{bullets(data["basis"])}'
+                f'<ol class="incidents">{choices}</ol><p class="field">{esc(data["direction"])}</p></section>')
     task = data.get("status") in ("task", "quality")
     title = tr(lang, "player.task" if task else "player.conclusion")
     basis = _lines(data, "basis")
@@ -268,7 +278,31 @@ def _group(report: dict, owner: str, items: list[dict], lang: str) -> str:
     )
 
 
+def _share(report, lang):
+    texts = share_summaries(report, lang)
+    if not texts:
+        return ""
+    title, note = (("Share a short summary", "Preview before copying. Nothing is sent automatically.") if lang == "en" else
+                   ("复制求助摘要", "先预览，再复制。只包含本轮信息，不会自动发送。"))
+    blocks = []
+    for key, labels in (("community", ("玩家社群版", "Community")), ("support", ("客服版", "Support"))):
+        label = labels[int(lang == "en")]
+        button = ("Copy " + label.lower() + " summary" if lang == "en" else
+                  "复制社群求助摘要" if key == "community" else "复制客服反馈摘要")
+        opened = " open" if key == "community" else ""
+        blocks.append(f'<details class="preview-{key}"{opened}><summary>{label}</summary>'
+                      f'<pre>{esc(texts[key])}</pre>'
+                      f'<button type="button" class="copy-summary" hidden data-copied="{esc(tr(lang, "player.copied"))}" '
+                      f'data-select="{esc(tr(lang, "player.select"))}"><span aria-live="polite">{button}</span></button>'
+                      '</details>')
+    return f'<aside class="share"><h2>{title}</h2><p>{note}</p>{"".join(blocks)}</aside>'
+
+
 def render_player(report: dict, lang: str) -> str:
+    if report.get("mode") == "summary_comparison":
+        return '<div id="player">' + render_context(report, lang) + '</div>'
+    if "incident_choices" in report["analysis"]:
+        return '<div id="player">' + _analysis(report, lang) + '</div>'
     plan = as_dict(report.get("repair_plan"))
     groups = {owner: dict_items(plan.get(owner)) for owner in ("agent", "manual")}
     # The narrow-screen summary keeps both responsibilities visible above long lists.
@@ -285,5 +319,5 @@ def render_player(report: dict, lang: str) -> str:
         + f'<nav class="plan-jumps">{shortcuts}</nav>'
         + '<div class="plans">'
         + "".join(_group(report, owner, items, lang) for owner, items in groups.items())
-        + "</div>" + render_context(report, lang) + render_monitoring(report, lang) + "</div>"
+        + "</div>" + render_context(report, lang) + render_monitoring(report, lang) + _share(report, lang) + "</div>"
     )

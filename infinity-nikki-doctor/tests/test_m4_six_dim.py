@@ -134,7 +134,17 @@ class TestNewSignatureRules(unittest.TestCase):
         for rid in self.NEW_RULES:
             self.assertIn(rid, by_id, f"缺少签名规则：{rid}")
             self.assertEqual(by_id[rid]["category"], "system_policy")
-            self.assertIn(by_id[rid]["evidence_level"], ("官方确认", "社区高频", "技术推断"))
+            self.assertIn(by_id[rid]["evidence_level"], ("本机证据", "技术推断"))
+
+    def test_recorded_errors_are_local_observations(self):
+        by_id = {r["rule_id"]: r for r in RULES}
+        direct = {"shader_compile_failure", "pso_creation_failure", "pak_iostore_corruption",
+                  "dxgi_device_removed", "out_of_memory_explicit", "crashcontext_oom_flag"}
+        for rid in direct:
+            self.assertEqual(by_id[rid]["evidence_level"], "本机证据", rid)
+        for rid in ("login_init_failure_text", "raytracing_error_signature"):
+            self.assertIsNone(by_id[rid]["source_link_key"], rid)
+        self.assertLessEqual({r["evidence_level"] for r in RULES}, {"本机证据", "技术推断"})
 
     def test_rule_ids_unique(self):
         ids = [r["rule_id"] for r in RULES]

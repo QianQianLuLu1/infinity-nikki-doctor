@@ -189,7 +189,7 @@ class TestCollectBoundary(unittest.TestCase):
             self.assertEqual(build_system_policy({"system": info})["findings"], [])
 
     def test_hybrid_gpu_preference_failure_is_not_an_empty_result(self):
-        for raw, expected in ((None, None), ({}, False), ({"game": "GpuPreference=2;"}, True)):
+        for raw, expected in ((None, None), ({}, False), ({"X6Game.exe": "GpuPreference=2;"}, True)):
             with self.subTest(raw=raw):
                 gpu = build_gpu_info({"gpus": load_normal_blocks()["gpus"], "gpu_preferences": raw})
                 self.assertIs(gpu["user_gpu_preference"]["explicit_high_performance_found"], expected)

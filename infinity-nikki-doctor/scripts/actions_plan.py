@@ -192,6 +192,8 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
                          analysis.get("cause"), analysis.get("confidence")])
 
     stability = scope.get("stability_checks") or []
+    if analysis.get("status") == "pending_incident":
+        return finish()
     checks = stability_steps(stability, t, has_monitor=bool(_dict(report.get("observations")).get("monitor")))
     if scope.get("system_stop") or scope.get("fatal_hardware_error") is True or "whea_fatal_hardware_error" in ids:
         manual.append(_item(
@@ -223,7 +225,9 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
                                 manual_reason=t("只有你能确认当时使用了哪些功能。", "Only you can verify which features were active.")))
         return bool(details)
 
-    if scope.get("network"):
+    frames_first = (scope.get("network") == "high_latency"
+                    and _dict(scope.get("game_timing")).get("pattern") == "performance")
+    if scope.get("network") and not frames_first:
         from scripts.network_advice import SITES
         details = _dict(report.get("network"))
         region = details.get("region")
@@ -247,7 +251,7 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
             manual_reason=t("需要你核对当时使用的区服和连接方式。", "Only you can identify the region and connection used.")))
         check_feature(network=True)
         return finish()
-    if scope.get("performance"):
+    if scope.get("performance") or frames_first:
         if caps.get("diagnostics") is True and not report.get("monitoring") and not _dict(report.get("deep_profile")).get("enabled"):
             source = caps.get("monitor_source", "windows")
             if source in ("lhm", "ohm") and caps.get("sensor_read") is True:

@@ -2,7 +2,7 @@
 
 Verifies:
 1. UTF-8 no BOM, line budget (<150, target <=140), minimal YAML frontmatter contract
-   (unique top-level and metadata keys, string metadata values, version 0.8.0 / M1+M2+M3+M4+M5+M6).
+   (unique top-level and metadata keys, string metadata values, version 0.9.0 / M1+M2+M3+M4+M5+M6+M7).
 2. Every `--flag` appearing anywhere in SKILL.md really exists in `run_diagnosis.build_parser()`
    or in `clean_cache.build_parser()` / its subparsers (`plan`, `apply`, `verify`, `rollback`).
 3. Every documented fenced command line obeys its *specific* parser's option set and subcommand
@@ -200,8 +200,8 @@ class TestSkillCommandContract(unittest.TestCase):
         self.assertIsInstance(meta, dict)
         self.assertEqual(meta.get("display_name"), "Nikki Doctor · 暖暖诊所")
         self.assertTrue(meta.get("display_description"))
-        self.assertEqual(meta.get("version"), "0.8.0")
-        self.assertEqual(meta.get("milestone"), "M1+M2+M3+M4+M5+M6")
+        self.assertEqual(meta.get("version"), "0.9.0")
+        self.assertEqual(meta.get("milestone"), "M1+M2+M3+M4+M5+M6+M7")
         for k, v in meta.items():
             self.assertIsInstance(v, str, f"metadata.{k} 必须为字符串")
             self.assertTrue(v, f"metadata.{k} 不能为空")
@@ -321,8 +321,10 @@ class TestSkillCommandContract(unittest.TestCase):
             # M1 flow & tokens
             "plan", "apply", "verify", "rollback", "CLEAN-", "RESTORE-", "明确同意", "--backup-dir", "--confirm-token", "--manifest",
             # Output interpretation discipline
-            "【官方确认】", "【社区高频】", "【技术推断】",
-            "crash_classification", "is_fallback_assumption", "insufficient_evidence",
+            "【官方资料】", "【本机证据】", "【技术推断】",
+            "crash_classification", "top_reasons", "insufficient_evidence",
+            "不搜索、收集或引用玩家帖", "不把偏方写入方案", "低风险、可恢复的对照测试",
+            "暂时无法确定原因", "0 至 3 项", "--case-summary",
             "driver_changed_since_log", "fixed_in_version_notes", "acknowledged_in_statement", "无（原文未标修复版本）",
             # Reference index
             "references/m1_clean_safety.md", "references/m2_crash_signatures.md",

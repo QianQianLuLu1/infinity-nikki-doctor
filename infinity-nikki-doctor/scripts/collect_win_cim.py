@@ -43,7 +43,21 @@ Invoke-Block 'os' {
 
 Invoke-Block 'computer_system' {
     @(Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop |
-        Select-Object TotalPhysicalMemory, AutomaticManagedPagefile, Manufacturer, Model)
+        Select-Object TotalPhysicalMemory, AutomaticManagedPagefile, Manufacturer, Model, PCSystemType)
+}
+
+Invoke-Block 'enclosure' {
+    @(Get-CimInstance -ClassName Win32_SystemEnclosure -Property ChassisTypes -ErrorAction Stop |
+        Select-Object ChassisTypes)
+}
+
+Invoke-Block 'portable_power' {
+    $power = [ordered]@{}
+    $manager = [Windows.System.Power.PowerManager,Windows.System.Power,ContentType=WindowsRuntime]
+    try { $power.supply = [string]$manager::PowerSupplyStatus } catch {}
+    try { $power.battery = [string]$manager::BatteryStatus } catch {}
+    try { $power.saving = [string]$manager::EnergySaverStatus } catch {}
+    $power
 }
 
 Invoke-Block 'cpu' {
@@ -101,7 +115,7 @@ Invoke-Block 'gpu_preferences' {
     $out = [ordered]@{}
     $key = Get-ItemProperty -Path 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' -ErrorAction Stop
     foreach ($p in $key.PSObject.Properties) {
-        if ($p.Name -match '(?i)(x6game|infinity\s?nikki)') {
+        if ($p.Name -match '(?i)(?:^|[\\/])(?:x6game|infinity\s?nikki)(?:-win64-shipping)?\.exe$') {
             $out[$p.Name] = [string]$p.Value
         }
     }

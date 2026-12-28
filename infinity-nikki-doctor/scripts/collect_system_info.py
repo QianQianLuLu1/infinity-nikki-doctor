@@ -24,6 +24,22 @@ def _to_int(value: Any) -> int | None:
     return int(f) if f is not None else None
 
 
+def _portable(raw, cs):
+    # Battery presence alone is ambiguous on desktops with a UPS.
+    case_types = set()
+    for item in as_list(raw.get("enclosure")):
+        kinds = item.get("ChassisTypes")
+        case_types.update(_to_int(v) for v in (kinds if isinstance(kinds, list) else [kinds]))
+    if _to_int(cs.get("PCSystemType")) != 2 and not case_types.intersection({8, 9, 10, 14, 31, 32}):
+        return None
+    power = next(iter(as_list(raw.get("portable_power"))), {})
+    source = {"Adequate": "ac", "Inadequate": "limited"}.get(str(power.get("supply")))
+    if power.get("supply") == "NotPresent" and power.get("battery") == "Discharging":
+        source = "battery"
+    saving = {"On": True, "Off": False, "Disabled": False}.get(str(power.get("saving")))
+    return {"supply": source or "unknown", "saving": saving}
+
+
 def build_system_info(raw_data: dict | None) -> dict[str, Any]:
     """Build normalized OS, RAM, and pagefile summary from raw CIM blocks.
 
@@ -99,6 +115,7 @@ def build_system_info(raw_data: dict | None) -> dict[str, Any]:
     has_ignored_auto_entries = auto_managed is True and (pf_settings or pf_usages)
 
     return {
+        "portable": _portable(raw, cs_info),
         "os_caption": os_info.get("Caption"),
         "os_version": os_info.get("Version"),
         "os_build": str(os_info.get("BuildNumber")) if os_info.get("BuildNumber") is not None else None,

@@ -6,6 +6,12 @@
 - 玩家说开光追就闪退时，先处理这一次故障。若证据支持，先只关闭光追，再观察同一场景。显存压力明确时，可把贴图降低一档作为一次单独的对照。已经试过且无效的步骤从清单中排除。遇系统严重异常先停止游戏测试。
 - 玩家只要清缓存时，按 `references/m4_actions.md` 单独处理。不要追问闪退时间、监测记录或画质目标。
 
+## 玩家询问网上的修复办法
+
+只评估玩家主动转述的方法，不搜索或收集其他玩家的帖子。核对该办法改动了什么、官方是否有适用说明、本次故障有哪些支持或相反的记录。说清可能影响、恢复限制和证据缺口。不要将偏方写进操作清单、报告建议或客服草稿，也不要把询问当作授权。
+
+例如，玩家问“把 PSO 配置改成 0 再设为只读能解决闪退吗”，可以说明改写配置或锁定文件可能影响更新和资源加载。即使读到该值也无法据此认定故障原因。保留文件原样，先核对同一时段有无着色器编译报错。若有适用的官方处理途径，独立说明其依据和前提。
+
 ## 画质建议先在对话给出
 
 可以使用玩家主动提供的配置，或在可读取本机的环境用 `run_diagnosis.py --quality-goal balanced`。可选 `--resolution 2560x1440 --target-fps 60 --vram-mb 12288`。选择 `visuals`（画面优先）、`smooth`（流畅优先）或 `balanced`（兼顾两者）。独立咨询无需扫描故障日志、后台进程和事件。只从游戏内核对不可读的 `_XYP_` 配置，不解密或改写文件。
@@ -51,7 +57,7 @@ facts = {
 report = prepare_delivery(snapshot, observations=facts, capabilities=caps)
 ```
 
-- `monitor.source` 可用 `gamepp`、`heybox`、`other`。`readings` 只填有限数值。温度为 `cpu_c`、`gpu_c`、`hotspot_c`，频率为 `cpu_mhz`、`gpu_mhz`，功耗为 `cpu_w`、`gpu_w`，占用率为 `cpu_pct`、`gpu_pct`，容量为 `ram_mb`、`vram_mb`，帧率和帧时间为 `fps`、`frame_ms`。
+- `monitor.source` 可用 `game`（游戏内）、`gamepp`、`heybox`、`other`。`readings` 只填有限数值。温度为 `cpu_c`、`gpu_c`、`hotspot_c`，频率为 `cpu_mhz`、`gpu_mhz`，功耗为 `cpu_w`、`gpu_w`，占用率为 `cpu_pct`、`gpu_pct`，容量为 `ram_mb`、`vram_mb`，帧率和帧时间为 `fps`、`frame_ms`，游戏内网络延迟为 `game_ping_ms`。
 
 连续读数按时间递增，每次 1–300 组。下方演示两组同一设备的读数。脚本不会持久化原表，报告只展示汇总和有限的绘图点。读取 CSV 或 JSON 及判断趋势时遵循 `references/performance.md`。
 
@@ -104,6 +110,22 @@ feedback = retest_delivery(earlier_report, test=test)
 # 或者，已获授权并取得另一份新快照时
 reviewed = prepare_delivery(new_snapshot, capabilities=caps, test=test, previous=build_summary(earlier_report))
 ```
+
+## 更新前后对比
+
+玩家指定两份已有摘要时直接比较。按诊断时间从早到晚传入，不能用完整报告替代。只在需要导出时加 `--output`，文件名由玩家选择，不覆盖。此模式无需读取本机设备或再次采集。
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --compare-summaries "$HOME\nikki-before.json" "$HOME\nikki-after.json" --format html --output "$HOME\nikki-versions.html"
+```
+
+只看两份文件各自的当轮，不合并内嵌历史。对照游戏版本、场景、硬件、驱动、时长、分辨率、目标帧率、指标口径、错误和复测结果。条件不同、版本缺失或时间重复时解释局限。先后两版有变化也不能直接归因于更新。已有一份摘要并且要和本轮诊断对比时仍用 `--compare-with`。每次由玩家决定是否使用 `--summary-out` 另存新文件。
+
+## 可复制的求助摘要
+
+只为已脱敏且本次故障已确定或无需选择的诊断生成求助文本。使用 `scripts.report_support_bundle.share_summaries(report, lang)`，按需展示 `community` 或 `support`，无结果时不要直接复制日志或客服工单。普通模式默认展示社群版，客服版单独展开，先预览再复制。剪贴板不可用时手动选择文字。对话中默认给社群版的可复制文本。
+
+社群版只列现象、场景、精简配置、错误类别、已尝试事项及结果，不含精确时间。客服版补充故障时间、游戏与驱动版本、Windows 版本号、已完成检查、可用的监测均值或单次读数和复测情况，留空让玩家补充复现步骤。两版都不带个人历史、路径、原始日志、自由文本或操作令牌。让玩家自行核对、复制和发送。无需上传整份报告。
 
 ## 两种模式的用语
 

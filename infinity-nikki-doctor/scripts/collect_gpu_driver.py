@@ -120,7 +120,8 @@ def _classify_kind(name: str, pnp_id: str, vendor: str) -> str:
     if vendor == "AMD":
         if any(k in low for k in ("radeon rx", "radeon pro", "rx ")) and "graphics" not in low.replace("radeon graphics", ""):
             return "discrete"
-        if "radeon graphics" in low or "radeon(tm) graphics" in low:
+        if ("radeon graphics" in low or "radeon(tm) graphics" in low
+                or re.search(r"\bradeon(?:\(tm\))?\s+(?:610|660|680|740|760|780|820|840|860|880|890)M\b", name, re.I)):
             return "integrated"
     if vendor == "Intel":
         # Strip (R)/(TM) trademark markers first so "Arc(TM) A380" and "Arc(TM) Graphics" normalize uniformly.
@@ -192,19 +193,20 @@ def build_gpu_info(raw_data: dict | None, now: datetime | None = None) -> dict[s
 
     prefs_raw = raw.get("gpu_preferences")
     prefs_items = []
-    if isinstance(prefs_raw, dict):
-        for k, v in prefs_raw.items():
-            prefs_items.append({"exe_key": str(k), "value": str(v or "")})
-    elif isinstance(prefs_raw, list):
-        for entry in prefs_raw:
-            if isinstance(entry, dict):
-                for k, v in entry.items():
-                    prefs_items.append({"exe_key": str(k), "value": str(v or "")})
-
-    # A successfully queried but empty map differs from an absent/failed block.
+    # A launcher in the same directory can have a different graphics preference.
+    # Keep only the game executable name and a known setting, never the full path.
+    settings = set()
+    for entry in as_list(prefs_raw):
+        for path, value in entry.items():
+            exe = re.split(r"[\\/]", str(path))[-1]
+            if not re.fullmatch(r"(?:x6game|infinity\s?nikki)(?:-win64-shipping)?\.exe", exe, re.I):
+                continue
+            for pref in re.findall(r"(?:^|;)\s*GpuPreference\s*=\s*([012])\s*(?=;|$)", str(value), re.I):
+                prefs_items.append({"exe_key": exe, "value": f"GpuPreference={pref};"})
+                settings.add(pref)
     configured = None
-    if isinstance(prefs_raw, (dict, list)):
-        configured = any("GpuPreference=2" in p["value"] for p in prefs_items)
+    if isinstance(prefs_raw, (dict, list)) and len(settings) <= 1:
+        configured = "2" in settings
 
     return {
         "adapters": adapters,
@@ -217,7 +219,7 @@ def build_gpu_info(raw_data: dict | None, now: datetime | None = None) -> dict[s
         "user_gpu_preference": {
             "entries": prefs_items,
             "explicit_high_performance_found": configured,
-            "note": ("本次未取得 Windows 图形首选项，无法判断是否指定高性能显卡" if configured is None
+            "note": ("本次未取得明确的 Windows 图形首选项，无法判断是否指定高性能显卡" if configured is None
                      else "仅反映 Windows 图形设置中本作的按应用偏好。未配置不代表未使用独显，显卡驱动控制面板设置未读取。"),
         },
     }

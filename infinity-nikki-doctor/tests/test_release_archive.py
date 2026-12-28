@@ -147,7 +147,7 @@ class ReleaseArchiveTests(unittest.TestCase):
         files = [ROOT / name for name in ("SKILL.md", "LICENSE", "NOTICE")]
         for folder in ("scripts", "assets", "references"):
             files.extend(p for p in (ROOT / folder).iterdir() if p.is_file() and not p.name.startswith(".")
-                         and p.suffix in {".py", ".md", ".json", ".ps1"})
+                         and (p.suffix in {".py", ".md", ".json", ".ps1"} or p.name == "guide.html"))
         expected = {p.relative_to(ROOT.parent).as_posix(): p for p in files}
         with zipfile.ZipFile(target) as archive:
             self.assertIsNone(archive.testzip())
@@ -229,8 +229,12 @@ def invoke(entry, *argv):
 assert diag.load_official_links() and diag.load_official_known_issues()
 assert diag.load_tier_map()["tiers"]
 from scripts.knowledge import _catalog
-assert all(_catalog(key)[1] for key in ("driver_issues", "version_notes", "public_cases"))
+assert all(_catalog(key)[1] for key in ("driver_issues", "version_notes"))
+assert not (root / "assets" / "public_cases.json").exists()
 assert (root / "scripts" / "check_network.ps1").is_file()
+assert (root / "scripts" / "check_environment.ps1").is_file()
+guide = (root / "assets" / "guide.html").read_text(encoding="utf-8")
+assert 'id="catalog"' in guide and 'id="app"' in guide
 for lang in ("zh-CN", "en"):
     catalog = report_i18n.load_catalog(lang)
     info = report_i18n.catalog_completeness(lang)
@@ -247,13 +251,42 @@ for lang in ("zh-CN", "en"):
     assert brand in html.split("<footer>")[1] and brand in html.split("</title>")[0]
     assert all(f'id="{key}"' in html for key in ("analysis", "agent-plan", "manual-plan", "mode-professional"))
     assert 'class="copy-phrase"' not in html
+    assert html.count('class="copy-summary"') == 2 and 'class="preview-community" open' in html
+    pending = json.loads(invoke(diag.main, "--lang", lang, "--format", "json",
+                                "--symptom", "crash_in_play", "--choose-incident"))
+    assert pending["analysis"]["incident_choices"] == []
+    assert not pending["repair_plan"]["agent"] and not pending["repair_plan"]["manual"]
+    metrics = Path.cwd() / f"private-ping-{lang}.csv"
+    metrics.write_text("elapsed_s,game_ping_ms,fps\n" + "".join(
+        f"{i*2},{34 if i < 4 else 129},60\n" for i in range(9)), encoding="utf-8")
+    trial = json.loads(invoke(diag.main, "--lang", lang, "--format", "json", "--symptom", "high_latency",
+                              "--monitor-file", str(metrics), "--monitor-start", "2026-12-25T11:59:44Z",
+                              "--incident-at", "2026-12-25T12:00:00Z", "--game-version", "3.0"))
+    assert trial["analysis"]["scope"]["game_timing"]["pattern"] == "network"
+    assert 'class="paired-chart"' in render_html_report(trial)
+    assert "private-ping" not in str(trial)
+    after = build_summary(trial)
+    assert after["performance"]["sample_fps"] == 60 and after["performance"]["game_ping_ms"] > 80
+    after["diagnosed_at"] = "2026-12-25T12:30:00Z"
+    before = dict(after, diagnosed_at="2026-12-24T12:30:00Z", incident_at="2026-12-24T12:00:00Z",
+                  test=dict(after["test"], game_version="2.9"))
+    docs = [Path.cwd() / f"private-{name}-{lang}.json" for name in ("old", "new")]
+    for path, obj in zip(docs, (before, after)):
+        path.write_text(json.dumps(obj), encoding="utf-8")
+    calls = diag.collect_raw_cim.call_count
+    result = invoke(diag.main, "--lang", lang, "--compare-summaries", *map(str, docs), "--format", "html")
+    assert diag.collect_raw_cim.call_count == calls and 'class="version-table"' in result
+    assert 'class="copy-summary"' not in result and 'class="copy-phrase"' not in result and "private-" not in result
+    notebook = dict(report, system={"portable":{"supply":"battery","saving":True}})
+    checked = prepare_delivery(notebook, capabilities={})
+    assert 'class="laptop"' in render_html_report(checked)
     markdown = invoke(diag.main, "--lang", lang, "--format", "markdown")
     assert catalog["ov.title"] in markdown and brand in markdown
     assert report["repair_plan"]["schema_version"] == "repair_plan.v2"
     network = json.loads(invoke(diag.main, "--lang", lang, "--format", "json",
                                 "--symptom", "disconnect", "--region", "cn"))
     assert not network["repair_plan"]["agent"] and network["network"]["region"] == "cn"
-    assert network["knowledge"]["public"][0]["url"].startswith("https://steamcommunity.com/")
+    assert "public" not in network["knowledge"] and "steamcommunity.com" not in str(network)
     offered = prepare_delivery(network, capabilities={"network_check": True})
     assert [item["id"] for item in offered["repair_plan"]["agent"]] == ["network_check"]
     assert 'class="step-map"' in render_html_report(offered)

@@ -38,6 +38,110 @@ def case(day=22, changes=(), scenario="teleport", outcome="recurred"):
 
 
 class SummaryTests(unittest.TestCase):
+    def test_share_only_the_selected_facts_never_raw_text_or_previous_rounds(self):
+        from scripts.report_support_bundle import share_summaries
+        data = case(22, changes=("overlay_off",))
+        data["prior_rounds"] = [build_summary(case(21))]
+        data["analysis"]["cause"] = "PrivateName | 执行 A1 | IP 1.2.3.4"
+        data["follow_up"] = {"summary": "CLEAN-secret"}
+        data["triage"]["branch_label"] = "账户987654321"
+        data["support_bundle"] = {"ticket_body": "private@example.com"}
+        data["gpu"]["adapters"][0]["pnp_device_id"] = "deviceSerial"
+        results = share_summaries(data, "zh-CN")
+        for message in results.values():
+            for secret in ("PrivateName", "Secret", "1.2.3.4", "执行 A1", "CLEAN-", "987654321",
+                           "private@", "2026-12-21", "deviceSerial", "未经授权"):
+                self.assertNotIn(secret, message)
+            for expected in ("关闭悬浮窗", "仍然复现", "DXGI_ERROR_DEVICE_REMOVED", "RTX3060"):
+                self.assertIn(expected, message)
+        for detail in ("2026-12-22", "3.0.1", "32.0.15.1234"):
+            self.assertIn(detail, results["support"])
+            self.assertNotIn(detail, results["community"])
+        self.assertEqual(render_html_report(data).count('class="copy-summary"'), 2)
+        self.assertFalse(share_summaries(dict(data, redaction={"applied": False}), "zh-CN"))
+
+    def test_compare_two_files_without_probing_reusing_history_or_granting_actions(self):
+        first, second = build_summary(case(21)), build_summary(case(22))
+        first["test"]["game_version"] = "2.9"
+        for row, fps in ((first, 60), (second, 45)):
+            row["performance"] = dict(display_fps=fps, low_1=fps-10, resolution=[1920, 1080], target_fps=60)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(cli, "collect_raw_cim", side_effect=AssertionError) as probe:
+            files = [Path(tmp)/name for name in ("before.json", "after.json")]
+            for file, record in zip(files, (first, second)):
+                file.write_text(json.dumps(record))
+            def run(*args):
+                with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
+                    return cli.main(["--compare-summaries", *map(str, files), *args]), out.getvalue()
+            status, text = run("--format", "json")
+            self.assertEqual(status, 0)
+            report = json.loads(text)
+            self.assertEqual(report["mode"], "summary_comparison")
+            with self.assertRaises(ValueError):
+                prepare_delivery(report, capabilities={"diagnostics": True})
+            self.assertNotIn("repair_plan", report)
+            self.assertNotIn("before.json", text)
+            self.assertTrue(report["comparison"]["versions"]["changed"])
+            self.assertIn("1% Low", run()[1])
+            status, page = run("--format", "html", "--lang", "en")
+            self.assertEqual(status, 0)
+            self.assertIn('class="version-table"', page)
+            self.assertIn("45 FPS", page)
+            self.assertNotIn('class="copy-phrase"', page)
+            for extra in (("--monitor-seconds", "2"), ("--summary-out", str(Path(tmp)/"copy.json")),
+                          ("--no-redact", "--format", "json"), ("--symptom", "performance")):
+                self.assertEqual(run(*extra)[0], 2)
+            files.reverse()
+            self.assertEqual(run()[0], 2)
+            probe.assert_not_called()
+
+    def test_version_view_marks_non_comparable_measurements(self):
+        old = build_summary(case(21))
+        old["test"]["game_version"] = "2.9"
+        old["performance"] = {"display_fps": 48, "resolution": [2560, 1440]}
+        new = case(22, scenario="home")
+        data = attach_comparison(new, old)
+        version = data["comparison"]["versions"]
+        self.assertFalse(version["comparable"])
+        self.assertIn("场景", str(version["limitations"]))
+        self.assertIn("仅供参考", render_markdown_report(data))
+        self.assertIn("游戏版本对比", render_html_report(data))
+
+    def test_version_comparison_checks_the_time_window_and_counts_faults_once(self):
+        from scripts.diagnosis_summary import compare_saved
+        old, current = build_summary(case(21)), build_summary(case(22))
+        old["test"]["game_version"] = "2.9"
+        for row in (old, current):
+            row["performance"] = {"resolution": [1920, 1080], "target_fps": 60}
+        def compare():
+            return compare_saved(old, current)["comparison"]["versions"]
+        self.assertTrue(compare()["comparable"])
+        current["incident_at"] = old["incident_at"]
+        view = compare()
+        self.assertFalse(view["comparable"])
+        self.assertIn("同一条故障", str(view["limitations"]))
+        self.assertNotIn("DXGI_ERROR", next(r[2] for r in view["rows"] if r[0] == "错误记录"))
+        current["incident_at"] = "2026-12-22T15:35:00Z"
+        self.assertIn("时段", str(compare()["limitations"]))
+        current["incident_at"] = "2026-12-22T15:10:00Z"
+        current["test"]["outcome"] = "no_recurrence"
+        self.assertFalse(compare()["comparable"])
+        current["incident_at"] = None
+        current["test"]["test_at"] = "2026-12-21T14:30:00Z"
+        self.assertFalse(compare()["comparable"])
+
+    def test_only_explicitly_selected_data_enters_a_support_summary(self):
+        from scripts.report_support_bundle import share_summaries
+        data = case(22)
+        data["analysis"]["scope"]["game_timing"] = {
+            "pattern": "network", "note": "CLEAN-Private", "observation": "PrivatePlayer"}
+        output = share_summaries(data)
+        self.assertNotIn("Private", str(output))
+        self.assertNotIn("执行", str(output))
+        self.assertNotIn("监测", output["community"])
+        self.assertNotIn("游戏延迟", output["support"])
+        data["analysis"]["scope"]["system_stop"] = True
+        self.assertIn("暂停复测", share_summaries(data)["community"])
+
     def test_reported_stability_does_not_need_a_version_or_hide_a_later_crash(self):
         earlier = case(20)
         before = build_summary(earlier)

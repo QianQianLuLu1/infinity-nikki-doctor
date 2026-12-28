@@ -93,7 +93,7 @@ def _full_report(snapshot_data: dict | None) -> dict:
 
 def _run_cli(args: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(
-        [sys.executable, "-B", str(SKILL_ROOT / "scripts" / "run_diagnosis.py"), *args],
+        [sys.executable, "-B", str(FIXTURES / "fixture_cli.py"), *args],
         cwd=str(SKILL_ROOT),
         env=dict(os.environ, PYTHONIOENCODING="utf-8"),
         capture_output=True,
@@ -173,6 +173,20 @@ class TestNormalOfficialVerification(unittest.TestCase):
 
 
 class TestBoundaryOfficialVerification(unittest.TestCase):
+    def test_discussions_on_a_publisher_site_are_not_official_announcements(self):
+        for url in ("https://forum.infoldgames.com/thread/42",
+                    "https://infinitynikki.nuanpaper.com/community/posts/42"):
+            self.assertFalse(is_official_https_url(url))
+
+    def test_external_steps_cannot_turn_a_post_into_an_instruction(self):
+        for filename in ("official_snapshot_verified.json", "official_snapshot_offline.json"):
+            data = _load_fixture(filename)
+            data["user_confirmation_steps"] = ["修改 PSOVersion.ini 并置只读", "https://example.org/tip"]
+            result = _full_report(data)["official_verification"]
+            self.assertTrue(result["user_confirmation_steps"])
+            self.assertNotIn("置只读", str(result))
+            self.assertNotIn("example.org", str(result))
+
     def test_snapshot_must_not_invent_missing_or_duplicate_requirements(self):
         for field, value in (("cpu", ""), ("os", None), ("ram_gb", None),
                              ("ram_gb", True), ("ram_gb", -16), ("key", "balanced")):
@@ -227,7 +241,7 @@ class TestBoundaryOfficialVerification(unittest.TestCase):
                 if case == "missing":
                     self.assertEqual(1, len(ov["sources"]))
                 if case == "snippet":
-                    self.assertNotIn("官方确认", ov["sources"][-1]["evidence_level"])
+                    self.assertNotIn("官方资料", ov["sources"][-1]["evidence_level"])
 
     def test_observed_version_and_customer_service_have_separate_evidence(self):
         snap = _load_fixture("official_snapshot_verified.json")
@@ -254,7 +268,7 @@ class TestBoundaryOfficialVerification(unittest.TestCase):
         report = _rt_report("NVIDIA GeForce RTX 5080")
         report["official_verification"] = ov
         qb = build_quality_budget(report, TIER_MAP)
-        self.assertEqual("官方确认", qb["gpu_tier_match"]["evidence_level"])
+        self.assertEqual("官方资料", qb["gpu_tier_match"]["evidence_level"])
         self.assertIn("5080", qb["recommended_anchor"])
         self.assertIn("32GB", str(qb["tier_gaps"]))
         self.assertIn("25H2", str(qb["tier_gaps"]))
@@ -273,7 +287,7 @@ class TestBoundaryOfficialVerification(unittest.TestCase):
             if item["status"] == "fixed_in_version_notes":
                 source = links[item["source_link_key"]]
                 self.assertTrue(is_official_https_url(source["url"]), item["issue_id"])
-                self.assertEqual("官方确认", source["evidence_level"])
+                self.assertEqual("官方资料", source["evidence_level"])
 
     def test_b1_builtin_baseline_still_ultra_for_rtx5070(self):
         rep = _full_report(None)
@@ -507,14 +521,21 @@ class TestAbnormalOfficialVerification(unittest.TestCase):
 
 class TestCandidateHypothesesAndActionsAllBranches(unittest.TestCase):
     def test_n3_all_branches_pending_verification_and_candidate_actions(self):
-        self.assertEqual(11, len(BRANCH_KEYS))
+        self.assertCountEqual(BRANCH_KEYS, (
+            "launch_fail", "update_fail", "crash_in_play", "crash_rt", "crash_scene", "crash_on_exit",
+            "app_hang", "loading_stall", "gpu_timeout", "performance", "unknown",
+            "login_fail", "disconnect", "high_latency",
+        ))
         for branch in BRANCH_KEYS:
             with self.subTest(branch=branch):
                 pre = triage_planner.plan(symptom=branch, hint=None, answers=None, deep_enabled=False)
                 self.assertEqual(branch, pre["branch"])
                 hyps = triage_planner.refine(pre, {"gpu": {"adapters": []}, "crash_evidence": {}})["hypotheses"]
-                self.assertTrue(hyps)
-                for h in hyps:
+                self.assertEqual(hyps, [])
+                sample = {"crash_evidence": {"signatures": [{"rule_id": "dxgi_device_removed"},
+                                                             {"rule_id": "shader_compile_failure"}]}}
+                for h in triage_planner.refine(pre, sample)["hypotheses"]:
+                    self.assertTrue(h["matched_evidence"])
                     self.assertEqual("pending_verification", h["status"])
                     self.assertEqual("待验证假设", h["status_label"])
                     self.assertGreaterEqual(len(h["verification"]), 2)
@@ -555,12 +576,11 @@ class TestCandidateHypothesesAndActionsAllBranches(unittest.TestCase):
         proc = _run_cli(["--official-snapshot", str(FIXTURES / "official_snapshot_offline.json"), "--format", "json"])
         self.assertEqual(0, proc.returncode, proc.stderr[:400])
         data = json.loads(proc.stdout)
-        self.assertEqual("0.8.0", data["skill_version"])
+        self.assertEqual("0.9.0", data["skill_version"])
         self.assertEqual("m2.v1", data["schema_version"])
         self.assertTrue(data["input"]["official_snapshot_supplied"])
         self.assertEqual("web_snapshot_offline", data["official_verification"]["mode"])
-        # The fixture supplies the verification mode only. The CLI reads this host's GPU.
-        # The deterministic 5070 expectation is exercised by test_b2 above.
+        # Exercise the budget contract without reading a real device.
         budget = data["quality_budget"]
         self.assertEqual("builtin_baseline", budget["tier_source"]["origin"])
         self.assertEqual(data["device_card"]["tier"]["official_tier_label"], budget["official_tier_label"])

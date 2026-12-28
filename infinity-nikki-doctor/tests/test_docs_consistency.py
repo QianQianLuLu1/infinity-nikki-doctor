@@ -12,7 +12,7 @@ PROJECT_ROOT = SKILL_ROOT.parent
 SAMPLES = PROJECT_ROOT / "evidence" / "quality-review"
 _LINK = re.compile(r"\]\(([^)\n]+)\)")
 _FILE = re.compile(
-    r"(?<![\w.-])(?:scripts|tests|assets|references|tools)/[\w./-]+\.(?:py|ps1|md|json|txt)\b"
+    r"(?<![\w.-])(?:scripts|tests|assets|references|tools)/[\w./-]+\.(?:py|ps1|md|json|txt|html)\b"
 )
 
 
@@ -47,6 +47,23 @@ def find_missing_paths(text: str, document: Path) -> list[str]:
 
 
 class DocsConsistencyTests(unittest.TestCase):
+    def test_guides_use_official_sources_and_selected_personal_history(self):
+        # Release history describes previous versions. Check current instructions only.
+        retired = re.compile(
+            r"public_cases\.json|steamcommunity\.com|【官方确认】|社区高频|公开案例|公开原帖|"
+            r"public (?:cases|community reports|Steam discussions)|community threads?",
+            re.IGNORECASE,
+        )
+        for doc in _documents():
+            if doc.name == "CHANGELOG.md":
+                continue
+            with self.subTest(document=doc.relative_to(PROJECT_ROOT).as_posix()):
+                self.assertNotRegex(doc.read_text(encoding="utf-8"), retired)
+        for filename in ("README.md", "README.en.md"):
+            text = (PROJECT_ROOT / filename).read_text(encoding="utf-8")
+            self.assertIn("--case-summary", text)
+            self.assertIn("(evidence/quality-review/cases.html)", text)
+
     def test_every_referenced_path_exists(self):
         for doc in _documents():
             with self.subTest(document=doc.relative_to(PROJECT_ROOT).as_posix()):

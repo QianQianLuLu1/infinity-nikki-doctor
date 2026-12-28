@@ -57,17 +57,17 @@ BRANCHES: dict[str, dict[str, Any]] = {
             },
             {
                 "id": "user_engine_ini_conflict",
-                "label": "玩家自建 Engine.ini 覆盖参数与当前版本冲突",
+                "label": "核对 Engine.ini 自定义设置的生效时间",
                 "prior": 22,
                 "cost": "low",
                 "evidence": ["engine_ini"],
             },
             {
                 "id": "background_gpu_contention",
-                "label": "游戏内悬浮窗可能影响启动",
+                "label": "核对启动时的后台显卡占用",
                 "prior": 18,
                 "cost": "medium",
-                "evidence": ["overlay_running"],
+                "evidence": ["bg_gpu"],
             },
             {
                 "id": "adapter_selection",
@@ -160,7 +160,7 @@ BRANCHES: dict[str, dict[str, Any]] = {
                 "label": "后台程序可能占用较多显卡资源",
                 "prior": 24,
                 "cost": "medium",
-                "evidence": ["overlay_running", "bg_gpu"],
+                "evidence": ["bg_gpu"],
             },
             {
                 "id": "system_memory_pressure",
@@ -241,7 +241,7 @@ BRANCHES: dict[str, dict[str, Any]] = {
             },
             {
                 "id": "cache_corruption",
-                "label": "着色器/PSO 缓存损坏",
+                "label": "着色器编译或图形管线创建异常",
                 "prior": 24,
                 "cost": "medium",
                 "evidence": ["cache_signature"],
@@ -255,10 +255,10 @@ BRANCHES: dict[str, dict[str, Any]] = {
         "questions": [
             {
                 "key": "ini_history",
-                "text": "之前有没有装过着色器优化类的 Engine.ini 或画质 mod？",
+                "text": "首次出现问题前，是否调整过游戏的图像设置或配置文件？",
                 "options": {
-                    "yes": {"label": "装过", "branch": None},
-                    "no": {"label": "没装过", "branch": None},
+                    "yes": {"label": "调整过", "branch": None},
+                    "no": {"label": "没调整过", "branch": None},
                     "unknown": {"label": "记不清", "branch": None},
                 },
             }
@@ -266,7 +266,7 @@ BRANCHES: dict[str, dict[str, Any]] = {
         "hypotheses": [
             {
                 "id": "user_engine_ini_conflict",
-                "label": "自建 Engine.ini 覆盖参数与版本冲突的可能性",
+                "label": "核对 Engine.ini 自定义设置的生效时间",
                 "prior": 40,
                 "cost": "low",
                 "evidence": ["engine_ini"],
@@ -305,7 +305,7 @@ BRANCHES: dict[str, dict[str, Any]] = {
         "hypotheses": [
             {"id": "app_hang", "label": "游戏未及时响应 Windows", "prior": 34, "cost": "low", "evidence": ["app_hang"]},
             {"id": "system_memory_pressure", "label": "系统可用内存紧张", "prior": 24, "cost": "low", "evidence": ["memory_pressure"]},
-            {"id": "background_gpu_contention", "label": "录屏或悬浮窗影响画面", "prior": 18, "cost": "low", "evidence": ["overlay_running", "bg_gpu"]},
+            {"id": "background_gpu_contention", "label": "核对出错时的后台显卡占用", "prior": 18, "cost": "low", "evidence": ["bg_gpu"]},
             {"id": "gpu_timeout", "label": "显示驱动超时", "prior": 15, "cost": "medium", "evidence": ["tdr_4101", "gpu_signature"]},
         ],
     },
@@ -366,7 +366,7 @@ BRANCHES: dict[str, dict[str, Any]] = {
                 "label": "其他 3D 应用并发提交命令",
                 "prior": 22,
                 "cost": "medium",
-                "evidence": ["overlay_running", "bg_gpu"],
+                "evidence": ["bg_gpu"],
             },
         ],
     },
@@ -417,8 +417,6 @@ BRANCHES: dict[str, dict[str, Any]] = {
     },
 }
 
-BRANCH_KEYS: tuple[str, ...] = tuple(BRANCHES.keys())
-
 NETWORK_BRANCHES = {
     "login_fail": ("登录失败", "Sign-in failure"),
     "disconnect": ("游玩中掉线", "Lost connection"),
@@ -444,6 +442,8 @@ for _key, _labels in NETWORK_BRANCHES.items():
         ],
     }
 
+
+BRANCH_KEYS: tuple[str, ...] = tuple(BRANCHES)
 
 # Every probe name that the diagnostic pipeline can emit, used for "planned vs skipped" diffing.
 ALL_PROBES: tuple[str, ...] = (
@@ -475,6 +475,21 @@ ALL_PROBES: tuple[str, ...] = (
     "guide_cards",
     "deep_sampling",
 )
+
+
+BRANCH_EN = {
+    "launch_fail": "Launch failure or blank screen", "update_fail": "Download or verification failed",
+    "crash_in_play": "Crash during play", "crash_rt": "Crash with ray tracing or high graphics",
+    "crash_scene": "Crash in a specific scene", "crash_on_exit": "Error on exit",
+    "app_hang": "Game not responding", "loading_stall": "Loading stalled",
+    "gpu_timeout": "Temporary black screen or driver timeout", "performance": "Low FPS or stutter",
+    "unknown": "Symptom unclear", **{key: names[1] for key, names in NETWORK_BRANCHES.items()},
+}
+
+
+def branch_label(branch, en=False):
+    key = branch if branch in BRANCHES else "unknown"
+    return BRANCH_EN[key] if en else BRANCHES[key]["label"]
 
 
 def branch_meta(branch: str) -> dict[str, Any]:

@@ -1,12 +1,12 @@
 LICENSE
 NOTICE
 SKILL.md
+assets/guide.html
 assets/i18n_en.json
 assets/i18n_zh-CN.json
 assets/official_known_issues.json
 assets/official_links.json
 assets/driver_issues.json
-assets/public_cases.json
 assets/version_notes.json
 assets/tier_map.json
 assets/wording_rules.json
@@ -64,6 +64,7 @@ scripts/collect_tier_map.py
 scripts/collect_wer_files.py
 scripts/collect_win_cim.py
 scripts/diagnosis_summary.py
+scripts/game_timing.py
 scripts/knowledge.py
 scripts/matrix_run.py
 scripts/parse_analysis.py

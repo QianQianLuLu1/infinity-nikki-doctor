@@ -4,10 +4,8 @@ Reuse over reinvention: Python's stdlib `configparser` handles UE's simple
 `Key=Value` ini dialect; we only add a strict key allowlist, bounded reads and
 reparse-point refusal. No ini is ever written, no attribute is ever changed.
 
-Boundary: reading `X6Game\\Saved\\PSOVersion.ini` was previously excluded on purpose.
-Here it is *read-only*, only for the allowlisted keys, and values are echoed only when
-they are explicitly whitelisted (never raw file lines). The community "set
-PreCompiledPSOVersion=0 and mark read-only" hack is never applied or recommended.
+Only allowlisted keys are reported, never raw lines. A configuration value
+does not establish who set it or whether it contributed to a failure.
 """
 
 from __future__ import annotations
@@ -46,11 +44,10 @@ GAME_USER_SETTINGS_KEYS: tuple[str, ...] = (
 _LABELS = {
     "psoversion": "PSOVersion.ini",
     "user_settings": "Saved\\Config\\Windows\\GameUserSettings.ini",
-    "user_engine_ini": "Saved\\Config\\Windows\\Engine.ini（玩家可编辑的引擎配置）",
+    "user_engine_ini": "Saved\\Config\\Windows\\Engine.ini（引擎配置）",
 }
 
-# M4/T6: Engine.ini is where "画质/着色器优化偏方" land. We only read these keys, and only to
-# detect that a custom override exists — never to recommend writing one.
+# M4/T6: Only collect these keys for comparison against the available baseline.
 ENGINE_INI_KEYS: tuple[str, ...] = (
     "r.ScreenPercentage",
     "r.Streaming.PoolSize",
@@ -331,14 +328,11 @@ def inspect_game_config(
             "values": {},
             "overridden_keys": [],
             "path_label": _LABELS["user_engine_ini"],
-            "note": "仅只读解析白名单键，用于判断是否存在玩家自建覆盖；本工具永不写 Engine.ini",
+            "note": "仅核对 Engine.ini 中的指定参数。无法据此确定设置来源。",
         },
         "derived": {},
         "warnings": [],
-        "note": (
-            "仅以只读方式解析白名单键；不写入、不修改只读属性、不回显白名单外内容。"
-            "社区“改 PreCompiledPSOVersion=0 并置只读”的做法本工具永不执行。"
-        ),
+        "note": "只读取指定参数，不更改配置文件或只读属性。",
     }
     if not install_dir:
         result["reason"] = "未定位到游戏安装目录，跳过 .ini 只读解析"
@@ -372,7 +366,7 @@ def inspect_game_config(
 
     _read_user_settings(result, user_candidates)
 
-    # --- Engine.ini (player-authored overrides, read-only) ---
+    # --- Engine.ini (read-only) ---
     engine_path = _first_existing(engine_candidates)
     if engine_path is not None:
         result["user_engine_ini"].update(_safe_meta(engine_path))
@@ -390,30 +384,29 @@ def inspect_game_config(
                 result["warnings"].append({
                     "code": "engine_ini_override_detected",
                     "message": (
-                        f"检测到 Engine.ini 中 {len(overridden)} 个白名单键被覆盖（{'、'.join(overridden)}）。"
-                        "这类手工覆盖常来自“画质/着色器优化”教程，与版本更新后容易冲突；"
-                        "建议先把该文件改名备份再启动游戏做对照，本工具不代改。"
+                        f"Engine.ini 中有 {len(overridden)} 个参数需要核对（{'、'.join(overridden)}）。"
+                        "请保留 Engine.ini 原样。如有对应的游戏内画面选项，可核对其当前值和调整时间。"
                     ),
-                    "evidence_level": "社区高频",
+                    "evidence_level": "本机证据",
                 })
             screen_pct = values.get("r.ScreenPercentage")
             pool_size = str(values.get("r.Streaming.PoolSize", "")).strip()
-            aggressive = False
+            observations = []
             try:
-                if screen_pct is not None and int(float(screen_pct)) < ENGINE_INI_AGGRESSIVE_SCREEN_PERCENTAGE:
-                    aggressive = True
+                if screen_pct is not None and float(screen_pct) < ENGINE_INI_AGGRESSIVE_SCREEN_PERCENTAGE:
+                    observations.append(f"分辨率比例低于 {ENGINE_INI_AGGRESSIVE_SCREEN_PERCENTAGE}%")
             except (TypeError, ValueError):
                 pass
             if pool_size in ("0", "-1"):
-                aggressive = True
-            if aggressive:
+                observations.append(f"纹理池参数为 {pool_size}")
+            if observations:
                 result["warnings"].append({
                     "code": "engine_ini_aggressive_override",
                     "message": (
-                        "Engine.ini 中存在较激进的覆盖（分辨率百分比过低或纹理池被设为 0/-1）："
-                        "低分辨率百分比会放大画面异常，纹理池设 0 会让显存/内存压力转移到别处，建议先恢复默认再排查。"
+                        f"{'，'.join(observations)}。实际影响需结合游戏版本和出错时的画面表现判断。"
+                        "仅凭设置值无法确定闪退原因。"
                     ),
-                    "evidence_level": "技术推断",
+                    "evidence_level": "本机证据",
                 })
 
     result["available"] = bool(result["psoversion"]["exists"] or result["user_settings"]["exists"])
@@ -426,10 +419,10 @@ def inspect_game_config(
         result["warnings"].append({
             "code": "psoversion_precompiled_disabled",
             "message": (
-                "检测到 PreCompiledPSOVersion=0：这通常是套用社区“强制重新编译 PSO”偏方后的残留状态。"
-                "官方 1.0 已修复特定光追闪退，建议先更新游戏并观察；本工具不代改该文件，也不建议继续沿用该偏方。"
+                "读取到 PreCompiledPSOVersion=0。该值无法说明谁修改了设置，也不能证明缓存损坏。"
+                "请保留 PSOVersion.ini 和文件属性原样，本工具不代改。"
             ),
-            "evidence_level": "社区高频",
+            "evidence_level": "本机证据",
         })
 
     res_x = result["user_settings"]["values"].get("ResolutionSizeX")

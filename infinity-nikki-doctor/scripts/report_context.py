@@ -1,6 +1,7 @@
 """Shared presentation of retests and secondary reference sources. No executable links."""
 from scripts.report_html_shared import esc, details
 from scripts.diagnosis_summary import CHANGES, OUTCOMES
+from scripts.parse_references import reviewed_vendor_sources
 from scripts.scene_guidance import SCENES
 
 _STATES = {
@@ -20,7 +21,8 @@ def reference_lines(report, lang):
     en = int(lang == "en")
     review = report.get("reference_review", {})
     refresh = (report.get("knowledge") or {}).get("refresh") or []
-    if any(reason.endswith(("_stale", "_unavailable")) for reason in refresh):
+    if any(reason in ("drivers_stale", "drivers_unavailable", "versions_stale", "versions_unavailable")
+           for reason in refresh):
         yield ("Some references are missing or due for review. Check original sources before using them." if en else
                "部分内置资料缺失或复核已过期，引用前请重新核对原文。")
     if "new_version" in refresh:
@@ -39,10 +41,8 @@ def reference_lines(report, lang):
     if review.get("version_mismatch"):
         yield ("The player version differs from the requirements. Check version coverage." if en else
                "游戏版本与配置公告不同，需核对公告适用范围。")
-    for row in review.get("sources", []):
-        vendor = row["kind"] == "vendor"
-        kind = (("Vendor source" if en else "厂商资料") if vendor else
-                ("Community lead, unconfirmed" if en else "社区线索，尚未证实"))
+    for row in reviewed_vendor_sources(review.get("sources")):
+        kind = "Vendor source" if en else "厂商资料"
         topic = _TOPICS[row["topic"]][en]
         versions = " · ".join(("Game " if en else "游戏 ") + value if k == "game_version" else
                               ("Driver " if en else "驱动 ") + value for k in ("game_version", "driver_version")
@@ -54,7 +54,7 @@ def reference_lines(report, lang):
 
 
 def knowledge_sections(report, lang):
-    """Keep community anecdotes and selected summaries visibly distinct from official material."""
+    """Separate the player's selected summaries from vendor and game notices."""
     data = report.get("knowledge") or {}
     en = int(lang == "en")
 
@@ -70,9 +70,6 @@ def knowledge_sections(report, lang):
          t("这些是厂商通用说明，尚不能确定与本次问题有关。", "These general notices do not establish the cause of this incident.")),
         ("versions", t("相关版本公告", "Matching release notes"),
          t("请核对发布日、具体操作和实际版本。", "Check the publication date, exact action and installed build.")),
-        ("public", t("公开案例", "Public cases"),
-         t("可核对 Steam 原帖。玩家反馈未经独立复现，不能据此判断修复成功率。",
-           "These Steam reports have not been independently reproduced. They cannot establish a success rate.")),
         ("personal", t("个人案例", "Personal cases"),
          t("仅参考你本次点选的脱敏摘要。以下结果属于以往记录，不计入这次复测。",
            "From summaries you selected. These earlier outcomes are separate from this retest."))):
@@ -95,21 +92,49 @@ def knowledge_sections(report, lang):
                          "caution": t("兼容性提示", "Compatibility note"),
                          "conditional": t("需核对触发条件", "Check conditions")}[row["state"]]
                 tag = row["vendor"] + " " + row["driver_version"] + " · " + label
-            elif key == "versions":
+            else:
                 tag = row["game_version"] + " · " + (t("计划维护", "Scheduled maintenance")
                     if row["status"] == "maintenance" else t("当时已列修复", "Listed as fixed in those notes"))
-            else:
-                label = {"mixed": t("反馈不一", "Mixed outcomes"), "recurred": t("仍有复现", "Recurred"),
-                         "inconclusive": t("结论不明", "Inconclusive")}[row["outcome"]]
-                tag = (row.get("game_version") or t("版本未核实", "Version unverified")) + " · " + label
             lines.append(tag + " · " + citation(row))
         if lines:
             yield title, note, lines
 
 
+def version_markdown(versions, lang):
+    en = lang == "en"
+    yield "## Game version comparison" if en else "## 游戏版本对比"
+    yield ""
+    yield versions["summary"]
+    yield ""
+    yield "| Metric | Earlier | Later |" if en else "| 对照项目 | 较早一次 | 较晚一次 |"
+    yield "| --- | --- | --- |"
+    for row in versions["rows"]:
+        yield "| " + " | ".join(str(value).replace("|", "\\|") for value in row) + " |"
+    yield ""
+    for item in versions["limitations"]:
+        yield "- " + item
+
+
+def render_versions(versions, lang, professional=False):
+    if not versions:
+        return ""
+    en = lang == "en"
+    heading = "Game version comparison" if en else "游戏版本对比"
+    names = ("Metric", "Earlier", "Later") if en else ("对照项目", "较早一次", "较晚一次")
+    header = "".join(f'<th scope="col">{label}</th>' for label in names)
+    rows = "".join(f'<tr><th scope="row">{esc(title)}</th><td>{esc(a)}</td><td>{esc(b)}</td></tr>'
+                   for title, a, b in versions["rows"])
+    limits = "".join(f"<li>{esc(line)}</li>" for line in versions["limitations"])
+    note = (("Only the most recent round in each selected summary is shown. Missing records do not establish recovery."
+             if en else "各取所选摘要的最后一轮。没有对应记录不能证明问题已解决。") if professional else "")
+    return (f'<div class="rounds versions"><h2>{heading}</h2><p>{esc(versions["summary"])}</p>'
+            + (f'<ul>{limits}</ul>' if limits else "") + (f'<p>{note}</p>' if note else "")
+            + f'<table class="version-table"><thead><tr>{header}</tr></thead><tbody>{rows}</tbody></table></div>')
+
+
 def render_context(report, lang):
     en = lang == "en"
-    output = ""
+    output = render_versions((report.get("comparison") or {}).get("versions"), lang)
     rounds = (report.get("comparison") or {}).get("rounds") or []
     if rounds:
         heading = "Retest history" if en else "复测经过"

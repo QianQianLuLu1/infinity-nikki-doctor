@@ -24,12 +24,14 @@ CASES = {"P1": 2, "P3": 2, "cache": 2, "english": 2, "still": 1, "improved": 1,
          "performance": 0, "frames-en": 0, "monitor": 1, "wardrobe": 0, "retests": 0,
          "thermal": 0, "overlap-en": 0, "cases": 1, "sensors": 1, "maintenance": 0,
          "disconnect": 1, "latency-en": 0, "driver": 0, "power-loss": 0, "cache-targeted": 1, "cache-verify": 0}
-PERFORMANCE = {"performance", "frames-en", "monitor", "thermal", "overlap-en", "cases", "sensors"}
-NETWORK = {"maintenance", "disconnect", "latency-en"}
-ENGLISH = {"english", "frames-en", "overlap-en", "latency-en"}
+CASES.update(dict.fromkeys(("notebook", "ping-fps", "ping-fps-en", "incidents", "versions", "share"), 0))
+PERFORMANCE = {"performance", "frames-en", "monitor", "thermal", "overlap-en", "cases", "sensors", "notebook"}
+NETWORK = {"maintenance", "disconnect", "latency-en", "ping-fps", "ping-fps-en"}
+ENGLISH = {"english", "frames-en", "overlap-en", "latency-en", "ping-fps-en"}
 STANDALONE = {"cache-only", "cache-targeted", "cache-verify", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
 PRINT = ("P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system",
-         "performance", "frames-en", "retests", "disconnect", "thermal", "cases", "cache-targeted", "latency-en")
+         "performance", "frames-en", "retests", "disconnect", "thermal", "cases", "cache-targeted", "latency-en",
+         "versions", "incidents", "ping-fps", "notebook", "share")
 
 # Record the actual writeText argument in the page and leave the OS clipboard untouched.
 CAPTURE = """() => {
@@ -38,6 +40,11 @@ CAPTURE = """() => {
     configurable: true, value: {writeText: async text => window.copied.push(text)}
   });
 }"""
+
+
+def selected_text(page: Page) -> str:
+    # Firefox on Windows exposes OS line endings even for LF-only DOM text.
+    return page.evaluate("getSelection().toString()").replace("\r\n", "\n")
 
 
 def check_copy(page: Page, case: str, js: bool) -> None:
@@ -66,14 +73,115 @@ def check_copy(page: Page, case: str, js: bool) -> None:
     page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined}); true")
     for button, text in zip(buttons, expected):
         button.click()
-        assert page.evaluate("getSelection().toString()") == text
+        assert selected_text(page) == text
     assert page.locator("#agent-plan .item-meta strong").all_text_contents() == statuses
+
+
+def check_share(page: Page, js: bool) -> None:
+    assert page.locator(".preview-community pre").is_visible()
+    assert not page.locator(".preview-support pre").is_visible()
+    texts = page.locator(".share pre").all_text_contents()
+    assert len(texts) == 2 and "2026-" not in texts[0] and "2026-" in texts[1]
+    assert all("执行 A" not in s and "CLEAN-" not in s and "关闭悬浮窗" in s for s in texts)
+    page.locator(".preview-support summary").click()
+    buttons = page.locator(".copy-summary").all()
+    assert len(buttons) == 2
+    if not js:
+        assert all(not btn.is_visible() for btn in buttons)
+        return
+    for i, btn in enumerate(buttons):
+        btn.click()
+        assert page.evaluate("window.copied") == texts[:i+1]
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined}); true")
+    for btn, text in zip(buttons, texts):
+        btn.click()
+        assert selected_text(page) == text
+
+
+def check_guide(page: Page, js: bool, width: int, height: int) -> None:
+    page.set_viewport_size({"width": width, "height": height})
+    page.goto((ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+    if not js:
+        assert page.locator("noscript h1").is_visible() and not page.locator("#app").is_visible()
+        return
+    def select(value):
+        page.locator(f"label:has(input[value='{value}'])").first.click()
+    def press(key="next"):
+        page.locator("#" + key).click()
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+    press()
+    assert page.locator("#status").inner_text()
+    select("performance")
+    press()
+    select("home")
+    press()
+    page.locator("#datetime").fill("2099-11-21T08:30")
+    press()
+    assert page.locator("#datetime").is_visible() and page.locator("#status").inner_text()
+    page.locator("#datetime").fill("2025-11-21T08:30")
+    press()
+    select("later")
+    press()
+    press("back")
+    assert page.locator("input[value=later]").is_checked()
+    select("spikes")
+    press()
+    msg = page.locator("#preview").text_content()
+    assert all(word in msg for word in ("间歇性卡顿", "家园", "2025-11-21T08:30:00"))
+    assert "越玩越卡。" not in msg
+    press()
+    assert page.evaluate("window.copied") == [msg]
+    for _ in range(4):
+        press("back")
+    select("high_latency")
+    press()
+    press("skip")
+    press("skip")
+    assert not page.locator("input:checked").count()
+    press("skip")
+    updated = page.locator("#preview").text_content()
+    assert all(old not in updated for old in ("间歇性卡顿", "家园", "2025-11-21"))
+    press("reset")
+    assert not page.locator("input:checked").count()
+    press("lang")
+    assert page.locator("html").get_attribute("lang") == "en"
+    select("high_latency")
+    press()
+    press("skip")
+    press("skip")
+    press("skip")
+    assert "High network latency" in page.locator("#preview").inner_text()
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined}); true")
+    press()
+    assert selected_text(page) == page.locator("#preview").text_content()
+    press("reset")
+    press("stop")
+    assert "pause" in page.locator("#title").inner_text().lower()
+    press("back")
+    assert page.locator("#stop").is_visible()
 
 
 def check_view(page: Page, case: str, js: bool, width: int, height: int, screenshot: bool) -> None:
     page.set_viewport_size({"width": width, "height": height})
     page.goto((SAMPLES / f"{case}.html").as_uri())
     assert page.locator("#player").is_visible() and not page.locator("#professional").is_visible()
+    if case in ("incidents", "versions"):
+        if screenshot:
+            page.screenshot(path=ROOT / ".screenshots" / f"decision-{case}-{width}x{height}.png")
+        assert not page.locator(".copy-phrase,.copy-summary,.plan-item").count()
+        target = ".incidents li" if case == "incidents" else ".version-table tr"
+        assert page.locator("#player " + target).count() >= 5
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.locator("label[for=mode-professional]").click()
+        assert page.locator("#professional").is_visible()
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        return
+    if case in ("ping-fps", "ping-fps-en"):
+        assert page.locator("#player .paired-chart .trace-line").count() == 2
+        assert page.locator("#player .paired-chart .trace-event").count() == 1
+    if case == "notebook":
+        assert "电池供电" in page.locator("#player .laptop").inner_text()
     assert page.locator("#player section").count() == 3
     if case not in ENGLISH:
         assert "AI 可以帮你做的" in page.locator("#agent-plan h2").inner_text()
@@ -113,7 +221,8 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         assert page.locator("#player .rounds li").count() == 3
     if screenshot and case in ("P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability",
                                 "performance", "frames-en", "retests", "monitor", "wardrobe", "disconnect", "thermal",
-                                "cache-targeted", "cache-verify", "sensors", "cases", "power-loss", "latency-en"):
+                                "cache-targeted", "cache-verify", "sensors", "cases", "power-loss", "latency-en",
+                                "ping-fps", "ping-fps-en", "share", "notebook"):
         page.screenshot(path=ROOT / ".screenshots" / f"decision-{case}-{width}x{height}.png")
 
     if case in ("thermal", "sensors", "disconnect", "latency-en", "cache-targeted", "power-loss", "restore", "P3"):
@@ -123,13 +232,15 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     if case in ("disconnect", "sensors"):
         assert page.locator(".phrase").all_text_contents() == ["执行 A1"]
     if case in ("cases", "maintenance", "driver"):
-        wanted = {"cases": ["个人案例", "公开案例"], "maintenance": ["相关版本公告"], "driver": ["驱动厂商资料"]}
+        wanted = {"cases": ["个人案例"], "maintenance": ["相关版本公告"], "driver": ["驱动厂商资料"]}
         for label in wanted[case]:
             summary = page.locator("#player .source-review summary", has_text=label)
             summary.click()
             assert summary.locator("..").locator(".body").is_visible()
         assert not page.locator("#player .source-review a").count()
     check_copy(page, case, js)
+    if case == "share":
+        check_share(page, js)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     details = page.locator(".step-details").first
     if details.count():
@@ -172,7 +283,7 @@ def check_print(page: Page) -> None:
             before = page.locator("details[open]").count()
             page.emulate_media(media="print")
             assert page.locator(f"#{mode}").is_visible()
-            assert not page.locator(".copy-phrase:visible").count()
+            assert not page.locator(".copy-phrase:visible,.copy-summary:visible").count()
             payload = page.pdf(format="A4", print_background=True)
             assert payload.startswith(b"%PDF-") and len(payload) > 15000
             assert page.locator("details[open]").count() == before
@@ -187,6 +298,12 @@ def main() -> None:
     if not __debug__:
         raise RuntimeError("The checks require assertions. Run without -O.")
     assert set(CASES) == {p.stem for p in SAMPLES.glob("*.html")}, "Sample list is out of sync"
+    for name in CASES:
+        html = (SAMPLES / f"{name}.html").read_text(encoding="utf-8")
+        for retired in ("steamcommunity.com/", "公开案例", "Public cases", "社区高频", "Community frequent"):
+            assert retired not in html, f"{name} still shows retired material: {retired}"
+        if name == "empty":
+            assert "证据不足，暂时无法排列可能原因" in html and 'class="rank-row"' not in html
     if args.screenshots:
         (ROOT / ".screenshots").mkdir(exist_ok=True)
     with sync_playwright() as pw:
@@ -201,6 +318,10 @@ def main() -> None:
                         req.url.startswith("file:") else errors.append(req.url))
                 if js:
                     page.add_init_script(f"({CAPTURE})()")
+                for width, height in (*SIZES, (320, 640), (768, 1024), (1024, 768), (1440, 900)):
+                    check_guide(page, js, width, height)
+                    assert not errors, errors
+                print(f"{engine.name} JS={js} passed offline guide at six sizes", flush=True)
                 for case in CASES:
                     for width, height in SIZES:
                         try:

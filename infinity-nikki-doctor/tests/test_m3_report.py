@@ -61,11 +61,11 @@ _SAMPLE_REPORT = {
             "score": 78,
             "confidence": "high",
             "confidence_label": "高",
-            "evidence_level": "官方确认",
-            "evidence_level_tag": "【官方确认】",
+            "evidence_level": "官方资料",
+            "evidence_level_tag": "【官方资料】",
             "advice_tier": "immediate",
             "primary_category": "gpu_crash",
-            "is_fallback_assumption": True,
+            "is_fallback_assumption": False,
             "actions": ["动作一"],
             "evidence": ["证据一 " + _XSS],
         }
@@ -312,7 +312,7 @@ _CONDITIONAL_KEYS = frozenset({
     "html.device.adjust_note", "html.device.confirmation_default", "html.device.stability_title",
     "html.device.tier_missing",
     "html.env.gpu_contention", "html.env.gpu_not_run", "html.env.gpu_usage_missing",
-    "html.ev.source_unavailable", "html.ev.timeline_empty",
+    "html.ev.source_unavailable", "html.ev.timeline_empty", "html.top3.empty",
     "html.ov.access_snippet", "html.ov.generated", "html.ov.issue_acknowledged",
     "html.ov.no_fix_version", "html.ov.not_retrieved", "html.ov.source_title_default",
     "html.triage.keywords", "html.triage.source.answer", "html.triage.source.default",
@@ -366,7 +366,7 @@ def _rich_crash_evidence(dumps_metadata: dict) -> dict:
             },
             {
                 "rule_id": "gpu_driver_kernel_module", "category": "gpu_crash",
-                "title": "显卡驱动内核模块崩溃记录", "evidence_level": "社区高频", "weight": 30,
+                "title": "显卡驱动内核模块崩溃记录", "evidence_level": "本机证据", "weight": 30,
                 "source_link_key": None, "total_count": 1,
                 "first_seen_utc": "2026-12-12T02:00:00+00:00", "last_seen_utc": "2026-12-12T02:00:00+00:00",
                 "source_types": ["wer"], "source_labels": ["WER"],
@@ -376,7 +376,7 @@ def _rich_crash_evidence(dumps_metadata: dict) -> dict:
             },
             {
                 "rule_id": "dxgi_device_removed", "category": "gpu_crash",
-                "title": "DXGI 设备移除", "evidence_level": "官方确认", "weight": 40,
+                "title": "DXGI 设备移除", "evidence_level": "官方资料", "weight": 40,
                 "source_link_key": "ms_dxgi_error", "total_count": 3,
                 "first_seen_utc": "2026-12-10T02:00:00+00:00", "last_seen_utc": "2026-12-20T06:30:00+00:00",
                 "source_types": ["ue_log", "crash_context"], "source_labels": ["UE 日志", "CrashContext"],
@@ -460,9 +460,15 @@ def _rich_report() -> dict:
     report["crash_evidence"] = _rich_crash_evidence(report["crash_evidence"]["dumps_metadata"])
     # The production pipeline asks for three causes; four keep the real `environment` cause in the
     # list, so the one dimension outside the six canonical ones is exercised with genuine ranker output.
+    report["storage"].update(free_gb=10, meets_60gb_recommendation=False)
+    report["system"]["total_ram_gb"] = 8.0
     report["top_reasons"] = rank_top_reasons(report, top_n=4)
     report["crash_classification"] = classify_crash_dimensions(report)
-    report["triage"] = triage_planner.refine(triage_planner.plan("crash_in_play", None, None, False), report)
+    # Supply measured contention and memory usage to exercise all four hypotheses.
+    triage_sample = dict(report, gpu_usage={"contention_detected": True},
+                         quality_budget={"budget_basis": "local_budget", "budget_mb": 1000,
+                                         "peak_used_mb": 1200, "over_budget_ratio": 1.2})
+    report["triage"] = triage_planner.refine(triage_planner.plan("crash_in_play", None, None, False), triage_sample)
     # Exercise the reference-command view with a concrete system DLL finding.
     report["runtime_libs"]["missing_critical"].append({"name": "dxgi.dll", "arch": "x86"})
     act_snapshot = dict(report)
@@ -502,6 +508,7 @@ def _routing_answer() -> dict[str, str]:
 def _state_variants(base: dict) -> dict[str, dict]:
     """Data states the rich fixture never enters; together they must render every conditional label."""
     offline = copy.deepcopy(base)
+    offline["top_reasons"] = []
     offline["crash_evidence"] = {
         "sources_summary": {
             "ue_logs": {"available": False}, "crash_contexts": {"available": False},
@@ -1268,7 +1275,7 @@ class TestHtmlOverviewDesign(unittest.TestCase):
                 self.assertEqual([k for k in positions if k in ids], list(ids))
                 self.assertNotIn(absent, positions)
                 doc = _DocParser(text)
-                self.assertEqual(len(doc.by_class("rank-row")), 3)
+                self.assertEqual(len(doc.by_class("rank-row")), 2)
                 self.assertEqual(len(doc.by_class("tail-summary")), 2)
                 self.assertEqual(len(doc.by_class("tail-details")), 2)
                 self.assertIn(status, "".join(_DocParser(text[positions[included]:positions["official-verification"]]).visible))

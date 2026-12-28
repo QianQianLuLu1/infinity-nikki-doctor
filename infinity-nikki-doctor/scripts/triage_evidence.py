@@ -169,11 +169,12 @@ def eligible_actions(snapshot: dict, flags: dict[str, bool], answers: dict, *, t
     codes = policy_codes(snapshot)
     toggle = answers.get("rt_toggle")
     driver_signal = flags["driver_blacklist"] or flags["gpu_signature"] or flags["tdr_4101"]
+    graphics = driver_signal or flags["rt_signature"] or flags["vram_over"] or flags["wrong_adapter"]
     choices = {
         "quality_tier_adjust": graphics_trial(flags["rt_signature"], flags["vram_over"], toggle,
             _d(_d(_d(snapshot.get("game_config")).get("user_settings")).get("values")).get("sg.TextureQuality")) is not None,
-        "background_apps_close": flags["bg_gpu"] or flags["overlay_running"],
-        "engine_ini_backup": flags["engine_ini"],
+        "background_apps_close": flags["bg_gpu"] and (graphics or flags["memory_pressure"]),
+        "engine_ini_backup": flags["engine_ini"] and graphics,
         "resource_manage": flags["download_failure"] and not flags["low_disk"],
         "launcher_repair": flags["client_repair_needed"] and _d(snapshot.get("game_discovery")).get("install_dir"),
         "gpu_preference_high_performance": "gpu_preference_not_set" in codes,

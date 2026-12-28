@@ -12,7 +12,7 @@
 
 `scripts/collect_processes.py` 用 `process_name` 匹配已知进程名，用 `window_title` 匹配 `MainWindowTitle` 关键词。报告保留命中类别、`instance_count`、`window_hit_count`、`matched_by` 等信息，不保留完整窗口标题。
 
-进程存在、功能开启和故障期间产生影响需要分别确认。可先问实际启用的录制、悬浮窗或加速功能，再决定是否有必要做单项对照。详见[社区线索](community_signals.md)。
+进程存在、功能开启和故障期间产生影响需要分别确认。可先问实际启用的录制、悬浮窗或加速功能，再决定是否有必要做单项对照。详见[后台程序排查](community_signals.md)。
 
 ## 3. 游戏配置与私有编码
 
@@ -20,7 +20,7 @@
 
 | 文件 | 读取范围与解释 |
 |---|---|
-| `PSOVersion.ini` | 只取 `PreCompiledPSOVersion`。值为 `0` 时提示核对来源，无法据此判断文件的只读属性。 |
+| `PSOVersion.ini` | 只取 `PreCompiledPSOVersion`。值为 `0` 仅说明配置状态，无法据此判断来源或文件的只读属性。 |
 | `GameUserSettings.ini` | 17 个白名单键，含 6 项分辨率、全屏、垂直同步及帧率设置，另有 `sg.ResolutionQuality` 和 10 项画质等级。 |
 | `Engine.ini` | 只解析 9 个覆盖键，包括屏幕比例、纹理池、帧率上限和垂直同步等。结合 `user_engine_ini.overridden_keys` 检查可能的配置差异。 |
 

@@ -3,32 +3,27 @@
 Inputs are already-collected read-only snapshot fields. This module performs
 no file, registry, process, network, or subprocess I/O and never mutates inputs.
 
-Evidence levels strictly follow the feasibility report's three-level taxonomy:
-- 官方确认: official help pages, official patch notes, Epic official docs
-- 社区高频: repeated community reports (non-official causality)
-- 技术推断: mechanism-based inference from UE5 / Windows behavior
+The source label describes what was observed or inferred. A reference that
+defines an error code does not establish the cause of a particular crash.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from scripts.parse_signature_rules import CATEGORY_LABELS, CATEGORY_ORDER
-
-EVIDENCE_OFFICIAL = "官方确认"
-EVIDENCE_COMMUNITY = "社区高频"
-EVIDENCE_INFERENCE = "技术推断"
+from scripts.parse_signature_rules import (
+    CATEGORY_LABELS, CATEGORY_ORDER, EVIDENCE_INFERENCE, EVIDENCE_LOCAL, EVIDENCE_OFFICIAL,
+)
 
 # Verified official URLs mirrored from assets/official_links.json (for self-contained action text).
 _URL_DXGI = "https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/dxgi-error"
 _URL_COM_DXGI = "https://learn.microsoft.com/zh-cn/windows/win32/com/com-error-codes-10"
+_URL_LIVE_117 = "https://learn.microsoft.com/zh-cn/windows-hardware/drivers/debugger/bug-check-0x117---video-tdr-timeout-detected"
 _URL_MS_ERREF = "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-erref/596a1078-e883-4972-9bbc-49e60bebca55"
 _URL_VC_REDIST = "https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170"
-_URL_EPIC_GPU = "https://dev.epicgames.com/documentation/zh-cn/unreal-engine/crash-reporting-in-unreal-engine"
 _URL_EPIC_GPU_GUIDE = "https://dev.epicgames.com/documentation/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine"
 _URL_STEAM_VERIFY = "https://help.steampowered.com/zh-cn/faqs/view/0C48-FCBD-DA71-93EB"
 _URL_HELP = "https://infinitynikki.nuanpaper.com/proj/help2.html"
-_URL_PATCH_1_0 = "https://infinitynikki.nuanpaper.com/news/109"
 
 CONFIDENCE_LABELS = {"high": "高", "medium": "中", "low": "低"}
 TIER_LABELS = {
@@ -36,8 +31,10 @@ TIER_LABELS = {
     "needs_confirmation": "需确认（缓存/资源校验类，不自动执行）",
     "official": "需官方处理（驱动官网/启动器/客服指引）",
 }
-
-STALE_DRIVER_DAYS = 730  # ~24 months; inference threshold only, never tied to a specific version number
+_RAM_TEST = (
+    "若记录显示当时系统内存紧张，先保存工作，避免丢失未保存的内容。"
+    "只退出一个暂时不用的高内存程序，在同一场景观察内存余量和闪退是否改善，之后重新打开该程序。"
+)
 
 
 def _make_item(
@@ -49,7 +46,6 @@ def _make_item(
     evidence: list[str],
     advice_tier: str,
     actions: list[str],
-    is_fallback: bool = False,
     primary_category: str = "environment",
 ) -> dict[str, Any]:
     return {
@@ -64,7 +60,7 @@ def _make_item(
         "advice_tier": advice_tier,
         "advice_tier_label": TIER_LABELS.get(advice_tier, advice_tier),
         "actions": list(actions),
-        "is_fallback_assumption": bool(is_fallback),
+        "is_fallback_assumption": False,  # Compatibility with older report consumers.
         "primary_category": primary_category,
     }
 
@@ -72,116 +68,47 @@ def _make_item(
 def _collect_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     candidates: list[dict[str, Any]] = []
 
+    # Keep measurable gaps against documented requirements. Ordinary settings,
+    # missing fields, cache size and running apps belong in the inventory only.
     storage = snapshot.get("storage") or {}
-    pa = storage.get("path_analysis") or {}
-
-    # 1. Disk free space below official 60 GB recommendation.
-    if storage.get("meets_60gb_recommendation") is False:
-        free_gb = storage.get("free_gb")
-        score = 90 if (free_gb is not None and free_gb < 20) else 78
-        free_txt = f"{free_gb:.2f} GB" if free_gb is not None else "未知"
-        drive_txt = storage.get("drive") or "游戏所在盘"
+    free_gb = storage.get("free_gb")
+    if storage.get("meets_60gb_recommendation") is False and isinstance(free_gb, (int, float)):
+        drive = storage.get("drive") or "游戏所在盘"
         candidates.append(_make_item(
             "disk_low_space",
-            "游戏所在磁盘可用空间不足（低于官方建议 60 GB）",
-            score,
-            "high",
-            EVIDENCE_OFFICIAL,
-            [f"检测到 {drive_txt} 当前可用空间约 {free_txt}，官方帮助页建议 PC 端预留 60 GB 以上"],
-            "immediate",
-            ["清理游戏所在盘的临时文件或无关大文件，将可用空间释放至 60 GB 以上（建议留出更新解压余量）"],
-        ))
-
-    # 2. Non-ASCII characters in install path.
-    if pa.get("is_ascii") is False:
-        non_ascii_count = pa.get("non_ascii_count") or 0
-        cjk_count = pa.get("cjk_char_count") or 0
-        candidates.append(_make_item(
-            "path_non_ascii",
-            "游戏安装路径包含非英文字符（非 ASCII 路径）",
-            72,
+            "游戏所在磁盘可用空间低于官方建议的 60 GB",
+            55 if free_gb < 20 else 45,
             "medium",
             EVIDENCE_OFFICIAL,
-            [f"安装路径中包含 {non_ascii_count} 个非 ASCII 字符（其中中文字符 {cjk_count} 个）；官方安装指引要求尽可能避免非英文字符或特殊字符"],
+            [f"{drive} 当前可用空间约 {free_gb:.2f} GB。官方建议预留至少 60 GB，实际更新还需核对解压空间。"],
             "immediate",
-            ["建议通过官方启动器将游戏迁移/重新安装到纯英文路径（例如 D:\\Games\\InfinityNikki）；本工具不自动移动游戏目录"],
+            ["若在安装或更新时出错，请核对启动器提示的空间需求。仅凭当前剩余空间不能确定闪退原因。"],
         ))
 
-    # 3. GPU type & Windows GPU preference.
     gpu = snapshot.get("gpu") or {}
     if gpu.get("has_basic_display_only"):
         candidates.append(_make_item(
             "gpu_basic_display_only",
-            "仅检测到 Microsoft 基本显示适配器（显卡驱动未正常加载）",
-            85,
-            "high",
-            EVIDENCE_OFFICIAL,
-            ["显卡列表中物理适配器全部为 Microsoft Basic Display Adapter，说明显卡厂商正式驱动未正常安装或生效"],
+            "仅检测到 Microsoft 基本显示适配器",
+            60,
+            "medium",
+            EVIDENCE_LOCAL,
+            ["在本次读取的物理适配器列表中未识别到厂商显卡驱动。"],
             "official",
             ["先在本机设备管理器核实显卡型号与设备状态。仅凭基本显示适配器无法选择厂商驱动。"],
         ))
     elif gpu.get("only_integrated"):
         candidates.append(_make_item(
             "gpu_only_integrated_detected",
-            "未在显卡列表中识别到独立显卡（可能仅用核显或处于远程/虚拟显示环境）",
-            62,
+            "本次检查仅识别到集成显卡",
+            50,
             "medium",
-            EVIDENCE_OFFICIAL,
-            ["只读显卡枚举中未发现独立显卡，仅检测到集成显卡；官方帮助页要求确认切换到独立显卡模式运行"],
+            EVIDENCE_LOCAL,
+            ["系统显卡列表中未识别到独立显卡。仅凭此列表无法判断游戏实际使用的设备。"],
             "immediate",
-            ["若当前使用远程控制/串流软件查看，虚拟显卡可能干扰识别，请在物理机本地确认独显工作状态", "在 Windows 设置 → 系统 → 屏幕 → 图形 或显卡控制面板中，为游戏主程序指定‘高性能’独立显卡"],
+            ["请在本机核对显卡型号，并与游戏日志中记录的渲染设备对照。"],
         ))
-    elif gpu.get("has_discrete_gpu"):
-        prefs = gpu.get("user_gpu_preference") or {}
-        if prefs.get("explicit_high_performance_found") is False:
-            candidates.append(_make_item(
-                "gpu_preference_not_explicit",
-                "独立显卡未在 Windows 按应用图形偏好中显式设为‘高性能’（弱信号）",
-                35,
-                "low",
-                EVIDENCE_OFFICIAL,
-                ["系统存在独立显卡，但 UserGpuPreferences 中未记录本作的 GpuPreference=2（显卡控制面板内的设置不在此项覆盖范围，笔记本双显卡混合模式下亦可能正常）"],
-                "immediate",
-                ["如果怀疑游戏跑在核显上导致异常，可在 Windows 设置 → 系统 → 屏幕 → 图形 中手动将游戏 exe 设为‘高性能’后对照测试"],
-            ))
 
-    # 4. Driver version missing or very old driver date (no specific version prejudice).
-    adapters = [a for a in (gpu.get("adapters") or []) if a.get("gpu_kind") != "virtual_remote"]
-    missing_drv = [a for a in adapters if not a.get("driver_version") and a.get("gpu_kind") != "basic_display"]
-    if missing_drv:
-        names = "、".join(a.get("name") or "未知显卡" for a in missing_drv[:3])
-        candidates.append(_make_item(
-            "driver_version_missing",
-            "部分物理显卡未能读取驱动版本号",
-            68,
-            "medium",
-            EVIDENCE_OFFICIAL,
-            [f"以下物理显卡驱动版本字段为空：{names}"],
-            "official",
-            ["在设备管理器核对对应显卡的驱动版本。未读到版本号不能说明未安装。"],
-        ))
-    else:
-        stale = [
-            a for a in adapters
-            if a.get("driver_age_days") is not None and a.get("driver_age_days") > STALE_DRIVER_DAYS
-        ]
-        if stale:
-            desc = "、".join(
-                f"{a.get('name')}（驱动日期 {a.get('driver_date')}，约 {a.get('driver_age_days')} 天前）"
-                for a in stale[:3]
-            )
-            candidates.append(_make_item(
-                "driver_very_old",
-                "显卡驱动日期较旧（超过约 24 个月，需官网核对而非盲目追新）",
-                45,
-                "low",
-                EVIDENCE_INFERENCE,
-                [f"检测到驱动日期距今超过 {STALE_DRIVER_DAYS} 天：{desc}"],
-                "official",
-                ["核对显卡型号和对应厂商的版本说明。驱动日期本身不足以判断是否应更换。"],
-            ))
-
-    # 5. Compare with the lowest effective RAM requirement, allowing for reserved memory.
     system = snapshot.get("system") or {}
     total_ram = system.get("total_ram_gb")
     tiers = (snapshot.get("official_verification") or {}).get("effective_tiers") or []
@@ -190,197 +117,15 @@ def _collect_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         candidates.append(_make_item(
             "ram_below_spec",
             f"物理内存低于官方 {minimum} GB 配置门槛",
-            68,
+            58,
             "medium",
             EVIDENCE_OFFICIAL,
             [f"当前物理内存约 {total_ram:.1f} GB，生效配置表中最低要求为 {minimum} GB"],
             "immediate",
-            ["保存工作后关闭一个暂时不用的高内存程序，保持画质不变并复测相同场景"],
-        ))
-
-    # 6. Pagefile disabled or unusually small (inference based on UE5 VRAM paging).
-    pf = system.get("pagefile") or {}
-    policy = pf.get("policy")
-    if policy == "disabled":
-        candidates.append(_make_item(
-            "pagefile_disabled",
-            "Windows 页面文件（虚拟内存）被关闭",
-            66,
-            "medium",
-            EVIDENCE_INFERENCE,
-            ["检测到系统未启用自动管理且不存在分页文件使用记录；UE5 在 Windows 下显存超额会进行共享内存换页，关闭分页文件容易放大内存/显存压力导致异常退出"],
-            "immediate",
-            ["建议由你手动在系统设置中恢复分页文件：此电脑 → 属性 → 高级系统设置 → 性能‘设置’ → 高级 → 虚拟内存，勾选‘自动管理所有驱动器的分页文件大小’（本工具不代改注册表或系统策略）"],
-        ))
-    elif policy == "manual":
-        max_mb = pf.get("configured_max_total_mb")
-        if max_mb is not None and 0 < max_mb < 4096:
-            candidates.append(_make_item(
-                "pagefile_small_manual",
-                "手动设置的页面文件上限偏小（低于 4096 MB）",
-                42,
-                "low",
-                EVIDENCE_INFERENCE,
-                [f"当前分页文件为手动配置，配置上限约 {max_mb} MB；在 16GB 内存设备上进行大世界资源加载时可能余量不足"],
-                "immediate",
-                ["如需调整，请由你在 Windows 虚拟内存设置中改为‘自动管理’或适当调高上限（本工具不代写系统设置）"],
-            ))
-
-    # 7. Overlay / monitoring processes (grouped to avoid duplicate items).
-    proc_items = (snapshot.get("processes") or {}).get("items") or []
-    proc_items = [i for i in proc_items if i.get("feature") != "network" and i.get("state") != "window_only"]
-    high_items = [i for i in proc_items if i.get("weight_tier") == "high"]
-    other_items = [i for i in proc_items if i.get("weight_tier") != "high"]
-
-    if high_items:
-        names = "、".join(i["category"] for i in high_items)
-        evidence = [
-            f"检测到正在运行的硬件监控/超频叠加进程：{names}（共 {sum(i['instance_count'] for i in high_items)} 个匹配实例）",
-            "除玩家社区高频反馈外，UE 官方 Issue UE-148289 亦记录 MSI Afterburner / RivaTuner 运行时可能出现 GPU Crashed / D3D Device Removed",
-        ]
-        actions = []
-        for i in high_items:
-            actions.append(i["advice"])
-        candidates.append(_make_item(
-            "overlay_monitor_rtss",
-            "检查时有硬件监测程序正在运行",
-            56,
-            "medium",
-            EVIDENCE_COMMUNITY,
-            evidence,
-            "immediate",
-            actions,
-        ))
-
-    if other_items:
-        names = "、".join(i["category"] for i in other_items)
-        score = 40 if len(other_items) >= 2 else 34
-        candidates.append(_make_item(
-            "overlay_background_apps",
-            "检查时有支持录屏或悬浮窗的程序正在运行",
-            score,
-            "low",
-            EVIDENCE_COMMUNITY,
-            [f"检查时发现 {names}，当时是否使用相关功能还需核实。"],
-            "immediate",
-            [i["advice"] for i in other_items[:3]],
-        ))
-
-    # 8. HDD install media (official recommends SSD).
-    media = storage.get("media_type")
-    if media == "HDD":
-        candidates.append(_make_item(
-            "hdd_install_media",
-            "游戏安装在机械硬盘（HDD）上（官方推荐 SSD）",
-            36,
-            "low",
-            EVIDENCE_OFFICIAL,
-            ["分区介质映射显示游戏所在盘为 HDD；官方安装指引推荐使用固态硬盘（SSD）"],
-            "immediate",
-            ["如条件允许，建议将游戏迁移至 SSD，以降低大世界流式加载卡顿与资源加载超时概率"],
-        ))
-
-    # 9. Shader / PSO cache hypothesis (general cache context, never claims size = corruption).
-    caches = snapshot.get("shader_caches") or []
-    non_empty_caches = [c for c in caches if c.get("exists") and (c.get("file_count") or 0) > 0]
-    if non_empty_caches:
-        total_gb = sum(float(c.get("total_gb") or 0.0) for c in non_empty_caches)
-        score = 38 if total_gb >= 15.0 else 30
-        candidates.append(_make_item(
-            "shader_cache_hypothesis",
-            "着色器 / 管线缓存匹配类问题（基于缓存存在性的低置信度假设）",
-            score,
-            "low",
-            EVIDENCE_COMMUNITY,
-            [
-                f"本次只读扫描发现 {len(non_empty_caches)} 个通用着色器缓存目录非空，合计约 {total_gb:.2f} GB（体积大小本身不代表缓存已损坏）",
-                "社区高频反馈版本更新或驱动更新后，着色器/PSO 缓存不匹配可能引起卡加载百分比或场景切换闪退；是否相关需结合 M2 崩溃签名或清理对照测试判断",
-            ],
-            "needs_confirmation",
-            [
-                "缓存存在或体积大不能证明异常。先核对闪退时间和着色器编译记录，不据此要求清缓存。",
-            ],
-            primary_category="cache_corruption",
+            ["请核对故障时的可用内存和分配失败记录。总容量无法说明当时是否耗尽内存。"],
         ))
 
     return candidates
-
-
-_FALLBACK_POOL = [
-    {
-        "rule_id": "fallback_raytracing",
-        "title": "光线追踪与画面设置",
-        "score": 15,
-        "confidence": "low",
-        "evidence_level": EVIDENCE_OFFICIAL,
-        "evidence": [
-            "官方 1.0 版本说明曾确认并修复部分 PC 开启【光线追踪】后闪退的问题；这条历史记录不能用来认定当前问题"
-        ],
-        "advice_tier": "immediate",
-        "actions": ["先提供闪退前的场景和当时的画面设置，尚无依据要求更改设置"],
-    },
-    {
-        "rule_id": "fallback_shader_pso",
-        "title": "更新后着色器缓存可能需要重新生成",
-        "score": 14,
-        "confidence": "low",
-        "evidence_level": EVIDENCE_COMMUNITY,
-        "evidence": [
-            "有玩家在更新后遇到过类似问题。这次还没有发现能说明缓存出错的记录。"
-        ],
-        "advice_tier": "needs_confirmation",
-        "actions": ["记录闪退是否发生在加载或编译阶段，不修改 PSOVersion.ini"],
-    },
-    {
-        "rule_id": "fallback_version_or_init",
-        "title": "特定关卡/交互已知异常或登录初始化类问题",
-        "score": 12,
-        "confidence": "low",
-        "evidence_level": EVIDENCE_OFFICIAL,
-        "evidence": [
-            "官方公告曾提到特定关卡、获取奇想星时的闪退和登录初始化失败。请核对游戏版本和出错时的操作。"
-        ],
-        "advice_tier": "official",
-        "actions": [
-            "回顾闪退是否固定在特定关卡、传送、获取道具或登录初始化阶段，并查阅官方最新公告是否已列为已知问题",
-        ],
-    },
-    {
-        "rule_id": "fallback_gpu_timeout_general",
-        "title": "UE5 显存换页或 GPU 瞬时超时（通用机制假设）",
-        "score": 10,
-        "confidence": "low",
-        "evidence_level": EVIDENCE_INFERENCE,
-        "evidence": [
-            "Epic 官方 GPU 崩溃文档指出显存虚拟化超额换页、单帧渲染耗时过长或其他应用抢占 GPU 均可能触发超时。需要出错时的记录才能进一步判断"
-        ],
-        "advice_tier": "immediate",
-        "actions": ["记录出错的准确时间与屏幕提示，以便核对对应的图形事件"],
-    },
-]
-
-
-_SCENE_HINT_TAGS = frozenset({"raytracing", "specific_level", "scene_transition"})
-_SCENE_TITLE_WORDS = ("星海", "无忧岛", "无题之地", "停电大抢救", "奇想星", "光线追踪", "关卡", "区域材质")
-
-
-def _is_scene_or_raytracing_issue(match: dict[str, Any]) -> bool:
-    """True only for official items that describe a scene/raytracing-level issue.
-
-    Kept narrow on purpose: `blame_ranker` attaches raytracing-specific actions to this
-    dimension, so a generic version fix ("PC 登录黑屏已在 1.6 修复") must not qualify,
-    otherwise unrelated users would be told to toggle ray tracing.
-    """
-    if not isinstance(match, dict):
-        return False
-    tags = {str(t) for t in (match.get("matched_tag_hints") or [])}
-    if tags & _SCENE_HINT_TAGS:
-        return True
-    issue_id = str(match.get("issue_id") or "")
-    if "scene" in issue_id or "level" in issue_id or "raytracing" in issue_id:
-        return True
-    title = str(match.get("title") or "")
-    return any(word in title for word in _SCENE_TITLE_WORDS)
 
 
 def _sig_stats(ce: dict[str, Any], rule_ids: tuple[str, ...] | set[str]) -> dict[str, Any]:
@@ -389,7 +134,7 @@ def _sig_stats(ce: dict[str, Any], rule_ids: tuple[str, ...] | set[str]) -> dict
         s for s in (ce.get("signatures") or [])
         if isinstance(s, dict) and s.get("rule_id") in rule_ids
     ]
-    total_count = sum(int(s.get("total_count") or 0) for s in matched)
+    total_count = sum(int(s.get("total_count") or 1) for s in matched)
     src_types: set[str] = set()
     excerpts: list[str] = []
     last_seen: list[str] = []
@@ -423,24 +168,13 @@ def _hint_tags(ce: dict[str, Any]) -> set[str]:
     return out
 
 
-def _overlay_note_and_prefix(snapshot: dict[str, Any]) -> tuple[str | None, str | None]:
-    proc_items = (snapshot.get("processes") or {}).get("items") or []
-    proc_items = [i for i in proc_items if i.get("feature") != "network" and i.get("state") != "window_only"]
-    high = [i.get("category") for i in proc_items if i.get("weight_tier") == "high" and i.get("category")]
-    other = [i.get("category") for i in proc_items if i.get("category")]
-    if high:
-        txt = "、".join(str(x) for x in high[:3])
-        return (
-            f"检查时 {txt} 正在运行，无法判断游戏出错时是否启用了悬浮窗。",
-            None,
-        )
-    if other:
-        txt = "、".join(str(x) for x in other[:3])
-        return (
-            f"检查时 {txt} 正在运行，是否开启了录屏或悬浮窗还需核实。",
-            None,
-        )
-    return None, None
+def _overlay_note(snapshot: dict[str, Any]) -> str | None:
+    apps = (snapshot.get("processes") or {}).get("items") or []
+    names = [str(app["category"]) for app in apps if app.get("category")
+             and app.get("feature") != "network" and app.get("state") != "window_only"]
+    if names:
+        return f"检查时正在运行的程序包括{'、'.join(names[:3])}。出错时是否使用录屏或悬浮窗还需核实。"
+    return None
 
 
 def _sources(stats):
@@ -456,13 +190,12 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
 
     sigs = ce.get("signatures") or []
     hints = _hint_tags(ce)
-    off_matches = ce.get("official_issue_matches") or []
-    if not sigs and not hints and not off_matches and not ce.get("vram_over_subscription"):
+    if not sigs and not ce.get("vram_over_subscription"):
         return []
 
     pf_policy = ((snapshot.get("system") or {}).get("pagefile") or {}).get("policy")
     pagefile_disabled = (pf_policy == "disabled")
-    ov_note, ov_action = _overlay_note_and_prefix(snapshot)
+    ov_note = _overlay_note(snapshot)
 
     items: list[dict[str, Any]] = []
 
@@ -485,12 +218,10 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             "核对当时是否开启了录屏或游戏内悬浮窗。请一次只检查一项功能。",
             "核对最近一次闪退与更换驱动的先后顺序。跨多个版本复现时优先排查其他线索。",
         ]
-        if ov_action:
-            actions.insert(0, ov_action)
         items.append(_make_item(
             "gpu_device_removed",
             "游戏与显卡失去连接或显示驱动超时",
-            score, conf, EVIDENCE_OFFICIAL, ev, "immediate", actions,
+            score, conf, EVIDENCE_LOCAL, ev, "immediate", actions,
             primary_category="gpu_crash",
         ))
 
@@ -501,7 +232,7 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     if hung["matched"] or reset["matched"] or lke117["matched"]:
         if reset["matched"] and not hung["matched"]:
             score = 72
-            title = "GPU 设备重置（DXGI_ERROR_DEVICE_RESET）——优先排查并发 3D/串流/录屏软件"
+            title = "GPU 设备重置（DXGI_ERROR_DEVICE_RESET）"
         elif lke117["matched"] and not hung["matched"] and not reset["matched"]:
             score = 72
             title = "显示驱动超时实时转储（LiveKernelEvent 0x117 / VIDEO_TDR_TIMEOUT_DETECTED）"
@@ -517,17 +248,17 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             ev.append(f"捕获 LiveKernelEvent 0x117（VIDEO_TDR_TIMEOUT_DETECTED）{lke117['total_count']} 次；微软文档指出超时与超频、散热或后台负载相关")
         if ov_note:
             ev.append(ov_note)
-        ev.append(f"参考：微软 COM/DXGI 错误码说明 {_URL_COM_DXGI} ；微软 0x117 Live Dump 文档与 DXGI 表 {_URL_DXGI}")
-        actions = []
-        if reset["matched"] or ov_action:
-            actions.append("先确认当时是否有另一个程序占用显卡。保存工作后，只退出一个确认可以关闭的程序。")
-        actions.append("核对异常时间和当时的场景。若怀疑画面负载，可记录原值后只降低一档阴影质量，复测无效时恢复。")
-        if ov_action and not (reset["matched"] or ov_action):
-            actions.insert(0, ov_action)
+        if hung["matched"] or reset["matched"]:
+            ev.append(f"微软 DXGI 错误码说明 {_URL_COM_DXGI}")
+        if lke117["matched"]:
+            ev.append(f"微软 0x117 超时说明 {_URL_LIVE_117}")
+        actions = ["核对出错时间、场景和当时的显卡负载。检查时的进程列表无法还原故障现场。"]
+        if reset["matched"]:
+            actions.append("请确认当时是否有其他程序并发使用显卡，以及它们的活动是否与故障同时出现。")
         items.append(_make_item(
             "gpu_device_hung_or_reset",
             title,
-            score, "medium", EVIDENCE_OFFICIAL, ev, "immediate", actions,
+            score, "medium", EVIDENCE_LOCAL, ev, "immediate", actions,
             primary_category="gpu_crash",
         ))
 
@@ -535,21 +266,20 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     pak = _sig_stats(ce, {"pak_iostore_corruption"})
     if pak["matched"]:
         ev = [
-            f"UE 日志/Pak 读取错误锚点命中（LogPakFile / LogIoStore 读取失败或哈希/CRC 校验不匹配）{pak['total_count']} 次（来源：{'、'.join(pak['source_types'])}）",
-            "提示：该签名指向资源包读取异常，但具体是文件本体损坏、下载不完整还是读取时磁盘/驱动瞬时异常，需由官方启动器修复或 Steam 官方完整性校验确认",
+            f"{_sources(pak)}中有 {pak['total_count']} 次资源包读取失败或校验异常。",
+            "请先核对报错文件是否属于游戏资源。仅凭记录无法区分文件损坏、下载不完整和临时读取异常。",
         ]
-        if ov_note:
-            ev.append("同时请排除后台杀毒软件或下载工具正在占用游戏 pak 文件导致的读取冲突")
         items.append(_make_item(
             "pak_io_corruption",
             "资源包（Pak / IoStore）读取或校验异常",
-            84, "medium", EVIDENCE_OFFICIAL,
+            84, "medium", EVIDENCE_LOCAL,
             ev,
             "needs_confirmation",
             [
-                "优先使用《无限暖暖》官方启动器自带的“修复”/“资源检测”功能（由你手动点击运行）",
-                f"若通过 Steam 安装：Steam 库 → 右键《无限暖暖》→ 属性 → 已安装文件 → 验证游戏文件的完整性（官方说明：{_URL_STEAM_VERIFY}；提示少数本地配置文件验证失败属常见现象）",
-                "本工具 Skill 从不自行重算 pak 哈希、不删除或修改任何 pak 文件；若官方校验后仍报相同 pak 错误，请向官方客服提交日志反馈",
+                "确认是游戏资源后，可按安装渠道选择校验。先记录自定义设置，校验可能重新下载或替换文件，无法一键撤回。",
+                "使用官方启动器安装时，可选择启动器中的“修复”或“资源检测”。",
+                f"使用 Steam 安装时，可从游戏属性进入“已安装文件”，选择“验证游戏文件的完整性”。官方说明见 {_URL_STEAM_VERIFY}",
+                "校验后在同一场景查看是否仍出现相同报错。如仍复现，请保留报错时间和脱敏信息，向对应渠道客服反馈。",
             ],
             primary_category="cache_corruption",
         ))
@@ -559,12 +289,12 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     if shader["matched"]:
         ev = [
             f"游戏记录了 {shader['total_count']} 次着色器编译或图形管线创建错误。",
-            "更新游戏或驱动后，旧缓存可能不再适用。显存紧张和驱动异常也可能引起这类错误。",
+            "这类报错不能证明缓存损坏。请核对同一时间的显存读数、驱动异常和资源读取记录。",
         ]
         items.append(_make_item(
             "shader_pso_compile_failure",
             "着色器编译或图形管线创建失败",
-            72, "medium", EVIDENCE_COMMUNITY,
+            72, "medium", EVIDENCE_LOCAL,
             ev,
             "needs_confirmation",
             [
@@ -582,7 +312,7 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     if oom["matched"] or vram_over:
         if oom["matched"]:
             base_score = 84
-            ev_level = EVIDENCE_OFFICIAL
+            ev_level = EVIDENCE_LOCAL
             conf = "high" if oom["corroborated"] else "medium"
             title = "内存或显存分配失败"
             ev = [f"{_sources(oom)}中有 {oom['total_count']} 条内存分配失败记录。"]
@@ -605,13 +335,13 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         mb = ce.get("memory_budget") or {}
         if mb.get("local_used_mb") and mb.get("local_budget_mb"):
             ev.append(f"日志记录的显存用量 {mb['local_used_mb']} MB，当时预算为 {mb['local_budget_mb']} MB")
-        actions = [
-            "保存工作后，只关闭一个暂时不用的高内存程序，在同一场景观察是否仍会闪退。",
-        ]
+        actions = ["核对分配失败的时间和内存类型，分别检查系统内存余量和显存预算。"]
+        if low_ram["matched"]:
+            actions.append(_RAM_TEST)
         if vram_over:
             actions.append("先核对显存用量、预算和出错时间，再查看本次画质建议。")
         if pagefile_disabled:
-            actions.append("已检测到页面文件关闭。可单独核对页面文件设置卡，先记录原值，避免与其他操作同时调整。")
+            actions.append("先核对出错时的系统内存用量和提交限制，确认是否有分配压力。")
         items.append(_make_item(
             "oom_memory_pressure",
             title,
@@ -660,18 +390,13 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
             extra = f"（其中 {early_cnt} 次发生在启动后 120 秒内）" if isinstance(early_cnt, int) else ""
             ev.append(f"时间特征：崩溃距启动的中位时长约 {int(sec_med)} 秒{extra}")
 
-        actions = []
-        if low_ram["matched"] or pagefile_disabled:
-            actions.append("【优先对照内存余量】先保存工作，关闭一个暂时不用的高内存程序，其他设置不变，回到相同场景复测")
-        if pagefile_disabled:
-            actions.append("将 Windows 页面文件恢复为“自动管理”（此电脑属性 → 高级系统设置 → 性能设置 → 高级 → 虚拟内存，手动勾选“自动管理所有驱动器的分页文件大小”后重启）")
-        actions.append("按崩溃时间核对更换驱动后是否有新的报错。")
+        actions = ["按崩溃时间核对当时的驱动版本。若已换过驱动，请只比较更换后的新报错。"]
         actions.append("如果出错时有监测软件显示在游戏画面上，先记录当时开启的功能。")
         actions.append(f"参考 Epic 官方 GPU 崩溃排查文档（含超频、TDR、驱动与背景负载说明）：{_URL_EPIC_GPU_GUIDE}")
         items.append(_make_item(
             "gpu_crash_context_recurrent",
             "画面处理异常（CrashContext GPUCrash，具体诱因待验证）",
-            score, conf, EVIDENCE_INFERENCE, ev, "immediate", actions,
+            score, conf, EVIDENCE_LOCAL, ev, "immediate", actions,
             primary_category="gpu_crash",
         ))
 
@@ -685,9 +410,8 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         if pagefile_disabled:
             ev.append("叠加风险：Windows 页面文件当前为关闭状态，系统失去虚拟内存换页缓冲空间")
         actions = [
-            "游戏前在任务管理器（Ctrl+Shift+Esc）“进程”页按内存排序查看高占用后台并手动关闭非必要程序（浏览器、模拟器、直播软件等）",
-            "若页面文件已关闭或上限过小，核对当前策略和所在盘的剩余空间",
-            "若机器内存为 16 GB，避免同时运行大型模组工具或高清材质包与浏览器视频解码",
+            _RAM_TEST,
+            "若页面文件已关闭或上限较小，请核对当前策略和所在盘的剩余空间。",
         ]
         items.append(_make_item(
             "low_ram_memory_pressure",
@@ -699,97 +423,60 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
     # 5. runtime_dll_image_failure
     dll_img = _sig_stats(ce, {"status_invalid_image_format_c000007b", "dll_not_found_or_missing_runtime", "image_hash_or_checksum_error"})
     if dll_img["matched"]:
-        titles = "、".join(s["title"] for s in dll_img["matched"][:3])
+        titles = "、".join(s.get("title") or s["rule_id"] for s in dll_img["matched"][:3])
         items.append(_make_item(
             "runtime_dll_image_failure",
-            "运行库位数错配 / 系统运行库或 DLL 加载异常（0xC000007B / 0xC0000135 等）",
-            84, "high" if dll_img["corroborated"] else "medium", EVIDENCE_OFFICIAL,
+            "运行库、程序映像或 DLL 加载异常",
+            84, "high" if dll_img["corroborated"] else "medium", EVIDENCE_LOCAL,
             [
-                f"事件日志 / WER 捕获异常代码或故障模块命中运行库/映像签名（{dll_img['total_count']} 次）：{titles}",
-                f"微软 MS-ERREF 官方文档确认 0xC000007B 为 STATUS_INVALID_IMAGE_FORMAT（常见于 32/64 位 DLL 混用或 VC++ 运行库损坏），详见：{_URL_MS_ERREF}",
+                f"{_sources(dll_img)}中有 {dll_img['total_count']} 条相关记录，涉及{titles}。",
+                f"可在微软 MS-ERREF 文档中核对实际错误码的含义，具体原因仍需核实。{_URL_MS_ERREF}",
             ],
             "immediate",
             [
                 f"先确认出错模块及程序位数。只有明确涉及 VC++ 缺失或损坏时，才核对微软相应架构的修复指引：{_URL_VC_REDIST}",
                 "若证据指向游戏资源文件，再考虑启动器的校验入口。系统 DLL 缺失需单独核对。",
-                "安全警示：切勿从第三方“DLL 下载站”单独下载某个 DLL 放进游戏目录（极易混入位数不符或被篡改的 DLL，正是 0xC000007B 常见成因）",
+                "请勿从第三方网站下载单个 DLL 放入游戏目录，以免引入来源不明或位数不符的文件。",
             ],
             primary_category="init_failure",
         ))
 
-    # 6. login_or_client_init_failure
+    # Historical notices can match a single broad keyword. Show those separately
+    # in the official references and only rank failures observed in the logs.
     login_sig = _sig_stats(ce, {"login_init_failure_text"})
-    login_hint = "login_init" in hints
-    login_off = any("login" in str(m.get("issue_id", "")) or m.get("status") == "acknowledged_in_statement" and "初始化" in str(m.get("title", "")) for m in off_matches)
-    if login_sig["matched"] or (login_hint and (ce.get("evidence_available") or login_off)) or (login_off and hints):
-        if login_sig["matched"]:
-            score = 80 if login_sig["corroborated"] else 76
-            conf = "high" if login_sig["corroborated"] else "medium"
-            basis = f"日志/崩溃上下文中直接命中登录/在线服务初始化失败文本 {login_sig['total_count']} 次"
-        else:
-            score = 72
-            conf = "low"
-            basis = "你的场景提示命中了“登录/初始化”特征标签，并关联官方 1.5 说明中提及的登录初始化问题（非日志直接实证，属定向对照线索）"
+    if login_sig["matched"]:
         items.append(_make_item(
             "login_or_client_init_failure",
-            "登录初始化失败 / 客户端在线初始化异常类问题",
-            score, conf, EVIDENCE_OFFICIAL,
-            [
-                basis,
-                f"官方 1.5 说明中曾提及“登录初始化失败”等问题（需以最新官方公告核实当前版本状态，不将致歉信表述为已修复），官方帮助入口：{_URL_HELP}",
-            ],
+            "登录或在线服务初始化失败",
+            80 if login_sig["corroborated"] else 76,
+            "high" if login_sig["corroborated"] else "medium",
+            EVIDENCE_LOCAL,
+            [f"本机记录中有 {login_sig['total_count']} 条登录或在线服务初始化失败的报错。"],
             "official",
             [
-                "查看《无限暖暖》官方公告与官方帮助中心是否正在公告服务器维护或登录故障：" + _URL_HELP,
-                "确认网络连接与系统时间准确后重启官方启动器；通过官方启动器“修复/资源检测”核对客户端文件",
-                "此类问题通常与服务器/账号初始化状态相关，**不建议盲目清理着色器缓存或改 PSOVersion.ini**；若持续存在，通过游戏内客服或官方客服渠道反馈（附大致发生时间）",
+                f"核对区服、错误码和故障时间，再查看对应区服的官方维护公告。国服帮助入口：{_URL_HELP}",
+                "登录初始化报错无法说明缓存异常。不建议盲目清理着色器缓存，请保留 PSOVersion.ini 原样。",
             ],
             primary_category="init_failure",
         ))
 
-    # 7. raytracing_or_known_scene_issue
     rt_sig = _sig_stats(ce, {"raytracing_error_signature"})
-    # Only scene/raytracing-flavoured official items may feed this item; a plain version-fix
-    # entry (e.g. "PC 登录黑屏已在 1.6 修复") must not drag raytracing advice into the report.
-    scene_issues = [m for m in off_matches if _is_scene_or_raytracing_issue(m)]
-    if not scene_issues:
-        scene_issues = [m for m in off_matches if any(k in str(m.get("title", "")) for k in ("星海", "无忧岛", "无题之地", "区域"))]
-    has_scene_hint = bool(hints & {"raytracing", "specific_level", "scene_transition"})
-    if rt_sig["matched"] or scene_issues or (has_scene_hint and (ce.get("evidence_available") or off_matches)):
-        if rt_sig["matched"]:
-            score = 78
-            conf = "medium"
-            basis = f"日志中捕获光线追踪错误/异常与崩溃同行信号 {rt_sig['total_count']} 次"
-        elif scene_issues:
-            score = 74
-            conf = "low"
-            basis = "官方版本公告/致歉说明中的已知场景或交互特征与你捕获的提示/信息匹配"
-        else:
-            score = 70
-            conf = "low"
-            basis = "场景提示包含光追/特定区域切换特征（辅助线索，需对照测试验证）"
-        ev = [basis, f"官方 1.0 版本说明曾明确修复“开启光线追踪后闪退”以及奇想星/特定关卡闪退问题：{_URL_PATCH_1_0}"]
-        actions = []
-        for m in scene_issues:
-            if m.get("status") == "fixed_in_version_notes" and m.get("fixed_in_version"):
-                ev.append(f"官方版本化口径：【{m.get('title')}】在 {m.get('fixed_in_version')} 版本说明中已列为已修复。")
-                actions.append("核对历史公告是否适用于本机版本，不修改 PSOVersion.ini。")
-            elif m.get("status") == "acknowledged_in_statement" and any(w in str(m.get("title", "")) for w in ("星海", "无忧岛", "无题之地", "区域")):
-                ev.append(f"官方口径区分：【{m.get('title')}】属于官方致歉信提及项，原文未给出该项确切修复版本号，请以最新公告为准。")
+    if rt_sig["matched"]:
+        score, conf = 78, "medium"
+        ev = [f"日志中有 {rt_sig['total_count']} 条与光线追踪相关的错误，具体诱因仍需核对。"]
         toggle = ((snapshot.get("triage") or {}).get("answers") or {}).get("rt_toggle")
         if toggle == "fixed":
-            actions.insert(0, "你反馈关闭光追后暂未复现。保持设置不变，在同一场景复测相近时长。")
+            actions = ["你反馈关闭光追后暂未复现。保持设置不变，在同一场景复测相近时长。"]
         elif toggle == "still":
-            actions.insert(0, "关闭光追后仍闪退。核对关闭后的新增记录，优先检查其他线索。")
-            score = min(score, 45)
-            conf = "low"
-        elif rt_sig["matched"] or "raytracing" in hints:
-            actions.append("核实报错时光线追踪是开启还是关闭。")
-        actions.append("若固定在同一场景闪退，记录位置与触发动作，必要时反馈客服。")
+            actions = ["关闭光追后仍闪退。核对关闭后的新增记录，优先检查其他线索。"]
+            score, conf = 45, "low"
+        else:
+            actions = ["先核对出错时的光追开关。若当时已开启，可记下原值，只关闭光追，在同一场景比较是否复现。光影效果会变化，之后可恢复原值。"]
+        actions.append("请保留 PSOVersion.ini 和文件属性原样。")
         items.append(_make_item(
             "raytracing_or_known_scene_issue",
-            "光线追踪或特定场景中的渲染异常",
-            score, conf, EVIDENCE_OFFICIAL, ev, "immediate", actions,
+            "日志记录了与光线追踪相关的错误",
+            score, conf, EVIDENCE_LOCAL, ev, "immediate", actions,
             primary_category="scene_or_version_issue",
         ))
 
@@ -813,7 +500,7 @@ def _collect_m2_candidates(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
         items.append(_make_item(
             "whea_hardware_signal",
             "Windows 记录了硬件错误（WHEA）",
-            score, "medium" if fatal else "low", EVIDENCE_OFFICIAL, ev, "needs_confirmation", actions,
+            score, "medium" if fatal else "low", EVIDENCE_LOCAL, ev, "needs_confirmation", actions,
             primary_category="system_policy",
         ))
 
@@ -835,54 +522,10 @@ def rank_top_reasons(snapshot: dict[str, Any], top_n: int = 3) -> list[dict[str,
             continue
         seen_ids.add(c["rule_id"])
         deduped.append(c)
-    candidates = deduped
-
-    selected = candidates[:top_n]
-    selected_ids = {c["rule_id"] for c in selected}
-
-    toggle = ((snapshot.get("triage") or {}).get("answers") or {}).get("rt_toggle")
-
-    for fb in _FALLBACK_POOL:
-        if len(selected) >= top_n:
-            break
-        if fb["rule_id"] in selected_ids:
-            continue
-        # Avoid redundant shader cache fallback if a cache hypothesis is already present.
-        if fb["rule_id"] == "fallback_shader_pso" and ("shader_cache_hypothesis" in selected_ids or "shader_pso_compile_failure" in selected_ids):
-            continue
-        if fb["rule_id"] == "fallback_raytracing" and (
-            toggle in ("fixed", "still") or "raytracing_or_known_scene_issue" in selected_ids
-        ):
-            continue
-        lead = "以下是基于通用经验的备用方向，本次缺少直接证据，不作为诊断结论。"
-        fb_cat = {
-            "fallback_raytracing": "scene_or_version_issue",
-            "fallback_shader_pso": "cache_corruption",
-            "fallback_version_or_init": "init_failure",
-            "fallback_gpu_timeout_general": "gpu_crash",
-        }.get(fb["rule_id"], "environment")
-        selected.append(_make_item(
-            rule_id=fb["rule_id"],
-            title=fb["title"],
-            score=fb["score"],
-            confidence=fb["confidence"],
-            evidence_level=fb["evidence_level"],
-            evidence=[
-                lead,
-                *fb["evidence"],
-            ],
-            advice_tier=fb["advice_tier"],
-            actions=fb["actions"],
-            is_fallback=True,
-            primary_category=fb_cat,
-        ))
-        selected_ids.add(fb["rule_id"])
-
-    rank = 1
-    for item in selected[:top_n]:
+    selected = deduped[:top_n]
+    for rank, item in enumerate(selected, start=1):
         item["rank"] = rank
-        rank += 1
-    return selected[:top_n]
+    return selected
 
 
 # Symptom-hint tag -> (dimension, small auxiliary points). Capped at 18 points per dimension (< 40 threshold).
@@ -928,7 +571,7 @@ def classify_crash_dimensions(snapshot: dict[str, Any]) -> dict[str, Any]:
       40 by themselves), so user free-text alone can never fake a confirmed classification.
     - `Kernel-Power 41` (context_only, no signature cluster) contributes 0 points.
     - The sixth dimension `system_policy` (M4) is fed by read-only system policy findings and by
-      user-authored Engine.ini overrides; one high-severity finding classifies, an Engine.ini
+      observed Engine.ini settings; one high-severity finding classifies, an Engine.ini
       override alone cannot.
     - Highest score < 40 -> leading_dimension=None, classification_status='insufficient_evidence'
       and basis_note explicitly contains 'static_env_only'.
@@ -978,8 +621,7 @@ def classify_crash_dimensions(snapshot: dict[str, Any]) -> dict[str, Any]:
                 hint_bonuses[cat] += float(pts)
                 matched_signals[cat].append(f"你描述的情况与“{_HINT_LABELS[tag]}”有关（+{pts} 分，仅作参考）。")
 
-    # system_policy (M4/T8): configured-risk findings from the read-only system policy snapshot
-    # plus user-authored Engine.ini overrides. Each finding is listed so nothing is opaque.
+    # system_policy (M4/T8): read-only system policy findings and Engine.ini settings. Each finding is listed so nothing is opaque.
     policy = snapshot.get("system_policy") if isinstance(snapshot.get("system_policy"), dict) else {}
     for finding in policy.get("findings") or []:
         if not isinstance(finding, dict):
@@ -1003,7 +645,7 @@ def classify_crash_dimensions(snapshot: dict[str, Any]) -> dict[str, Any]:
     if engine_ini.get("exists") and overridden:
         pts = min(_ENGINE_INI_MAX_POINTS, _ENGINE_INI_BASE_POINTS + _ENGINE_INI_PER_KEY_POINTS * len(overridden))
         raw_points["system_policy"] += pts
-        item = f"自建 Engine.ini 覆盖了 {len(overridden)} 个参数（+{int(pts)} 分，单独不足以定维）"
+        item = f"Engine.ini 中检测到 {len(overridden)} 个参数（+{int(pts)} 分，单独不足以定维）"
         if item not in matched_signals["system_policy"]:
             matched_signals["system_policy"].append(item)
 
@@ -1068,8 +710,8 @@ def classify_crash_dimensions(snapshot: dict[str, Any]) -> dict[str, Any]:
         corr_n = dimensions[best_cat]["corroborated_signal_count"]
         basis_note = (
             f"证据归类结论：当前崩溃证据最集中指向【{dimensions[best_cat]['label']}】（得分 {best_score}，含 {corr_n} 组跨源/多次印证信号）。"
-            "该分类表示崩溃表现所属的失效维度（如 GPU 设备移除、缓存损坏、资源不足、初始化失败），用于指导优先排查方向，"
-            "不等同于确认某一外部软件或硬件就是唯一根因；具体诱因请结合 Top-3 建议逐条对照。"
+            "该分类用于选择下一步核对的记录。"
+            "具体诱因仍需结合故障时间和现场记录判断。"
             + ("；" + "；".join(env_context) if env_context else "")
         )
 

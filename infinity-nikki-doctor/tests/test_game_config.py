@@ -93,13 +93,39 @@ class TestInspectGameConfig(unittest.TestCase):
         self.assertNotIn("secret-value", repr(rep))
         self.assertNotIn("should-not-appear", repr(rep))
 
-    def test_psoversion_zero_raises_community_hack_warning(self):
+    def test_psoversion_zero_reports_value_without_inferring_origin(self):
         with tempfile.TemporaryDirectory() as td:
             install = _build_install(Path(td), pso="PreCompiledPSOVersion=0\n")
             rep = inspect_game_config(install)
         self.assertEqual(len(rep["warnings"]), 1)
         self.assertEqual(rep["warnings"][0]["code"], "psoversion_precompiled_disabled")
         self.assertIn("不代改", rep["warnings"][0]["message"])
+        self.assertIn("PreCompiledPSOVersion=0", rep["warnings"][0]["message"])
+        self.assertEqual(rep["warnings"][0]["evidence_level"], "本机证据")
+        self.assertNotRegex(str(rep), "偏方|残留|社区|已修复")
+
+    def test_custom_engine_values_only_prompt_in_game_checks(self):
+        with tempfile.TemporaryDirectory() as td:
+            install = _build_install(Path(td))
+            cfg = install / "X6Game" / "Saved" / "Config" / "Windows" / "Engine.ini"
+            contents = "[SystemSettings]\nr.ScreenPercentage=40\nr.Streaming.PoolSize=0\n"
+            cfg.write_text(contents, encoding="utf-8")
+            rep = inspect_game_config(install)
+            self.assertEqual(cfg.read_text(encoding="utf-8"), contents)
+        self.assertEqual({row["code"] for row in rep["warnings"]},
+                         {"engine_ini_override_detected", "engine_ini_aggressive_override"})
+        self.assertIn("保留 Engine.ini 原样", str(rep["warnings"]))
+        self.assertIn("游戏内", str(rep["warnings"]))
+        self.assertNotRegex(str(rep), "偏方|教程|改名|社区|玩家自建")
+
+    def test_only_observed_settings_are_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            install = _build_install(Path(td))
+            cfg = install / "X6Game" / "Saved" / "Config" / "Windows" / "Engine.ini"
+            cfg.write_text("[SystemSettings]\nr.ScreenPercentage=40\n", encoding="utf-8")
+            warnings = inspect_game_config(install)["warnings"]
+        self.assertIn("分辨率比例低于 50%", str(warnings))
+        self.assertNotIn("纹理池", str(warnings))
 
     def test_missing_install_dir_degrades(self):
         rep = inspect_game_config(None)

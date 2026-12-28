@@ -3,6 +3,88 @@ from __future__ import annotations
 
 from scripts.player_context import timestamp
 from scripts.monitor_metrics import COUNTERS
+from scripts.parse_quality_budget import gpu_model
+
+
+def add_laptop(result, report, en):
+    """Separate current Windows state from dated game evidence and aligned traces."""
+    portable = (report.get("system") or {}).get("portable")
+    scope = result["scope"]
+    frames_affected = (scope.get("game_timing") or {}).get("pattern") in ("performance", "both")
+    if (not portable or scope.get("system_stop") or scope.get("fatal_hardware_error")
+            or (scope.get("network") and not frames_affected)
+            or (report.get("triage") or {}).get("branch") == "update_fail"):
+        return result
+
+    def t(zh, english):
+        return english if en else zh
+
+    supply = {"ac": t("外接电源", "External power"), "battery": t("电池供电", "On battery"),
+              "limited": t("外接电源供电能力不足", "External supply reported as inadequate")}.get(
+                  portable.get("supply"), t("供电未知", "Supply unknown"))
+    saving = {True: t("节能已开启", "Energy saver on"), False: t("节能未开启", "Energy saver off")}.get(
+        portable.get("saving"), t("节能状态未知", "Energy saver unknown"))
+    notes = [t(f"检查时为{supply}，{saving}。故障时的状态需要另行确认。",
+               f"At check time · {supply}, {saving}. Confirm the state when the issue occurred.")]
+    if portable.get("supply") in ("limited", "battery") or portable.get("saving") is True:
+        notes.append(t("请核对当时是否接好匹配的电源适配器，以及「设置 → 系统 → 电源和电池」中的节能状态。",
+                       "Check whether the correct adapter was connected and review Settings → System → Power & battery."))
+    gpu = report.get("gpu") or {}
+    pref = (gpu.get("user_gpu_preference") or {}).get("explicit_high_performance_found")
+    if gpu.get("has_discrete_gpu") and gpu.get("has_integrated_gpu"):
+        preference = {True: t("已指定高性能偏好", "High-performance preference set"),
+                      False: t("未指定高性能偏好", "High-performance preference unset")}.get(
+                          pref, t("显卡偏好未知", "GPU preference unknown"))
+        notes.append(t(f"检测到核显和独显。{preference}，实际使用情况以本次游戏记录为准。",
+                       f"Integrated and discrete GPUs detected. {preference}. Check the game record for actual use."))
+    incident = timestamp(result.get("incident_at"))
+    runtime = scope.get("adapter_runtime_info") or {}
+    adapter = runtime.get("name") if runtime.get("source") == "crash_context_RHI_fields" else None
+    if incident and not adapter:
+        choices = []
+        for session in (report.get("crash_evidence") or {}).get("ue_sessions", []):
+            selected = session.get("chosen_adapter") or {}
+            start, end = timestamp(selected.get("at")), timestamp(selected.get("last"))
+            if start and end and start <= incident <= end:
+                choices.append(selected.get("name"))
+        if len(choices) == 1:
+            adapter = choices[0]
+    model = gpu_model(str(adapter or ""))[0]
+    kinds = [a.get("gpu_kind") for a in gpu.get("adapters", []) if model
+             and gpu_model(str(a.get("name") or ""))[0] == model]
+    if kinds == ["integrated"]:
+        notes.append(t("故障记录显示使用核显。", "The incident record points to integrated graphics."))
+        if gpu.get("has_discrete_gpu"):
+            notes.append(t("在「设置 → 系统 → 屏幕 → 图形」核对游戏程序和原选项。若需更改，请手动操作并保留原值。",
+                           "Review the game in Settings → System → Display → Graphics. Note the original value before manual changes."))
+    elif kinds == ["discrete"]:
+        notes.append(t("故障记录显示使用独显。", "The incident record points to discrete graphics."))
+    else:
+        notes.append(t("游戏实际使用的显卡未知。", "Actual game GPU unknown."))
+    trends = []
+    for i, trace in enumerate(report.get("monitoring", []), 1):
+        window = trace.get("window") or {}
+        if incident and timestamp(window.get("at_utc")) != incident:
+            continue
+        segment = window["before"] if incident else trace
+        metrics = segment.get("metrics", {})
+        pairs = segment.get("aligned_pairs", [])
+        for chip in ("gpu", "cpu"):
+            if chip == "gpu" and {"ambiguous", "mixed_gpu"}.intersection(trace.get("warnings", [])):
+                continue
+            def change(key):
+                return metrics.get(key, {}).get("delta", 0)
+            prefix = t(f"记录 {i} · ", f"Trace {i} · ") + chip.upper()
+            if chip + "_thermal" in pairs and change(chip + "_c") >= 5 and change(chip + "_mhz") <= -200:
+                trends.append(prefix + t(" 温度上升、频率下降。核对通风和厂商温度限制，尚不能确认过热。",
+                                         " temperature rose as clocks fell. Check ventilation and vendor limits. Overheating is unconfirmed."))
+            if chip + "_power" in pairs and change(chip + "_w") <= -10 and change("fps") <= -5:
+                trends.append(prefix + t(" 功耗下降且帧率降低。先核对负载与供电，尚不能确认限功耗。",
+                                         " power and FPS both fell. Check load and supply before inferring a power limit."))
+    if not trends:
+        trends.append(t("现有读数无法确认温度或功耗限制。", "Available readings cannot establish thermal or power limits."))
+    scope["laptop"] = notes + trends
+    return result
 
 
 def _trends(metrics, t, pairs):
@@ -66,7 +148,9 @@ def add_monitoring(result, report, en=False):
         return eng if en else zh
 
     scope = result["scope"]
-    if scope.get("system_stop") or scope.get("fatal_hardware_error") or scope.get("network"):
+    if scope.get("system_stop") or scope.get("fatal_hardware_error"):
+        return result
+    if scope.get("network") and scope["network"] != "high_latency":
         return result
     goal = report.get("performance_goal") or {}
     character = (report.get("triage") or {}).get("performance_pattern")
@@ -80,6 +164,10 @@ def add_monitoring(result, report, en=False):
         covered = (offset is not None and trace.get("first_s", 0) <= offset <= trace["duration_s"]
                    and "gap" not in trace.get("warnings", []))
         offsets.append(round(offset, 3) if covered else None)
+        if scope.get("network"):
+            # Keep time alignment for charts and opt-in summaries. Only the paired
+            # analysis below the network assessment can interpret these readings.
+            continue
         label = t(f"记录 {number} · ", f"Trace {number} · ")
         if not trace.get("sample_count"):
             result["limitations"].append(label + t("没有可用读数，无法判断负载。", "No usable measurements. Load is unknown."))
@@ -123,6 +211,10 @@ def add_monitoring(result, report, en=False):
         signals.update(flags)
         if "gpu" in flags and "below" in flags and "gpu_fps" in segment.get("aligned_pairs", []):
             signals.add("gpu_trial")
+    if offsets:
+        scope["trace_offsets"] = offsets
+    if scope.get("network"):
+        return result
     if len(spans) > 1:
         common = round(max(0, min(end for _, end in spans) - max(first for first, _ in spans)), 3)
         scope["trace_overlap_s"] = common
@@ -134,7 +226,6 @@ def add_monitoring(result, report, en=False):
         target = " · ".join(s for s in (size, f"{fps} FPS" if fps else "") if s)
         result["basis"].append(t("玩家目标为 ", "Requested target is ") + target)
     if offsets:
-        scope["trace_offsets"] = offsets
         result["limitations"].append(t("负载和温度变化只能提供线索。系统读数还包含其他程序的活动。",
                                        "Load and temperature changes are clues. System readings include other programs."))
     if not scope.get("performance"):

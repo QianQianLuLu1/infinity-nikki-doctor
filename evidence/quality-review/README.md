@@ -1,16 +1,27 @@
 # Nikki Doctor 暖暖诊所 · 模拟报告
 
-[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.8.0 变更](../../CHANGELOG.md)
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.9.0 变更](../../CHANGELOG.md)
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
-**38 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 27 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
+**44 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 27 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
 
-All 38 reports use simulated diagnostic data with a fixed example date of December 27, 2026. Probe durations are set to zero. The linked public references are real. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+All 44 reports use simulated diagnostic data with a fixed example date of December 27, 2026. Probe durations are set to zero. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+
+## v0.9.0 故障选择、性能对照和求助
+
+| 样例 | 重点 |
+|---|---|
+| [选择故障时间](incidents.html) | 根据时间和现象选出要看的那次故障，也可选“都不是”。未选择时不生成操作清单 |
+| [笔记本掉帧](notebook.html) | 区分检查时的供电、节能状态、显卡偏好与游戏实际使用的显卡 |
+| [对照游戏延迟与帧率](ping-fps.html) | 在相同时间轴上核对游戏内延迟和帧率的读数，区分网络波动和掉帧 |
+| [游戏延迟与帧率 · Ping and FPS](ping-fps-en.html) | Compare in-game ping and FPS over the same interval without treating correlation as proof |
+| [更新前后对比](versions.html) | 只看两份选定的脱敏摘要，核对版本、测试条件和指标变化 |
+| [复制求助摘要](share.html) | 默认展示精简的社群版。展开客服版核对额外信息后，可单独复制 |
 
 ## v0.8.0 网络、监测和资料核对
 
-所有游戏记录、个人案例、授权和检查结果均为模拟数据。单独标注的官方资料与公开帖子有可核对的原始出处。展开相应栏目查看适用范围和日期。
+所有游戏记录、个人案例、授权和检查结果均为模拟数据。游戏公告和厂商资料均标注原始出处。展开相应栏目查看适用范围和日期。
 
 | 样例 | 重点 |
 |---|---|
@@ -21,7 +32,7 @@ All 38 reports use simulated diagnostic data with a fixed example date of Decemb
 | [温度与频率](thermal.html) | 导入双表头传感器日志，温度升高、频率降低只表明需要进一步核对 |
 | [两份记录 · Overlapping traces](overlap-en.html) | Frame intervals and sensor readings share part of a time window. They remain separate |
 | [厂商驱动说明](driver.html) | RTX 5070 与驱动版本匹配，区分厂商通用问题与本次诊断 |
-| [案例对照](cases.html) | 分别展开公开原帖和模拟的个人摘要，保留未改善的记录 |
+| [个人记录对照](cases.html) | 只展示主动选择的个人摘要，保留未改善的结果，与本次复测分开 |
 | [意外断电](power-loss.html) | 暂停复测，整理记录并联系设备技术支持 |
 | [独立备份校验](cache-verify.html) | 只核对清单与副本，保留已有冲突项，不发恢复令牌 |
 | [精确选择缓存](cache-targeted.html) | 仅选定 DirectX D3DSCache 和 NVIDIA DXCache，未授权其他目录 |

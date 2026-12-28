@@ -1,7 +1,7 @@
 """Pure signature rules, relevance filters, and symptom-hint tag mapping for M2.
 
 Pure-function module: NO file, directory, subprocess, or network I/O, and inputs
-are never mutated. Every rule's evidence_level follows the three-tier taxonomy.
+are never mutated. A local error stays a local observation even if a linked vendor reference explains it.
 """
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-EVIDENCE_OFFICIAL = "官方确认"
-EVIDENCE_COMMUNITY = "社区高频"
+EVIDENCE_OFFICIAL = "官方资料"
+EVIDENCE_LOCAL = "本机证据"
 EVIDENCE_INFERENCE = "技术推断"
 
 CATEGORY_ORDER = (
@@ -24,7 +24,7 @@ CATEGORY_ORDER = (
 
 CATEGORY_LABELS = {
     "gpu_crash": "GPU 崩溃（Device Removed / 超时 / 驱动重置）",
-    "cache_corruption": "缓存或资源包损坏（着色器编译失败 / Pak 读取异常）",
+    "cache_corruption": "着色器编译、图形管线或资源包读取异常",
     "resource_exhaustion": "资源不足（内存/显存耗尽或超额换页）",
     "init_failure": "初始化失败（运行库位数错配 / DLL 缺失 / 登录初始化）",
     "scene_or_version_issue": "光线追踪 / 特定场景关卡 / 官方版本已知问题",
@@ -57,7 +57,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "DXGI_ERROR_DEVICE_REMOVED（GPU 设备移除）",
         "pattern": r"DXGI_ERROR_DEVICE_REMOVED|\b0x0*887a0005\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 40,
         "source_link_key": "ms_dxgi_error_doc",
     },
@@ -66,7 +66,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "GPU Crashed or D3D Device Removed 关键日志",
         "pattern": r"GPU Crashed or D3D Device Removed",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 40,
         "source_link_key": "epic_gpu_crash_guide_en",
     },
@@ -75,16 +75,16 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "DXGI_ERROR_DEVICE_HUNG（GPU 设备挂起）",
         "pattern": r"DXGI_ERROR_DEVICE_HUNG|\b0x0*887a0006\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 36,
         "source_link_key": "ms_dxgi_error_doc",
     },
     {
         "rule_id": "dxgi_device_reset",
         "category": "gpu_crash",
-        "title": "DXGI_ERROR_DEVICE_RESET（设备重置，需排查其他并发应用）",
+        "title": "DXGI_ERROR_DEVICE_RESET（设备重置）",
         "pattern": r"DXGI_ERROR_DEVICE_RESET|\b0x0*887a0007\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 32,
         "source_link_key": "ms_com_dxgi_error_zh",
     },
@@ -93,7 +93,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "DXGI_ERROR_DRIVER_INTERNAL_ERROR（显卡驱动内部错误）",
         "pattern": r"DXGI_ERROR_DRIVER_INTERNAL_ERROR|\b0x0*887a0020\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 32,
         "source_link_key": "ms_dxgi_error_doc",
     },
@@ -102,7 +102,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "LiveKernelEvent 0x141（VIDEO_ENGINE_TIMEOUT_DETECTED 显示引擎超时）",
         "pattern": r"VIDEO_ENGINE_TIMEOUT_DETECTED|\bLiveKernelEvent\b[^\n]{0,120}?\b0*141\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 34,
         "source_link_key": "ms_live_dump_0x141_doc",
     },
@@ -111,7 +111,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "LiveKernelEvent 0x117（VIDEO_TDR_TIMEOUT_DETECTED 显示驱动超时）",
         "pattern": r"VIDEO_TDR_TIMEOUT_DETECTED|\bLiveKernelEvent\b[^\n]{0,120}?\b0*117\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 32,
         "source_link_key": "ms_live_dump_0x117_doc",
     },
@@ -120,7 +120,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "显示器驱动程序停止响应并已恢复（Display 4101 / TDR 恢复）",
         "pattern": r"显示器驱动程序[^\n]{0,80}已停止响应|display driver \S+ stopped responding|已停止响应，并且已恢复|has stopped responding and has recovered",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 30,
         "source_link_key": "ms_live_dump_codes_ref",
     },
@@ -129,7 +129,7 @@ RULES: list[dict[str, Any]] = [
         "category": "gpu_crash",
         "title": "故障涉及显卡内核驱动模块（nvlddmkm / amdkmdag / igdkmd 等）",
         "pattern": r"\b(?:nvlddmkm|amdkmdag|atikmdag|igdkmd64|igdkmdnd64)\.sys\b",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 22,
         "source_link_key": "epic_gpu_crash_guide_en",
     },
@@ -139,7 +139,7 @@ RULES: list[dict[str, Any]] = [
         "category": "cache_corruption",
         "title": "着色器编译失败（Shader compilation failed）",
         "pattern": r"Shader compilation failed|Failed to compile shader|LogShaderCompilers[^\n]{0,80}(?:Error|Fatal)[^\n]{0,100}fail",
-        "evidence_level": EVIDENCE_COMMUNITY,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 34,
         "source_link_key": "game_help_official",
     },
@@ -148,7 +148,7 @@ RULES: list[dict[str, Any]] = [
         "category": "cache_corruption",
         "title": "PSO / 图形管线状态创建失败",
         "pattern": r"CreateGraphicsPipelineState[^\n]{0,120}(?:fail|error)|PSO[^\n]{0,40}(?:creat\w+|compil\w+)[^\n]{0,40}fail|Failed to create[^\n]{0,60}PipelineState|PipelineState[^\n]{0,40}creation failed",
-        "evidence_level": EVIDENCE_COMMUNITY,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 32,
         "source_link_key": "game_help_official",
     },
@@ -157,7 +157,7 @@ RULES: list[dict[str, Any]] = [
         "category": "cache_corruption",
         "title": "资源包读取/校验异常（LogPakFile / LogIoStore 错误锚点）",
         "pattern": r"Log(?:PakFile|IoStore)[^\n]{0,200}(?:corrupt\w*|hash\s+mismatch|signature\s+mismatch|read\s+(?:error|failed)|invalid\s+(?:pak|chunk|data)|CRC\s+mismatch)",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 38,
         "source_link_key": "steam_verify_integrity",
     },
@@ -167,7 +167,7 @@ RULES: list[dict[str, Any]] = [
         "category": "resource_exhaustion",
         "title": "显式内存/显存耗尽错误（Out of memory / E_OUTOFMEMORY）",
         "pattern": r"\bOut of memory\b|\bOutOfMemory\b|\bE_OUTOFMEMORY\b|DXGI_ERROR_OUT_OF_MEMORY|Memory allocation failed|Failed to allocate[^\n]{0,40}memory|内存不足|显存不足",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 40,
         "source_link_key": "epic_gpu_crash_guide_en",
     },
@@ -183,9 +183,9 @@ RULES: list[dict[str, Any]] = [
     {
         "rule_id": "ue_gpucrash_context_marker",
         "category": "gpu_crash",
-        "title": "UE CrashContext 官方分类标记 CrashType=GPUCrash",
+        "title": "UE 崩溃记录包含 CrashType=GPUCrash",
         "pattern": r"$^",  # synthesized from structured CrashType == GPUCrash
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 30,
         "source_link_key": "epic_gpu_crash_guide_en",
     },
@@ -194,7 +194,7 @@ RULES: list[dict[str, Any]] = [
         "category": "resource_exhaustion",
         "title": "UE CrashContext 判定内存溢出（MemoryStats.bIsOOM=1）",
         "pattern": r"$^",  # synthesized from structured MemoryStats.bIsOOM
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 40,
         "source_link_key": "epic_gpu_crash_guide_en",
     },
@@ -213,7 +213,7 @@ RULES: list[dict[str, Any]] = [
         "category": "init_failure",
         "title": "0xC000007B（STATUS_INVALID_IMAGE_FORMAT，常见于运行库位数错配）",
         "pattern": r"\b0x0*c000007b\b|\bc000007b\b|STATUS_INVALID_IMAGE_FORMAT",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 40,
         "source_link_key": "ms_c000007b_diag_blog",
     },
@@ -228,7 +228,7 @@ RULES: list[dict[str, Any]] = [
             r"(?:VCRUNTIME\d+|MSVCP\d+|d3dcompiler_|xinput|xaudio|d3dx)\w*\.dll"
             r"|STATUS_DLL_NOT_FOUND|\b0x0*c0000135\b"
         ),
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 36,
         "source_link_key": "ms_vc_redist_official_doc",
     },
@@ -237,7 +237,7 @@ RULES: list[dict[str, Any]] = [
         "category": "init_failure",
         "title": "映像哈希/校验不匹配（0xC000012F / 0xC0000428 / 0xC0000221）",
         "pattern": r"\b0x0*c000012f\b|\b0x0*c0000428\b|\b0x0*c0000221\b|STATUS_INVALID_IMAGE_NOT_MZ|STATUS_INVALID_IMAGE_HASH|STATUS_IMAGE_CHECKSUM_MISMATCH",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 30,
         "source_link_key": "ms_ntstatus_erref_doc",
     },
@@ -246,9 +246,9 @@ RULES: list[dict[str, Any]] = [
         "category": "init_failure",
         "title": "登录初始化失败 / 登录或初始化异常文本",
         "pattern": r"登录初始化失败|Failed to initialize[^\n]{0,40}(?:login|online|sdk)|(?:login|online)[^\n]{0,30}initialization failed",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 30,
-        "source_link_key": "game_1_5_statement",
+        "source_link_key": None,  # An error does not establish the installed release.
     },
     # --- scene_or_version_issue ---
     {
@@ -259,16 +259,16 @@ RULES: list[dict[str, Any]] = [
             r"(?:RayTracing|PathTracing|光线追踪|光追)[^\n]{0,100}(?:Error|Fatal|Failed|Crash|崩溃|闪退)"
             r"|(?:Error|Fatal|Failed)[^\n]{0,100}(?:RayTracing|PathTracing)"
         ),
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 32,
-        "source_link_key": "game_1_0_patch_notes",
+        "source_link_key": None,  # Match versioned notices separately.
     },
     {
         "rule_id": "application_hang",
         "category": "scene_or_version_issue",
         "title": "Windows 记录到游戏无响应（AppHang）",
         "pattern": r"\bAppHang(?:B1|XProcB1|Transient)?\b|Application Hang 1002",
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 0,  # A symptom, never proof of a scene bug or graphics failure.
         "source_link_key": None,
     },
@@ -282,7 +282,7 @@ RULES: list[dict[str, Any]] = [
             r"|a\s+corrected\s+hardware\s+error\s+has\s+occurred"
             r"|已更正的(?:硬件|计算机检查)错误|已修正的硬件错误"
         ),
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 26,
         "source_link_key": "ms_whea_doc",
     },
@@ -295,7 +295,7 @@ RULES: list[dict[str, Any]] = [
             r"|uncorrectable\s+(?:hardware|machine\s*check)\s+error"
             r"|致命硬件错误|严重硬件错误|无法更正的硬件错误|硬件错误.{0,10}(?:致命|无法恢复)"
         ),
-        "evidence_level": EVIDENCE_OFFICIAL,
+        "evidence_level": EVIDENCE_LOCAL,
         "weight": 40,
         "source_link_key": "ms_whea_doc",
     },
@@ -316,7 +316,7 @@ RULES: list[dict[str, Any]] = [
     {
         "rule_id": "wrong_adapter_software_rendering",
         "category": "system_policy",
-        "title": "画面回退到软件渲染或核显（Microsoft Basic Render Driver / WARP）",
+        "title": "日志出现软件渲染相关标记（Microsoft Basic Render Driver / WARP）",
         "pattern": (
             r"Microsoft\s+Basic\s+Render\s+Driver"
             r"|\bWARP\b[^\n]{0,40}(?:adapter|device|render)"

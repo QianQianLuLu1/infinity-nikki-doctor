@@ -80,14 +80,14 @@ class QualityBudgetTests(unittest.TestCase):
                 report = _report(vram_mb=vram_mb)
                 report["gpu"]["adapters"][0]["name"] = name
                 qb = build_quality_budget(report, _TIER_MAP)
-                self.assertNotEqual("官方确认", qb["gpu_tier_match"]["evidence_level"])
+                self.assertNotEqual("官方资料", qb["gpu_tier_match"]["evidence_level"])
                 rows = {r["item"]: r for r in build_device_card(report, qb, _TIER_MAP)["spec_rows"]}
                 self.assertNotEqual("满足", rows["显卡"]["verdict"])
         for name, vram_mb in (("GTX 1060", 6144), ("RX 580 8GB", None), ("Intel(R) Arc(TM) A380", None)):
             report = _report(vram_mb=vram_mb)
             report["gpu"]["adapters"][0]["name"] = name
             qb = build_quality_budget(report, _TIER_MAP)
-            self.assertEqual("官方确认", qb["gpu_tier_match"]["evidence_level"], name)
+            self.assertEqual("官方资料", qb["gpu_tier_match"]["evidence_level"], name)
             self.assertEqual("balanced", qb["official_tier"])
 
     def test_intermediate_model_does_not_claim_higher_tier_as_confirmed(self) -> None:
@@ -200,7 +200,7 @@ class QualityBudgetTests(unittest.TestCase):
                 "applicable_version": "3.0",
                 "retrieved_at": "2026-12-25T12:00:00+08:00",
                 "origin": "web_snapshot_verified",
-                "evidence_level": "官方确认",
+                "evidence_level": "官方资料",
             },
         }
         budget = build_quality_budget(rep, _TIER_MAP)

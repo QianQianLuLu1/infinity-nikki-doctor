@@ -60,7 +60,7 @@ def render_official_verification(report: dict, lang: str) -> str:
             (tr(lang, "ov.published_at"), source.get("published_at") or "—"),
             (tr(lang, "ov.retrieved_at"), source.get("retrieved_at") or "—"),
             (tr(lang, "ov.applicable_version"), source.get("applicable_version") or "—"),
-            (tr(lang, "ov.evidence_level"), source.get("evidence_level") or tr(lang, "evidence.官方确认")),
+            (tr(lang, "ov.evidence_level"), source.get("evidence_level") or tr(lang, "evidence.官方资料")),
             (tr(lang, "ov.origin"), _origin_text(source, lang)),
         ]))
 

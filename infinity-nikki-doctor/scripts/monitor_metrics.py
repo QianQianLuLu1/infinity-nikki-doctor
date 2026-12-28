@@ -23,6 +23,7 @@ MAX_SAMPLES = 250_000
 MAX_POINTS = 96
 WINDOW_SECONDS = 30
 _PAIRS = {"gpu_fps": ("gpu_pct", "fps"), "gpu_thermal": ("gpu_c", "gpu_mhz"),
+          "gpu_power": ("gpu_w", "fps"), "cpu_power": ("cpu_w", "fps"),
           "cpu_thermal": ("cpu_c", "cpu_mhz")}
 
 

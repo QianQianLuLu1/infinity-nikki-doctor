@@ -424,6 +424,34 @@ display:flex;flex-direction:column;justify-content:flex-end;min-width:0;break-in
 .trace-event{stroke:#ba511a;stroke-width:2;stroke-dasharray:4 3}
 .trace-axis{display:flex;justify-content:space-between;color:#655d6d;font-size:12px}
 .trace-note{margin-top:6px;line-height:1.6}
+.traces .paired-chart svg{height:164px}
+.versions p{margin:10px 0}
+.versions ul{padding-left:20px}
+.versions ul li{display:list-item;border:0;padding:2px 0;background:none}
+.versions .version-table{width:100%;table-layout:fixed;margin-top:16px}
+.version-table th,.version-table td{padding:10px 8px;text-align:left;overflow-wrap:anywhere;white-space:normal}
+.version-table th{width:32%;font-weight:600}
+.version-table thead th{background:#f8eced;color:#724052}
+.version-table tbody tr:nth-child(even){background:#fcf9f8}
+.paired-chart .trace-note{font-size:12px;text-align:center;color:#655d6d}
+.paired-chart figcaption{display:flex;gap:8px 24px;flex-wrap:wrap}
+.paired-chart figcaption strong{display:inline;color:#984457}
+.paired-chart figcaption span+span strong{color:#09675e}
+.paired-chart .series-1 .trace-line{stroke:#984457}
+.paired-chart .series-1 circle{fill:#984457}
+.paired-chart .series-2 .trace-line{stroke:#09675e}
+.paired-chart .series-2 circle{fill:#09675e}
+.share{border:1px solid var(--seam);background:white;border-radius:16px;padding:18px;margin:16px 0}
+.share h2{color:var(--rose)}
+.share p{margin:6px 0 14px}
+.share summary{min-height:44px;padding:10px 0;font-weight:600}
+.share pre{margin:0 0 12px;background:#f8f6f5;color:#342635;font:inherit;line-height:1.7;
+white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;border-radius:8px}
+.copy-summary{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:8px;
+color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px}
+.copy-summary:hover{background:#0d554b}
+.copy-summary:active{transform:translateY(1px)}
+.incidents li{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 @media(max-width:700px){
 .traces,.rounds,.source-review{padding:12px 14px}
 .trace-grid-box{grid-template-columns:minmax(0,1fr)}
@@ -432,7 +460,7 @@ display:flex;flex-direction:column;justify-content:flex-end;min-width:0;break-in
 .rounds li b{grid-column:2}
 }
 @media print{
-.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit{display:none}
+.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share{display:none}
 body{background:white}
 .wrap{padding:0}
 .finding,.plan-group{padding:8px;border:0;box-shadow:none;background:white}
@@ -515,7 +543,7 @@ JS = r"""
 
   buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
-  scope.querySelectorAll('.copy-phrase').forEach(button => {
+  scope.querySelectorAll('.copy-phrase,.copy-summary').forEach(button => {
     button.hidden = false;
     const label = button.querySelector('span');
     const original = label.textContent;

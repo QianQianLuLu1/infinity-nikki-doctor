@@ -30,7 +30,7 @@ _WARNINGS = {
     "frame_type": ("记录未标明帧类型，CPU 帧间隔不代表实际显示帧。", "Unknown frame type. CPU intervals do not measure display cadence."),
     "unavailable": ("未获得有效样本，请检查系统计数器能否读取。", "No valid samples. Check counter availability."),
 }
-_ORDER = ("fps", "frame_ms", "gpu_busy_ms", "gpu_pct", "engine_pct", "gpu_c", "hotspot_c", "gpu_mhz", "gpu_w", "vram_mb",
+_ORDER = ("game_ping_ms", "fps", "frame_ms", "gpu_busy_ms", "gpu_pct", "engine_pct", "gpu_c", "hotspot_c", "gpu_mhz", "gpu_w", "vram_mb",
           "cpu_pct", "cpu_c", "cpu_mhz", "cpu_w", "available_mb", "ram_mb", "pages_sec", "pagefile_pct", "disk_queue")
 
 
@@ -96,6 +96,8 @@ def _figure(row, duration, offset):
     if not points or not _num(duration):
         return '<figure>' + caption + '</figure>'
     low, high = min(v for _, v in points), max(v for _, v in points)
+    if unit == "FPS" or label in COUNTERS["game_ping_ms"][:2]:
+        low = 0
 
     def x_pos(x):
         return 4 + 472 * max(0, min(x, duration)) / max(.0001, duration)
@@ -118,9 +120,77 @@ def _figure(row, duration, offset):
     return f'<figure>{caption}{chart}{axis}</figure>'
 
 
+def _timing_text(pair, en):
+    count = pair["count"]
+    yield (f"{count} matched readings · " if en else f"共 {count} 组同步读数 · ") + (
+        ("Separate sources, within 0.5 s" if en else "不同来源，时间差不超过 0.5 秒") if pair["cross_file"]
+        else ("Same timestamps" if en else "同一时刻"))
+    if pair.get("incident_at") and pair.get("offset") is not None:
+        yield (f'{pair["used"]} pairs fall in the window through the incident. Peaks may occur outside it.'
+               if en else f'故障前及当时的有效窗口内有 {pair["used"]} 组读数。整段峰值可能出现在其他时刻。')
+    if pair["displayed"]:
+        yield ("Displayed FPS in one-second bins." if en else "按秒计算实际显示帧率。")
+    if pair.get("note"):
+        yield pair["note"]
+        yield pair["observation"]
+    else:
+        yield ("Not enough readings in the relevant time window." if en else "有效时段内读数不足，仅作参考。")
+    if pair.get("offset") is not None:
+        yield (f'Incident at {pair["offset"]:g} s' if en else f'故障时间在第 {pair["offset"]:g} 秒')
+
+
+def _paired_chart(pair, en):
+    rows = [(t, p, f) for t, p, f in pair["points"] if all(_num(v) for v in (t, p, f))]
+    if not rows:
+        return ""
+    start, end = rows[0][0], rows[-1][0]
+    def x(t):
+        return 4 + 472 * (t-start)/(end-start) if end > start else 240
+    lines, labels = [], []
+    for k, label, unit, extreme in ((1, "Game ping" if en else "游戏延迟", "ms", max),
+                                     (2, "Frame rate" if en else "帧率", "FPS", min)):
+        lo, hi = min(r[k] for r in rows), max(r[k] for r in rows)
+        floor = 60 if k == 1 else 135
+        def y(v):
+            # A narrow FPS range should look steady even beside a large ping spike.
+            return floor - (50 * v / hi if hi else 0)
+        points = " ".join(f'{x(r[0]):.2f},{y(r[k]):.2f}' for r in rows)
+        t = extreme(rows, key=lambda r: r[k])[0]
+        v = extreme(lo, hi)
+        cap = "Peak at" if en else "最高值出现在"
+        if k == 2:
+            cap = "Low at" if en else "最低值出现在"
+        bounds = f"{lo:g}–{hi:g}" if lo != hi else f"{hi:g}"
+        detail = f" · {cap} {t:g} s" if lo != hi else ""
+        labels.append(f'<span><strong>{label}</strong> {bounds} {unit}{detail}</span>')
+        lines.append(f'<g class="series-{k}"><polyline class="trace-line" points="{points}"/>'
+                     f'<circle cx="{x(t):.2f}" cy="{y(v):.2f}" r="3.6"><title>{label} {v:g} {unit} · {t:g} s</title></circle></g>')
+    if _num(pair.get("offset")):
+        mark = x(pair["offset"])
+        lines.append(f'<path class="trace-event" d="M{mark:.2f} 1V145"/>')
+    title = "In-game ping and FPS" if en else "游戏延迟与帧率"
+    scale = "Both scales start at zero" if en else "两条纵轴均从 0 起"
+    notes = "".join(f"<p>{esc(text)}</p>" for text in _timing_text(pair, en))
+    return (f'<article class="paired-chart"><h3>{title}</h3>{notes}<figure>'
+            + '<figcaption>' + "".join(labels) + '</figcaption>'
+            + f'<svg role="img" aria-label="{title}" viewBox="0 0 480 145" preserveAspectRatio="none">'
+            + '<path class="trace-grid" d="M4 10H476M4 60H476M4 85H476M4 135H476"/>'
+            + "".join(lines) + '</svg>'
+            + f'<div class="trace-axis"><span>{start:g} s</span><span>{(start+end)/2:g} s</span><span>{end:g} s</span></div>'
+            + f'<div class="trace-note">{scale}</div></figure></article>')
+
+
 def render_monitoring(report, lang, *, professional=False):
     en = lang == "en"
     content = []
+    pair = report.get("analysis", {}).get("scope", {}).get("game_timing")
+    if pair:
+        content.append(_paired_chart(pair, en))
+    laptop = report.get("analysis", {}).get("scope", {}).get("laptop")
+    if laptop:
+        heading = "Laptop checks" if en else "笔记本专项检查"
+        notes = "".join(f'<p>{esc(line)}</p>' for line in laptop)
+        content.append(f'<article class="laptop"><h3>{heading}</h3>{notes}</article>')
     for title, desc, series, notes, duration, offset in monitor_sections(report, lang):
         figures = [_figure(row, duration, offset) for row in series]
         visible = len(figures) if professional else 4
@@ -135,12 +205,21 @@ def render_monitoring(report, lang, *, professional=False):
         return ""
     heading = "Performance over time" if en else "运行趋势"
     legend = ""
-    if any(_num(x) for x in report.get("analysis", {}).get("scope", {}).get("trace_offsets", [])):
+    if _num((pair or {}).get("offset")) or any(_num(x) for x in report.get("analysis", {}).get("scope", {}).get("trace_offsets", [])):
         legend = '<span class="trace-legend">' + ("Incident" if en else "故障时刻") + "</span>"
     return f'<div class="traces"><h2>{heading}{legend}</h2>' + "".join(content) + "</div>"
 
 
 def monitor_markdown(report, lang):
+    pair = report.get("analysis", {}).get("scope", {}).get("game_timing")
+    if pair:
+        yield from ("", "### In-game ping and FPS" if lang == "en" else "### 游戏延迟与帧率", "")
+        yield from _timing_text(pair, lang == "en")
+    laptop = report.get("analysis", {}).get("scope", {}).get("laptop")
+    if laptop:
+        yield from ("", "### Laptop checks" if lang == "en" else "### 笔记本专项检查", "")
+        for line in laptop:
+            yield "- " + line
     for title, subtitle, series, notes, _, _ in monitor_sections(report, lang):
         yield from ("", "### " + title, "", subtitle, "")
         for name, summary, _, _ in series:

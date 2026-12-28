@@ -18,7 +18,7 @@ CANONICAL_DIMENSIONS = (
 )
 _FALLBACK_DIMENSION_LABELS = {
     "gpu_crash": "GPU 崩溃",
-    "cache_corruption": "缓存损坏",
+    "cache_corruption": "着色器、管线或资源读取异常",
     "resource_exhaustion": "资源耗尽",
     "init_failure": "初始化失败",
     "scene_or_version_issue": "场景或版本问题",
@@ -26,7 +26,7 @@ _FALLBACK_DIMENSION_LABELS = {
     "environment": "环境配置",
 }
 KIND_BY_CONFIDENCE = {"high": "hi", "medium": "mid", "low": "low"}
-KIND_BY_EVIDENCE_LEVEL = {"官方确认": "hi", "社区高频": "mid", "技术推断": "low"}
+KIND_BY_EVIDENCE_LEVEL = {"官方资料": "hi", "本机证据": "mid", "技术推断": "low"}
 KIND_BY_LEVEL = {"high": "hi", "medium": "mid", "low": "low", "none": "none"}
 
 

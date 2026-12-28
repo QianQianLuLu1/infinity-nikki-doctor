@@ -6,15 +6,17 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS, stutter, sign-in failures, disconnections and high latency. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
-**This guide covers the v0.8.0 source and local builds.** [Build a ZIP from source](CONTRIBUTING.md) or check [GitHub Releases](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases) for published versions.
+**This guide covers the v0.9.0 source and local builds.** [Build a ZIP from source](CONTRIBUTING.md) or check [GitHub Releases](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases) for published versions.
 
-[Changes in v0.8.0](CHANGELOG.md) · [38 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
+[Changes in v0.9.0](CHANGELOG.md) · [44 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
+
+**Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and copy your answers back to chat. It runs without Python, collects no device data and sends nothing.
 
 ## Get started
 
 Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library and installs nothing. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
 
-1. This version adds connection checks, sensor readings, case references and backup verification. After building, choose `infinity-nikki-doctor-0.8.0.zip` in `dist`. Platforms that require bilingual metadata can use the separate `-marketplace.zip` build. Both packages include the same diagnostic tools.
+1. After building, choose `infinity-nikki-doctor-0.9.0.zip` in `dist`. Platforms that require bilingual metadata can use the separate `-marketplace.zip` build. Both packages include the same diagnostic tools.
 2. Import the ZIP if your assistant supports it. For manual installation, extract the entire `infinity-nikki-doctor` folder into your assistant’s Skills directory. You should see [SKILL.md](infinity-nikki-doctor/SKILL.md), `scripts`, `assets`, and `references` directly inside that folder.
 3. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
 
@@ -32,13 +34,13 @@ Get-Content -LiteralPath '.\SHA256SUMS.txt'
 Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
 ```
 
-**Check the v0.8.0 runtime.** After extracting v0.8.0, run this command from the `infinity-nikki-doctor` folder. Keep the interpreter path private.
+The assistant reuses a working interpreter automatically. To check the runtime yourself, run the following from the extracted `infinity-nikki-doctor` folder. If Python is missing, follow the optional installation instructions and retry, or continue in chat.
 
 ```powershell
-& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1" -Player -Language en
 ```
 
-Use local scripts in `local` mode. In `conversation` mode or if execution is blocked, continue troubleshooting in chat and keep your security policy unchanged. In the examples below, substitute `& "full path to the interpreter"` for `python` if needed.
+Omit `-Player` to see JSON. Keep the interpreter path private. Use local scripts in `local` mode. In `conversation` mode or if execution is blocked, continue troubleshooting in chat and keep your security policy unchanged. In the examples below, substitute `& "full path to the interpreter"` for `python` if needed.
 
 </details>
 
@@ -46,12 +48,18 @@ Use local scripts in `local` mode. In `conversation` mode or if execution is blo
 
 | Goal | Example |
 | --- | --- |
+| Select an incident | “I crashed several times yesterday. Let me [choose the incident](evidence/quality-review/incidents.html).” |
+| Diagnose lag | “Compare [in-game ping and FPS](evidence/quality-review/ping-fps-en.html) from these readings.” One screenshot alone cannot show a trend. |
+| Check a laptop | “Check the [power source, energy saver and GPU](evidence/quality-review/notebook.html). I have temperature and power readings.” Settings stay under your control. |
+| Compare versions | “Use only [these two saved summaries](evidence/quality-review/versions.html) from before and after the update.” No local probes run. |
+| Ask for help | “Prepare a short post for other players.” [Preview and copy](evidence/quality-review/share.html) the shorter community version by default. Expand the support version for timestamps, versions and checks. Neither version is sent automatically. |
 | Investigate a freeze | “The game stopped responding in the wardrobe for five minutes, then recovered. What did Windows record?” |
 | Analyze stutter | “I can still move around my home, but the frame rate drops from 60 to 40 FPS. I have HWiNFO and PresentMon logs.” |
 | Choose graphics settings | “I play at 2560×1440. Which settings should I try first to keep outfit details while aiming for 60 FPS?” |
 | Check shader caches | “How much space does my DirectX shader cache use? Just show me the size and file count.” |
 | Review a disconnect | “I was sent back to the sign-in screen on the global server. Check my local records first.” |
 | Compare readings | “Can you match my sensor export with the frame intervals?” [See two overlapping traces](evidence/quality-review/overlap-en.html). |
+| Review my history | “Which changes did I try in this scene? Use the two summaries I selected.” [View a simulated history](evidence/quality-review/cases.html). |
 | Compare retests | “Use the summary I selected. After turning off the overlay, I tried the same teleport three times in 30 minutes without a crash. What changed?” |
 
 The HTML report opens in **Summary**, with the likely cause, supporting evidence, open questions, and next steps. Switch to **Technical** to see the timeline, error codes, hardware details, and log excerpts. For an offline preview, choose a file from the [sample index](evidence/quality-review/README.md) or open the [English sample](evidence/quality-review/english.html). Click **Download raw file** on GitHub, then open the HTML file in your browser. All diagnostic inputs are simulated. The step cards include visual guides, conditions, verification and recovery instructions.
@@ -78,13 +86,17 @@ The initial diagnosis is read-only. Timed sampling and cache cleanup stay off. Y
 
 ## Privacy and follow-up
 
-Diagnostics default to offline. Reports always work offline. Only a separately approved website check makes a connection from your device. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official game notices, vendor releases and public community reports online. It labels them separately and checks dates and versions. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
+Diagnostics default to offline. Reports always work offline. Only a separately approved website check makes a connection from your device. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official documentation online. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
 
 To compare sessions, ask to save a redacted JSON summary for that run. This is optional and off by default. The summary includes selected device details, readings, timestamps, and test results. It excludes raw logs, images, paths, and approvals. Select that file explicitly next time. A short test without another crash tells you how long the game ran successfully. It can’t establish a permanent fix. For the same problem, a summary keeps the baseline and up to nine recent retests. Older v1 summaries remain readable. See the [multi-round example](evidence/quality-review/retests.html).
 
-### References and personal cases
+### How Nikki Doctor weighs evidence
 
-The bundle includes five vendor entries, four game notices and seven public Steam discussions. Each includes a source date and a review date. The assistant checks official sources as needed for new versions and references older than 30 days. Vendor notices and player anecdotes cannot establish what caused a crash. Select up to eight redacted summaries with `--case-summary` for historical context. These records stay separate from the current retest. No folder scanning, automatic collection or uploads.
+- **Official sources** include [game notices](evidence/quality-review/maintenance.html), [driver release notes](evidence/quality-review/driver.html) and documentation from Microsoft and Epic. The assistant checks the version, device and conditions, and looks up new releases or information last reviewed over 30 days ago as needed.
+- **Local evidence** includes errors, measurements and your own retests. A large cache or a running recording app alone cannot explain a crash. Select up to eight redacted summaries with `--case-summary` to review your [previous results](evidence/quality-review/cases.html). These stay separate from the current retest. No folder scanning, automatic collection or uploads.
+- **Technical inference** explains what still needs testing. Nikki Doctor prioritizes applicable official guidance. If no such guidance applies and evidence points to a possible cause, it may suggest one low-risk, reversible test. It explains the goal, risks, how to undo the change and what to watch for. If evidence is missing, it explains what to check next.
+
+The assistant does not search for or cite player posts. If you ask about a workaround you saw online, it checks official guidance and your own records, describes the risks and gaps, and keeps the workaround out of your repair plan.
 
 ## Run directly in PowerShell
 
@@ -139,7 +151,7 @@ By default, the script writes redacted Markdown to standard output (the terminal
 
 If you know when the incident happened, include the time and UTC offset with `--incident-at`. Run `python -B .\scripts\run_diagnosis.py --help` for more options.
 
-### Check local events, reference a case or verify a backup
+### Check local events, review your history or verify a backup
 
 Choose the relevant command and supply the actual date, region and file paths. The backup check reads the manifest and checks file integrity without issuing a restore token. For targeted previews and cleanup, keep the same `--targets` on both commands. See the [cache guide](infinity-nikki-doctor/scripts/clean_README.md).
 
@@ -147,6 +159,15 @@ Choose the relevant command and supply the actual date, region and file paths. T
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom disconnect --region global --incident-at "2026-12-25T20:31:00+08:00"
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom performance --scenario world --case-summary "$HOME\case.json"
 python -X utf8 -B .\scripts\clean_cache.py verify --manifest "D:\NikkiBackup\example\manifest.json"
+```
+
+### Compare two saved summaries or review ping and FPS
+
+Specify the older summary first. A readings table can use `at,game_ping_ms,fps` with a date, time and UTC offset in `at`. See the [example table and alignment rules](infinity-nikki-doctor/references/performance.md).
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --lang en --compare-summaries "$HOME\nikki-before.json" "$HOME\nikki-after.json" --format html --output "$HOME\nikki-versions.html"
+python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom high_latency --monitor-file "$HOME\ping-fps.csv" --format html --output "$HOME\nikki-ping.html"
 ```
 
 ## Contribute

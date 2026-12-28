@@ -21,7 +21,7 @@ from scripts import run_diagnosis as diag
 from scripts.actions_approval import approve_plan, record_cache_result, record_result, start_next
 from scripts.report_decision import cache_delivery, network_delivery, prepare_delivery, result_delivery
 from scripts.quality_advice import quality_delivery
-from scripts.diagnosis_summary import build_summary
+from scripts.diagnosis_summary import build_summary, compare_saved
 from scripts.report_html_report import render_html_report
 from scripts.report_redact import Redactor
 
@@ -60,7 +60,12 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
     names = []
     events = []
     net = []
-    if case in ("maintenance", "disconnect", "latency-en"):
+    if case == "notebook":
+        blocks["computer_system"].update(PCSystemType=2, Model="SyntheticLaptop")
+        blocks["gpus"][0]["Name"] = "NVIDIA GeForce RTX 4060 Laptop GPU"
+        blocks["portable_power"] = {"supply": "NotPresent", "battery": "Discharging", "saving": "On"}
+        args += ["--symptom", "performance", "--scenario", "home", "--target-fps", "60"]
+    elif case in ("maintenance", "disconnect", "latency-en"):
         symptom = {"maintenance": "login_fail", "disconnect": "disconnect", "latency-en": "high_latency"}[case]
         args += ["--symptom", symptom, "--region", "cn" if case == "maintenance" else "global",
                  "--incident-at", "2026-11-27T02:00:00+08:00" if case == "maintenance" else "2026-12-25T20:31:00+08:00"]
@@ -145,6 +150,19 @@ def examples():
     yield "english", diagnose("P3", "en")
     yield "monitor", diagnose("monitor")
     yield "wardrobe", diagnose("wardrobe")
+    yield "share", prepare_delivery(gpu, test={"game_version": "3.0", "scenario": "teleport", "runs": 2,
+        "minutes": 25, "outcome": "recurred", "changes": ["overlay_off"]}, capabilities={})
+    yield "notebook", prepare_delivery(diagnose("notebook"), monitor_samples=[
+        {"source": "other", "at": f"2026-12-25T20:30:{2*i:02}+08:00", "readings": {
+            "gpu_c": 65+i, "gpu_mhz": 2100-i*26, "gpu_w": 92-i*2, "fps": 60-i}}
+        for i in range(20)])
+    for name, lang in (("ping-fps", "zh-CN"), ("ping-fps-en", "en")):
+        source = diagnose("latency-en", lang)
+        yield name, prepare_delivery(source, monitor_samples=[
+            {"source": "game", "at": f"2026-12-25T20:{30+i//15}:{30+2*i if i<15 else 2*i-30:02}+08:00",
+             "readings": {"game_ping_ms": 36+(i*5)%9+(103 if 9 <= i <= 16 else 0),
+                          "fps": (39 if name.endswith("-en") and 9 <= i <= 16 else 60)-(i%3)}}
+            for i in range(25)])
     with tempfile.TemporaryDirectory() as folder:
         csv = Path(folder) / "simulated.csv"
         csv.write_text("elapsed_s,fps,gpu_pct,gpu_c,vram_mb,cpu_pct,gpu_w\n" +
@@ -253,17 +271,36 @@ def examples():
         "next_step": "请在原场景观察一次并记下时间。未批准的检查不会执行。"})
 
 
+def reader_examples():
+    yield "incidents", diagnose("P1", extra_args=("--choose-incident",))
+    records = []
+    for day, version, fps, vram in ((24, "2.9", 60, 7200), (25, "3.0", 45, 9100)):
+        base = diagnose("cases", extra_args=("--target-fps", "60", "--resolution", "2560x1440"))
+        snap = prepare_delivery(dict(base, generated_at_utc=f"2026-12-{day}T13:00:00Z",
+                                     cpu={"name": "AMD Ryzen 5 5600"}),
+                                test={"scenario": "world", "game_version": version, "minutes": 20,
+                                      "runs": 1, "same_scene": True, "outcome": "recurred",
+                                      "test_at": f"2026-12-{day}T12:30:00Z"})
+        row = build_summary(snap)
+        row["performance"].update(display_fps=fps, low_1=fps-12, vram_mb=vram)
+        records.append(row)
+    yield "versions", compare_saved(*records)
+
+
 @patch.object(diag, "datetime", SampleClock)
 @patch("scripts.quality_advice.datetime", SampleClock)
 @patch("scripts.report_decision.datetime", SampleClock)
 @patch("scripts.report_html_report._dt", SimpleNamespace(datetime=SampleClock, timezone=timezone))
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for name, report in examples():
+    for name, report in (*examples(), *reader_examples()):
         report["sample_note"] = ("Simulated example · No real changes made" if report["lang"] == "en"
                                  else "演示样例 · 模拟数据，未对真实设备执行操作")
         html = render_html_report(report)
         (OUTPUT / f"{name}.html").write_text(html, encoding="utf-8", newline="\n")
+        if "repair_plan" not in report:
+            print(name, report["comparison"]["versions"]["summary"])
+            continue
         plan = report["repair_plan"]
         print(name, report["analysis"]["cause"], [(i["code"], i["id"], i["status"]) for i in plan["agent"] + plan["manual"]])
 

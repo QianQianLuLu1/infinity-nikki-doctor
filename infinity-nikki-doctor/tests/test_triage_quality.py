@@ -86,6 +86,18 @@ class TestSymptomRouting(unittest.TestCase):
 
 
 class TestCandidateGates(unittest.TestCase):
+    def test_running_overlay_and_large_cache_are_context_only(self):
+        snap = {"processes": {"items": [{"category": "RTSS", "feature": "overlay", "state": "running"}]},
+                "shader_caches": [{"exists": True, "file_count": 100, "total_gb": 20}]}
+        for branch in ("crash_in_play", "launch_fail", "crash_on_exit", "performance"):
+            with self.subTest(branch=branch):
+                triage, actions = _run(snap, branch)
+                self.assertTrue(triage["evidence_flags"]["overlay_running"])
+                self.assertIsNone(triage["leading_hypothesis"])
+                self.assertFalse(any(h["matched_evidence"] for h in triage["hypotheses"]))
+                self.assertEqual([], triage["actions_planned"])
+                self.assertFalse(actions)
+
     def test_no_action_for_empty_evidence_in_each_branch(self):
         for branch in BRANCH_KEYS:
             with self.subTest(branch=branch):

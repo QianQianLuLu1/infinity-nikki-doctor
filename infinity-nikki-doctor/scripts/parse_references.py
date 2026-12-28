@@ -5,14 +5,13 @@ import re
 from datetime import date, timedelta
 
 from scripts.parse_driver_versions import matches
-from scripts.parse_official_snapshot import extract_https_host, _valid_date_str, _retrieved_time, _version_number
+from scripts.parse_official_snapshot import publication_host, _valid_date_str, _retrieved_time, _version_number
 
 
 _VENDOR = {"nvidia.com": "NVIDIA", "nvidia.cn": "NVIDIA", "amd.com": "AMD",
            "intel.com": "Intel", "intel.cn": "Intel", "learn.microsoft.com": "Microsoft",
            "support.microsoft.com": "Microsoft", "dev.epicgames.com": "Epic", "issues.unrealengine.com": "Epic"}
-_COMMUNITY = ("bilibili.com", "reddit.com", "tieba.baidu.com", "steamcommunity.com",
-              "nga.cn", "ngabbs.com", "taptap.cn", "xiaoheihe.cn")
+_SOURCE_LIMIT = 24
 _INTERESTS = {
     "login_fail": {"network"}, "disconnect": {"network"}, "high_latency": {"network"},
     "launch_fail": {"graphics", "runtime", "overlay"}, "update_fail": {"network", "loading"},
@@ -23,21 +22,29 @@ _INTERESTS = {
 }
 
 
-def _domain(host, suffix):
-    return host == suffix or host.endswith("." + suffix)
+def vendor_publisher(url):
+    """An allowed domain may also host public forums and player-authored Q&A."""
+    host = publication_host(url)
+    if not host or any(char in url for char in "?#"):
+        return None
+    return next((label for suffix, label in _VENDOR.items()
+                 if host == suffix or host.endswith("." + suffix)), None)
+
+
+def reviewed_vendor_sources(rows):
+    """Re-check pre-upgrade normalized citations before displaying or reusing them."""
+    if not isinstance(rows, list):
+        return []
+    return [row for row in rows[:_SOURCE_LIMIT]
+            if isinstance(row, dict) and row.get("kind") == "vendor"
+            and row.get("publisher") and vendor_publisher(row.get("url")) == row["publisher"]]
 
 
 def _normal(row, checked, observed, adapter):
     kind, url, title = row.get("kind"), row.get("url"), row.get("title")
-    host = extract_https_host(url)
-    if (not host or any(char in url for char in "?#") or not isinstance(title, str)
+    vendor = vendor_publisher(url)
+    if (kind != "vendor" or not vendor or not isinstance(title, str)
             or not 1 <= len(title.strip()) <= 160 or re.search(r"[\x00-\x1f<>\x60\\]|https?://", title, re.I)):
-        return
-    vendor = next((label for suffix, label in _VENDOR.items() if _domain(host, suffix)), None)
-    if kind == "vendor":
-        if not vendor:
-            return
-    elif kind != "community" or not any(_domain(host, s) for s in _COMMUNITY):
         return
     retrieved = _retrieved_time(row.get("retrieved_at"))
     if (not retrieved or not re.search(r"(?:Z|[+-]\d{2}:\d{2})$", row["retrieved_at"])
@@ -62,7 +69,7 @@ def _normal(row, checked, observed, adapter):
     elif ((not game and not driver) or (game and not observed) or (driver and matches(adapter.get("vendor"), driver, adapter.get("driver_version")) is None)
           or (vendor in ("Intel", "NVIDIA", "AMD") and (not driver or adapter.get("vendor") != vendor))):
         state = "unconfirmed"
-    return {"kind": kind, "publisher": vendor or host, "title": title.strip(), "url": url, "topic": row["topic"],
+    return {"kind": kind, "publisher": vendor, "title": title.strip(), "url": url, "topic": row["topic"],
             "state": state, "game_version": game, "driver_version": driver,
             "published_at": published, "retrieved_at": retrieved.isoformat()}
 
@@ -77,7 +84,7 @@ def review_references(snapshot, official, *, branch, game_version=None, adapter=
     wanted = _INTERESTS.get(branch, {"graphics", "overlay", "performance"}) | {"system"}
     sources, seen = [], set()
     raw = data.get("reference_sources")
-    for item in raw[:24] if online and isinstance(raw, list) else []:
+    for item in raw[:_SOURCE_LIMIT] if online and isinstance(raw, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("topic"), str) or item["topic"] not in wanted:
             continue
         clean = _normal(item, checked, observed, adapter or {})

@@ -19,6 +19,73 @@ from scripts.parse_analysis import signal_label
 MAX_ATTACHMENT_MB = 20
 
 
+def share_summaries(report, lang="zh-CN"):
+    """Project this round onto fixed labels. Never clip a ticket, log or free-form note."""
+    from scripts.diagnosis_summary import build_summary, CHANGES, CHECKS, OUTCOMES
+    from scripts.scene_guidance import SCENES
+    from scripts.triage_symptom_branches import branch_label
+    from scripts.validate import ValidationError
+
+    try:
+        row = build_summary(dict(report, prior_rounds=[]))
+    except (ValidationError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+    en = lang == "en"
+    def t(zh, english):
+        return english if en else zh
+
+    test, device = row["test"], row["device"]
+    missing = t("未记录", "Not recorded")
+    def field(zh, english, value):
+        return t(zh, english) + "  " + (value or missing)
+
+    symptom = branch_label(row["branch"], en)
+    if row["system_stop"]:
+        symptom = t("电脑异常，请先暂停复测", "System instability. Pause tests first.")
+    equipment = [device["cpu"], device["gpu"]]
+    if device["ram_gb"]:
+        equipment.append(f'{device["ram_gb"]:g} GB RAM')
+    steps = [CHANGES[k][int(en)] for k in test["changes"]]
+    outcome = OUTCOMES[test["outcome"]][int(en)]
+    toggle = _d(_d(report.get("triage")).get("answers")).get("rt_toggle")
+    if toggle in ("fixed", "still") and not steps and test["outcome"] == "not_tested":
+        steps.append(CHANGES["rt_off"][int(en)])
+        outcome = OUTCOMES["no_recurrence" if toggle == "fixed" else "recurred"][int(en)]
+    lines = [t("《无限暖暖》PC 端求助", "Infinity Nikki PC · Help request"),
+             field("现象", "Symptom", symptom), field("场景", "Scene", SCENES[test["scenario"]][int(en)]),
+             field("配置", "Hardware", " · ".join(filter(None, equipment))),
+             field("错误", "Errors", ", ".join(signal_label(key, lang) for key in row["signals"][:3])),
+             field("已尝试", "Tried", ", ".join(steps)), field("结果", "Outcome", outcome)]
+    # Only structured, current-round readings and known check labels can leave
+    # the report. Free-form notes and support ticket drafts are not share inputs.
+    checks = _completed_checks(dict(report, lang=lang))
+    checks.extend(CHECKS[k][int(en)] for k in row["checks"])
+    extra = [field("故障时间", "Incident time", row["incident_at"]),
+             field("游戏版本", "Game version", test["game_version"]),
+             field("驱动版本", "Driver", device["driver_version"]),
+             field("Windows 版本号", "Windows build", device["os_build"]),
+             field("已完成检查", "Completed checks", (", " if en else "、").join(checks))]
+    if not row["system_stop"]:
+        perf = row["performance"]
+        timing = [f'{perf[key]:g} {unit}' for key, unit in (
+            ("game_ping_ms", t("ms 游戏延迟", "ms in-game ping")),
+            ("sample_fps", t("FPS 采样帧率", "sampled FPS")),
+            ("display_fps", t("FPS 显示帧率", "displayed FPS"))) if key in perf]
+        if timing:
+            extra.append(field("监测均值", "Measured averages", " · ".join(timing)))
+        monitor = row["monitor"]
+        if monitor:
+            from scripts.player_context import metric_label
+            extra.append(field("单次读数", "Single reading", " · ".join(
+                metric_label(k, v, en) for k, v in monitor["readings"].items())))
+    if test["minutes"] or test["runs"]:
+        extra.append(field("复测时长与次数", "Duration and runs", " · ".join(filter(None, (
+            f'{test["minutes"]} min' if test["minutes"] else "",
+            str(test["runs"]) + t(" 次", " runs") if test["runs"] else "")))))
+    extra.append(t("复现步骤　[请补充当时的操作]", "Steps to reproduce  [please fill in]"))
+    return {"community": "\n".join(lines), "support": "\n".join(lines + extra)}
+
+
 def _d(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 

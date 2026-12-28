@@ -104,7 +104,7 @@ class TestCliAndRedlines(unittest.TestCase):
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
         return subprocess.run(
-            [sys.executable, "-B", str(ENTRY), *extra_args],
+            [sys.executable, "-B", str(SKILL_ROOT / "tests" / "fixture_cli.py"), *extra_args],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -215,7 +215,9 @@ class TestCliAndRedlines(unittest.TestCase):
         self.assertEqual(payload["schema_version"], "m2.v1")
         self.assertEqual(payload["mode"], "M2_READ_ONLY")
         self.assertTrue(payload["redaction"]["applied"])
-        self.assertEqual(len(payload["top_reasons"]), 3)
+        self.assertLessEqual(len(payload["top_reasons"]), 3)
+        self.assertFalse(any(row["is_fallback_assumption"] for row in payload["top_reasons"]))
+        self.assertNotIn("public", payload["knowledge"])
         self.assertEqual(len(payload["crash_classification"]["dimensions"]), 6)
         self.assertGreaterEqual(len(payload["guide_cards"]), 5)
         self.assertTrue(payload["write_policy"]["default_zero_write"])
@@ -453,7 +455,7 @@ class TestCliAndRedlines(unittest.TestCase):
             env["PYTHONIOENCODING"] = "utf-8"
 
             proc = subprocess.run(
-                [sys.executable, "-B", str(copy_dir / "scripts" / "run_diagnosis.py")],
+                [sys.executable, "-B", str(copy_dir / "tests" / "fixture_cli.py")],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -463,7 +465,7 @@ class TestCliAndRedlines(unittest.TestCase):
                 env=env,
             )
             self.assertEqual(proc.returncode, 0, msg=proc.stderr)
-            self.assertIn("Top-3 可能原因", proc.stdout)
+            self.assertIn("可能原因", proc.stdout)
             self.assertIn("通用着色器缓存只读清单", proc.stdout)
 
             after = snapshot_hashes(copy_dir)

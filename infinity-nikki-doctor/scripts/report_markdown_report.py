@@ -58,8 +58,8 @@ def _h3(key: str, report: dict, index: int, title: str) -> str:
 
 
 _LEVEL_DISPLAY = {
-    "官方确认": "【官方确认】",
-    "社区高频": "【社区高频】",
+    "官方资料": "【官方资料】",
+    "本机证据": "【本机证据】",
     "技术推断": "【技术推断】",
 }
 
@@ -290,7 +290,7 @@ def _source_ref_lines_md(source: dict, lang: str) -> list[str]:
     out.append(f"- **{tr(lang, 'ov.retrieved_at')}**：{_cell(source.get('retrieved_at') or '本次未联网检索（内置基线不伪造检索时间）')}")
     out.append(f"- **{tr(lang, 'ov.applicable_version')}**：{_cell(source.get('applicable_version') or '请核对链接页面标注版本')}")
     out.append(f"- **{tr(lang, 'ov.origin')}**：{_cell(origin_txt)}")
-    out.append(f"- **{tr(lang, 'ov.evidence_level')}**：{_cell(source.get('evidence_level') or '官方确认')}")
+    out.append(f"- **{tr(lang, 'ov.evidence_level')}**：{_cell(source.get('evidence_level') or '官方资料')}")
     return out
 
 
@@ -465,7 +465,7 @@ def _md_official_verification(report: dict, lang: str) -> list[str]:
     if sources:
         lines.append("### 来源链接索引表（公告 / 已知问题 / 客服口径）" if zh else "### Source link index (announcements / known issues / CS)")
         lines.append("")
-        lines.append("| 类型 | 标题 | 来源链接（纯文本） | 发布日期 | 检索时间 | 适用版本 | 证据等级 | 获取方式 |")
+        lines.append("| 类型 | 标题 | 来源链接（纯文本） | 发布日期 | 检索时间 | 适用版本 | 依据来源 | 获取方式 |")
         lines.append("|---|---|---|---|---|---|---|---|")
         for s in sources:
             access = "全文" if s.get("content_access") == "full_text" else "摘要片段（仅作线索）"
@@ -647,7 +647,7 @@ def _md_support(report: dict, lang: str) -> list[str]:
 
 def _md_decision(report: dict, lang: str) -> list[str]:
     from scripts.report_telemetry import monitor_markdown
-    from scripts.report_context import reference_lines, knowledge_sections
+    from scripts.report_context import reference_lines, knowledge_sections, version_markdown
     assessment, plan = report["analysis"], report["repair_plan"]
     english = lang == "en"
     def label(zh, en):
@@ -661,6 +661,10 @@ def _md_decision(report: dict, lang: str) -> list[str]:
              f"**{_cell(assessment['cause'])}** · {label('把握程度', 'Confidence')} {confidence}", ""]
     if task:
         lines = [f"**{_cell(assessment['cause'])}**", ""]
+    if "incident_choices" in assessment:
+        for row in assessment["incident_choices"]:
+            lines.append(f"{row['number']}. {_cell(row['local_time'])} · {_cell(row['label'])}")
+        return [*lines, "", _cell(assessment["direction"])]
     for name, title in (("basis", label("依据", "Evidence")), ("factors", label("可能诱因", "Contributors")),
                         ("limitations", label("局限", "Limitations"))):
         lines.extend(f"- **{title}**　{_cell(note)}" for note in assessment.get(name) or [])
@@ -676,6 +680,8 @@ def _md_decision(report: dict, lang: str) -> list[str]:
         lines.extend("- `" + _cell(x).replace("`", "") + "`" for x in citations)
     comparison = report.get("comparison") or {}
     if comparison:
+        if comparison.get("versions"):
+            lines.extend(version_markdown(comparison["versions"], lang))
         lines.extend(["", "### " + tr(lang, "history.title"), "", _cell(comparison["summary"])])
         lines.extend("- " + _cell(x) for x in comparison["details"] + comparison["limitations"])
     if report.get("follow_up"):
@@ -727,11 +733,15 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     except ValueError:
         code = DEFAULT_LANG
 
+    if report.get("mode") == "summary_comparison":
+        from scripts.report_context import version_markdown
+        return "\n".join(version_markdown(report["comparison"]["versions"], code)) + "\n"
+    report = ensure_decision(report, code)
     ce = report.get("crash_evidence") if isinstance(report.get("crash_evidence"), dict) else {}
     cls = report.get("crash_classification") if isinstance(report.get("crash_classification"), dict) else {}
-
-    report = ensure_decision(report, code)
     credit = tr(code, "report.attribution", brand=tr(code, "report.brand"))
+    if "incident_choices" in report["analysis"]:
+        return "\n".join(["# Nikki Doctor", "", credit, "", *_md_decision(report, code)]) + "\n"
     if report.get("mode") == "feedback":
         return "\n".join(["# " + tr(code, "html.title.feedback"), "", credit, "", *_md_decision(report, code)]) + "\n"
     if report["analysis"].get("status") in ("task", "quality"):
@@ -768,11 +778,11 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     parts["triage"] = _md_triage(report, code)
 
     # =====================================================================
-    # top3: Top-3 + six-dimension crash classification
+    # top3: Ranked reasons and six-dimension crash classification
     # =====================================================================
     lines.append(_h2("top3", report, code))
     lines.append("")
-    lines.append("> 定位说明：本节维度评分与 Top-3 排序均由只读证据按预置参考规则汇总，属于**候选归因线索（待验证假设）**，供执行 AI Agent 结合实机复现、用户反馈与最新官方资料独立分析、验证、修正或否定，不作为预设最终结论。")
+    lines.append("> 这里汇总所选时间范围内的记录。分数只用于安排核查顺序。请对照本次故障的时间和现场证据。")
     lines.append("")
     lines.append(_h3("top3", report, 1, "六维度崩溃特征分类（基于可提取的崩溃证据评分）"))
     lines.append("")
@@ -795,40 +805,36 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.append(f"- **判定说明**：{_cell(cls.get('basis_note') or '未提供分类说明（证据不足时仅参考静态环境，不作主因定案）')}")
     lines.append("")
 
-    top_reasons = report.get("top_reasons") or []
-    lines.append(_h3("top3", report, 2, "Top-3 候选可能原因参考排序（静态环境 + M2 崩溃证据联合汇总，待验证）"))
+    top_reasons = [row for row in report.get("top_reasons") or [] if not row.get("is_fallback_assumption")]
+    lines.append(_h3("top3", report, 2, "有依据的排查方向（最多三项，待验证）"))
     lines.append("")
     if top_reasons:
-        lines.append("| 排名 | 候选方向 | 主维度归属 | 参考置信度 | 证据等级 | 行动分组参考 | 兜底假设 |")
-        lines.append("|---:|---|---|---|---|---|---|")
+        lines.append("| 排名 | 候选方向 | 主维度归属 | 参考置信度 | 依据来源 | 行动分组参考 |")
+        lines.append("|---:|---|---|---|---|---|")
         for r in top_reasons:
             level_tag = _LEVEL_DISPLAY.get(r.get("evidence_level"), f"【{_cell(r.get('evidence_level'))}】")
             tier_name = _TIER_NAMES.get(r.get("advice_tier"), _cell(r.get("advice_tier")))
             conf = f"{_cell(r.get('confidence_label') or r.get('confidence'))}（{_cell(r.get('score'))}分）"
             cat_label = (dimensions.get(r.get("primary_category")) or {}).get("label") if isinstance(dimensions.get(r.get("primary_category")), dict) else None
             cat_disp = f"{cat_label} (`{_cell(r.get('primary_category'))}`)" if cat_label else f"`{_cell(r.get('primary_category') or 'environment')}`"
-            fb_flag = "是（低置信假设）" if r.get("is_fallback_assumption") else "否"
-            lines.append(f"| {r.get('rank', '')} | {_cell(r.get('title'))} | {cat_disp} | {conf} | {level_tag} | {tier_name} | {fb_flag} |")
+            lines.append(f"| {r.get('rank', '')} | {_cell(r.get('title'))} | {cat_disp} | {conf} | {level_tag} | {tier_name} |")
         lines.append("")
         for r in top_reasons:
             level_tag = _LEVEL_DISPLAY.get(r.get("evidence_level"), "")
             lines.append(f"#### {r.get('rank', '')}. {_cell(r.get('title'))} {level_tag}")
-            if r.get("is_fallback_assumption"):
-                lines.append("")
-                lines.append("> 说明：本条属于**低置信度假设（is_fallback_assumption=True）**，并非日志或环境指标已确认的根因。未进入本轮方案时请勿操作。")
             lines.append("")
             lines.append("**依据摘录**")
             for ev in r.get("evidence") or []:
                 lines.append(f"- {ev}")
             lines.append("")
-            if r.get("is_fallback_assumption"):
+            if not r.get("actions"):
                 continue
             lines.append("**历史窗口的参考方向，执行以本轮清单为准**")
             for idx, act in enumerate(r.get("actions") or [], start=1):
                 lines.append(f"{idx}. {act}")
             lines.append("")
     else:
-        lines.append("（未生成归因项）")
+        lines.append(tr(code, "html.top3.empty"))
         lines.append("")
 
     parts["top3"], lines = lines, []
@@ -1036,7 +1042,7 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.append("")
     proc_items = procs.get("items") or []
     if proc_items:
-        lines.append("| 匹配进程名（白名单前端） | 类别 | 运行实例数 | 证据等级 | 建议 |")
+        lines.append("| 匹配进程名（白名单前端） | 类别 | 运行实例数 | 依据来源 | 建议 |")
         lines.append("|---|---|---:|---|---|")
         for p in proc_items:
             pnames = "、".join(f"`{_cell(n)}`" for n in (p.get("process_names") or []))
@@ -1224,7 +1230,7 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
         lines.append(f"- 症状提示映射标签（**仅输出预置标签，不回显你的原始输入文本**）：{tag_labels}")
     lines.append("")
     if sigs:
-        lines.append("| 分类 | 签名规则 ID / 标题 | 证据等级 | 总命中次数 | 来源类型 | 跨源/多次印证 | 首次 / 最近时间(UTC) |")
+        lines.append("| 分类 | 签名规则 ID / 标题 | 依据来源 | 总命中次数 | 来源类型 | 跨源/多次印证 | 首次 / 最近时间(UTC) |")
         lines.append("|---|---|---|---:|---|---|---|")
         for s in sigs:
             level_tag = _LEVEL_DISPLAY.get(s.get("evidence_level"), f"【{_cell(s.get('evidence_level'))}】")
@@ -1372,9 +1378,9 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.append(f"- 写操作策略：默认零写入（`default_zero_write={str(wp.get('default_zero_write', True)).lower()}`，缓存未清理 `caches_cleaned={str(wp.get('caches_cleaned', False)).lower()}`，游戏目录未改动 `game_directory_modified={str(wp.get('game_directory_modified', False)).lower()}`，注册表/系统策略未改动 `registry_or_system_policy_modified={str(wp.get('registry_or_system_policy_modified', False)).lower()}`）。{_cell(wp.get('note') or '')}")
     lines.append("")
     lines.append(_h3("audit", report, 3, "证据分级图例（全文统一）"))
-    lines.append("- **【官方确认】**：来自游戏官网/官方客服帮助页/官方版本公告、微软 Learn/MS-ERREF/DXGI 官方文档、Epic 引擎官方文档、Steam 官方帮助文档的结论或明确阈值（例如 `dxgi_device_removed` 错误码含义本身属官方确认，但触发该错误的具体外部诱因仍需对照排查）。")
-    lines.append("- **【社区高频】**：玩家社区多帖复现的非官方现象（或叠加 UE 官方 Issue 交叉印证，如缓存不匹配、后台叠加软件冲突），仅作为对照测试线索，不上升为确定因果。")
-    lines.append("- **【技术推断】**：基于 UE5 引擎与 Windows 内存/显存换页机制的合理推断（如页面文件关闭加剧换页压力、显存超预算关联 OOM），已明确标注，不作为官方承诺。")
+    lines.append("- **【官方资料】** 游戏、系统、引擎或硬件厂商的说明。请核对适用版本、型号和触发条件。")
+    lines.append("- **【本机证据】** 本次设备读数、日志、系统事件或玩家本人的复测反馈。检查时的状态不一定与故障时相同。")
+    lines.append("- **【技术推断】** 根据本次线索和技术原理提出的解释，需要进一步验证。")
     lines.append("")
     lines.append(_h3("audit", report, 4, "合规与隐私承诺"))
     lines.append("- 诊断命令 `run_diagnosis.py` 不修改游戏安装目录内任何文件（含 `PSOVersion.ini`、`PaperBin`、`.upipelinecache`、`pak` 等），不代写注册表/页面文件/TDR/MPO 等系统策略，不自动下载或安装驱动。")

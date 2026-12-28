@@ -105,8 +105,8 @@ def build_sample_snapshot_and_report() -> tuple[dict, dict]:
                     "process_names": ["RTSS"],
                     "instance_count": 1,
                     "weight_tier": "high",
-                    "evidence_level": "社区高频",
-                    "advice": "退出 RTSS 后重试",
+                    "evidence_level": "本机证据",
+                    "advice": "核对故障时是否开启悬浮窗",
                 }
             ],
             "note": "仅按进程名匹配，Skill 从不结束进程",
@@ -194,6 +194,14 @@ def make_redactor() -> Redactor:
 
 
 class TestRedactionAndReport(unittest.TestCase):
+    def test_empty_evidence_gives_one_next_check_in_both_views(self):
+        from scripts.report_html_report import render_html_report
+        report = {"top_reasons": [], "redaction": {"applied": True}}
+        for view in (render_html_report(report), render_markdown_report(report)):
+            self.assertIn("证据不足，暂时无法排列可能原因", view)
+            self.assertNotIn("社区高频", view)
+        self.assertIn("Insufficient evidence to rank possible causes", render_html_report(report, lang="en"))
+
     def test_ipv6_and_cpp_qualified_symbols(self):
         source = ("FPlatformMisc::RequestExit(1) UE::Core::FLog 12:33:12 "
                   "地址是2001:db8::1，另有[::1]:443 和 fe80::dead:beef。")
@@ -212,7 +220,7 @@ class TestRedactionAndReport(unittest.TestCase):
         # Same narrative as the HTML report: conclusion -> evidence chain -> device -> appendices.
         # This report carries neither triage nor actions, so the ten present sections number 一 to 十.
         headings = (
-            "## 一、Top-3 可能原因与崩溃维度区分",
+            "## 一、可能原因与崩溃维度区分",
             "## 二、M2 崩溃证据关联（日志 / CrashContext / WER / 事件日志）",
             "## 三、版本化官方口径对照与时间线",
             "## 四、你的设备与建议档位",
@@ -228,12 +236,12 @@ class TestRedactionAndReport(unittest.TestCase):
             self.assertIn(heading, md)
             starts.append(md.index(heading))
         self.assertEqual(starts, sorted(starts), "Markdown 章节应按 结论 → 证据链 → 设备 → 附录 排列")
-        self.assertIn("Top-3 可能原因", md)
+        self.assertIn("可能原因", md)
         self.assertIn("通用着色器缓存只读清单", md)
         self.assertNotIn("Start-Process", md)
         self.assertNotIn("os.startfile", md)
 
-        for tag in ("【官方确认】", "【社区高频】", "【技术推断】"):
+        for tag in ("【官方资料】", "【本机证据】", "【技术推断】"):
             self.assertIn(tag, md)
 
         for item in links.values():
@@ -328,7 +336,7 @@ class TestRedactionAndReport(unittest.TestCase):
                     "rule_id": "dxgi_device_removed",
                     "category": "gpu_crash",
                     "title": "DXGI 设备移除",
-                    "evidence_level": "官方确认",
+                    "evidence_level": "官方资料",
                     "weight": 40,
                     "total_count": 3,
                     "first_seen_utc": "2026-12-24T10:00:00+00:00",

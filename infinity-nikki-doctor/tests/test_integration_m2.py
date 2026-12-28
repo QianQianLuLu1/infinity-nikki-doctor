@@ -23,7 +23,7 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 if str(SKILL_ROOT) not in sys.path:
     sys.path.insert(0, str(SKILL_ROOT))
 
-ENTRY = SKILL_ROOT / "scripts" / "run_diagnosis.py"
+ENTRY = SKILL_ROOT / "tests" / "fixture_cli.py"
 FIXTURES = SKILL_ROOT / "tests"
 
 import scripts.run_diagnosis as run_diagnosis  # noqa: E402
@@ -118,8 +118,10 @@ class TestSandboxE2E(unittest.TestCase):
                 self.assertIn(key, rep, f"缺少顶层键 {key}")
             self.assertEqual(rep["schema_version"], "m2.v1")
             self.assertEqual(rep["mode"], "M2_READ_ONLY")
-            self.assertEqual(rep["skill_version"], "0.8.0")
-            self.assertEqual(len(rep["top_reasons"]), 3)
+            self.assertEqual(rep["skill_version"], "0.9.0")
+            self.assertTrue(1 <= len(rep["top_reasons"]) <= 3)
+            self.assertTrue(all(item["evidence"] and not item["is_fallback_assumption"]
+                                for item in rep["top_reasons"]))
             self.assertEqual(len(rep["crash_classification"]["dimensions"]), 6)
             self.assertEqual(rep["input"]["crash_days"], 14)
             self.assertTrue(rep["input"]["symptom_hint_supplied"])
@@ -171,7 +173,7 @@ class TestSandboxE2E(unittest.TestCase):
             self.assertTrue(out_md.exists())
             md_file_text = out_md.read_text(encoding="utf-8")
             self.assertIn("# 《无限暖暖》PC 闪退诊断与修复方案", md_file_text)
-            self.assertIn("Top-3 可能原因", md_file_text)
+            self.assertIn("可能原因", md_file_text)
             self.assertIn("崩溃证据关联", md_file_text)
             self.assertNotIn("Start-Process", md_file_text)
             self.assertNotIn("os.startfile", md_file_text)
@@ -254,7 +256,7 @@ class TestCliNegativeParameters(unittest.TestCase):
 
 
 class TestGameNotFoundGracefulDegradation(unittest.TestCase):
-    def test_game_not_found_and_empty_evidence_degrades_with_fallbacks(self):
+    def test_game_not_found_and_empty_evidence_has_no_ranked_cause(self):
         minimal_blocks = {
             "gpus": [{"Name": "NVIDIA GeForce RTX 4070", "PNPDeviceID": r"PCI\VEN_10DE&DEV_2786", "DriverVersion": "32.0.15.6590", "DriverDate": "2026-11-20T00:00:00Z"}],
             "gpu_preferences": {"x6game-win64-shipping.exe": "GpuPreference=2;"},
@@ -288,9 +290,9 @@ class TestGameNotFoundGracefulDegradation(unittest.TestCase):
         self.assertIsNone(rep["crash_classification"]["leading_dimension"])
         self.assertEqual(rep["crash_classification"]["classification_status"], "insufficient_evidence")
         self.assertIn("static_env_only", rep["crash_classification"]["basis_note"])
-        self.assertEqual(len(rep["top_reasons"]), 3)
-        for item in rep["top_reasons"]:
-            self.assertTrue(item["is_fallback_assumption"], f"无证据兜底项必须标记 is_fallback_assumption：{item['rule_id']}")
+        self.assertEqual(rep["top_reasons"], [])
+        self.assertEqual(rep["analysis"]["status"], "insufficient")
+        self.assertIn("时间", str(rep["advice_summary"]["immediate"]))
         # Remains redacted-safe & JSON serializable
         js = json.dumps(rep, ensure_ascii=False)
         self.assertGreater(len(js), 100)

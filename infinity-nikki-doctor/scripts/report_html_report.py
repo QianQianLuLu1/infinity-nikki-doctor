@@ -35,7 +35,7 @@ from scripts.report_html_shared import (
 )
 from scripts.report_html_theme import CSS, JS
 from scripts.report_telemetry import render_monitoring
-from scripts.report_context import render_context
+from scripts.report_context import render_context, render_versions
 from scripts.report_html_views import (
     render_actions_block,
     render_device_block,
@@ -83,9 +83,9 @@ def _english_verification(official: dict) -> dict:
     checks["本次填写的游戏版本与快照不一致，请重新核对公告适用范围。"] = "The reported game version differs from the snapshot. Confirm coverage."
     copy = dict(official)
     levels = {
-        "官方确认": "Official", "官方客服口径": "Official support",
+        "官方资料": "Official", "官方客服口径": "Official support",
         "仅有搜索摘要，正文待核验": "Search snippet only. Full text unverified.",
-        "官方确认（内置官方基线，本次未联网检索）": "Bundled official requirements. No live verification.",
+        "官方资料（内置官方基线，本次未联网检索）": "Bundled official requirements. No live verification.",
         "官方公告全文（适用范围或其他资料待核验）": "Official text. Coverage or other sources still need checking.",
     }
     categories = {"tier_spec": "Requirements", "known_issue": "Known issue",
@@ -125,7 +125,8 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
         code = normalize_lang(lang or rep.get("lang"))
     except ValueError:
         code = DEFAULT_LANG
-    rep = ensure_decision(rep, code)
+    if rep.get("mode") != "summary_comparison":
+        rep = ensure_decision(rep, code)
     if code == "en" and rep.get("official_verification"):
         rep["official_verification"] = _english_verification(as_dict(rep["official_verification"]))
     if code == "en" and rep.get("device_card") and rep["analysis"].get("scope", {}).get("performance"):
@@ -173,7 +174,12 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
 
 
 def _professional(rep: dict, lang: str) -> str:
+    if rep.get("mode") == "summary_comparison":
+        return render_versions(rep["comparison"]["versions"], lang, professional=True)
     plan = rep["repair_plan"]
+    if "incident_choices" in rep["analysis"]:
+        rows = [f'{row["number"]}. {row["at"]} · {row["label"]}' for row in rep["analysis"]["incident_choices"]]
+        return section("overview", rep["analysis"]["cause"], bullets(rows + [rep["analysis"]["direction"]]))
     if plan.get("purpose") == "quality":
         analysis = rep["analysis"]
         item = plan["manual"][0]

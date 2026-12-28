@@ -8,6 +8,7 @@
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
 ```
 
+- 宿主读取默认 JSON 中的 `mode`、`issues` 和 `choices`，只在本机使用 `executable`。玩家自己运行时可在命令末尾加 `-Player`，英文加 `-Player -Language en`，查看不含路径的说明。需要安装指导时提供 https://www.python.org/downloads/windows/ ，请玩家按系统架构选择稳定的 Python 3.10+，自行完成安装后重新打开助手并选择“重新检测”。只有 CIM 失败时无需重装 Python。任何时候都能选择“免安装对话排查”或直接打开[离线向导](../assets/guide.html)。
 - `mode=local` 时使用 `executable` 返回的完整路径，配合 `-X utf8 -B` 运行脚本。先检查 PATH 上的 Python，再检查启动器列出的已安装解释器，逐个运行隔离的标准库检查。跳过商店别名、缺失的路径、过旧版本及无法启动的解释器。路径只在本机使用，避免复制到报告或对话。
 - 若预检结果为空或超时，先核对已有的环境信息。缺少 PowerShell、执行权限、Python 3.10+ 或 CIM，无法运行本机检查时，基于玩家自愿提供的脱敏截图和文字继续排查。说明本轮哪些检查未运行，按需确认场景、时间、报错或目标帧率，给出可验证的手动步骤和恢复方法。需要 Python 时可指引玩家自行从 python.org 获取，不自动安装或绕过执行策略。
 - 玩家只看缓存时保持只读，缺少脚本支持时不指导手工删文件。有蓝屏、意外重启、断电或严重 WHEA 时暂停监测和复测，先保存工作、联系设备技术支持。
@@ -40,11 +41,34 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario ho
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario photo --monitor-file "$HOME\sensors.csv" --monitor-offset +08:00 --monitor-file "$HOME\frames.csv" --monitor-start "2026-12-24T20:00:00+08:00" --incident-at "2026-12-24T20:00:30+08:00" --format html --output "$HOME\nikki-photo.html"
 ```
 
-- **通用表格**使用 `at`（带时区的 ISO 时间）或 `elapsed_s`（从记录起点算起的秒数）。指标为 `cpu_c,gpu_c,hotspot_c,cpu_mhz,gpu_mhz,cpu_w,gpu_w,cpu_pct,gpu_pct,ram_mb,vram_mb,available_mb,fps,frame_ms` 中的任意组合。通用 JSON 示例为 `{"samples":[{"elapsed_s":0,"readings":{"gpu_c":66,"fps":58}},{"elapsed_s":2,"readings":{"gpu_c":67,"fps":56}}]}`。未知、读不清或单位不明的数值应省略。通用表中的帧时间是采样值，不能据此计算逐帧分位数。
+- **通用表格**使用 `at`（带时区的 ISO 时间）或 `elapsed_s`（从记录起点算起的秒数）。指标为 `cpu_c,gpu_c,hotspot_c,cpu_mhz,gpu_mhz,cpu_w,gpu_w,cpu_pct,gpu_pct,ram_mb,vram_mb,available_mb,fps,frame_ms,game_ping_ms` 中的任意组合。通用 JSON 示例为 `{"samples":[{"elapsed_s":0,"readings":{"gpu_c":66,"fps":58}},{"elapsed_s":2,"readings":{"gpu_c":67,"fps":56}}]}`。未知、读不清或单位不明的数值应省略。通用表中的帧时间是采样值，不能据此计算逐帧分位数。
 - **LibreHardwareMonitor CSV** 保留设备标识和传感器名两行原始表头。时间按原始日志格式 `MM/dd/yyyy HH:mm:ss` 读取，已知时区时加 `--monitor-offset +08:00`。按设备标识分组，必要时用 `--monitor-gpu-index` 指定从 1 开始的显卡序号。无从确认设备时，保留可识别的 CPU 指标，略过有歧义的显卡读数。
 - **HWiNFO** 识别 Date、Time 或日期、时间两列，支持日.月.年及年-月-日等明确格式，按实际列名和单位读取可识别的传感器。已知本机当时的时区才加 `--monitor-offset +08:00`。跳过重复表头及尾部硬件说明。重名指标默认跳过，仅在确认同名显卡列顺序一致后传 `--monitor-gpu-index 2` 选择第二列。不能确定时请玩家仅保留对应显卡的列。
 - **PresentMon** 读取已有控制台 CSV，按列名区分 1.x、2.x 和新版输出。只取 X6Game 或 InfinityNikki 对应游戏可执行文件的单个进程和交换链。多组时请玩家选取目标段。区分提交间隔、应用 CPU 帧起始间隔、实际显示时长与生成帧显示时长。NA 和零帧间隔不计，帧类型未知时单独标注。原始 QPC 计数缺少频率时拒绝换算。相对时钟只在确认记录起点后加 `--monitor-start`，多个文件共享该参数时必须确认起点相同。QPC 毫秒仅按相对间隔分析。`GPUBusy` 按毫秒单独记录，不能直接当作 GPU 占用率。多份文件有绝对时间时显示共同覆盖的秒数，统计保持独立。帧率和占用来自不同文件时不触发调低阴影的建议。
 - 游戏加加、小黑盒等截图和文字按 `references/player_guidance.md` 读取。一组读数用 `observations.monitor`，多组读数在 `prepare_delivery` 中传 `monitor_samples`。逐条确认时间和单位，仅保留白名单指标，默认在内存中处理。
+
+## 区分网络波动与掉帧
+
+对 `high_latency` 或 `performance`，只采信玩家确认的**游戏内网络延迟**（毫秒）和实际帧率。截图和文字由能看图的助手核对，单笔用 `observations.monitor`，同一来源的多笔按时间顺序给 `monitor_samples`。截图中只有一个数字或时间不明时只描述观察，不能据此绘制趋势。官网响应、渲染延迟、帧时间都不能代替游戏内延迟。
+
+```csv
+at,game_ping_ms,fps
+2026-12-25T20:00:00+08:00,36,60
+2026-12-25T20:00:02+08:00,38,60
+2026-12-25T20:00:04+08:00,37,59
+2026-12-25T20:00:06+08:00,81,60
+2026-12-25T20:00:08+08:00,129,59
+2026-12-25T20:00:10+08:00,146,60
+```
+
+- 同一表格优先用同一时间的读数。分别导入时需能唯一识别两列，并有可对齐的绝对时间。允许在重叠区间内互为最近的读数相差至多 0.5 秒，不反复使用同一个样本。仅在玩家确认共用起点后给相对时间表传 `--monitor-start`。PresentMon 仅用实际显示间隔估算每秒帧率。
+- 先对齐完整数据，后缩减图表。指定故障时间时只比较覆盖该故障的前 30 秒（含当时）。至少 6 对读数、跨度至少 10 秒才对比首尾各三分之一的中位数。延迟增加至少 30 ms 且至少 50%，帧率下降至少 5 FPS 且至少 10%，分别作为提示。两者都变、只变一项、均未明显变化或数据不足要分开解释。首尾稳定也可能存在瞬时波动。不能据此断定服务器异常。
+
+## 笔记本专项检查
+
+利用已有只读系统检查中的机型和机箱类别识别便携设备，单有电池不足以认定笔记本。分别说明检查时的外接供电和节能状态、Windows 显卡偏好、故障日志中能对应到本机的显卡。缺失或设备不唯一时写明未知。不能将当前供电或偏好当成故障当时的事实。只看游戏程序本身的偏好，忽略同一目录下的启动器。核对故障记录中的 RHI 显卡，或时间覆盖该次异常且能唯一匹配的 D3D12 选用记录。只有显卡枚举顺序时，游戏实际使用的显卡仍未知。
+
+结合已有温度、频率、功耗与帧率记录，只对照同一时段、同一设备的读数。温度升高伴随频率下降，或功耗和帧率同步下降时，请玩家核对通风、适配器、负载和厂商说明，不单凭读数判定过热或限功耗。玩家自行核对“设置 → 系统 → 电源和电池”及“屏幕 → 图形”。先记录原值，必要时只改变一项，并能恢复。脚本不更改设置。
 
 ## 如何解释数值
 

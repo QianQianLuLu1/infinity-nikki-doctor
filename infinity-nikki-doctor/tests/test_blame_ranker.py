@@ -10,6 +10,7 @@ from pathlib import Path
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SKILL_ROOT))
 
+from scripts.collect_processes import match_overlay_processes
 from scripts.parse_blame_ranker import rank_top_reasons
 
 
@@ -55,10 +56,8 @@ class TestBlameRanker(unittest.TestCase):
         snap = healthy_snapshot()
         snap["storage"]["free_gb"] = 25.0
         snap["storage"]["meets_60gb_recommendation"] = False
-        snap["storage"]["path_analysis"] = {"is_ascii": False, "non_ascii_count": 4, "cjk_char_count": 4}
-        snap["processes"]["items"] = [
-            {"key": "rtss", "category": "硬件监控叠加层（RTSS）", "weight_tier": "high", "instance_count": 1, "advice": "退出 RTSS"}
-        ]
+        snap["system"]["total_ram_gb"] = 8
+        snap["crash_evidence"] = {"signatures": [self._make_sig("dxgi_device_removed", "gpu_crash")]}
 
         res = rank_top_reasons(snap, top_n=3)
         self.assertEqual(len(res), 3)
@@ -68,30 +67,47 @@ class TestBlameRanker(unittest.TestCase):
 
         rule_ids = {r["rule_id"] for r in res}
         self.assertIn("disk_low_space", rule_ids)
-        self.assertIn("path_non_ascii", rule_ids)
-        self.assertIn("overlay_monitor_rtss", rule_ids)
+        self.assertIn("ram_below_spec", rule_ids)
+        self.assertIn("gpu_device_removed", rule_ids)
 
-        allowed_levels = {"官方确认", "社区高频", "技术推断"}
+        allowed_levels = {"官方资料", "本机证据", "技术推断"}
         for r in res:
             self.assertIn(r["evidence_level"], allowed_levels)
+            self.assertFalse(r["is_fallback_assumption"])
             self.assertIn(r["confidence"], ("high", "medium", "low"))
             self.assertIn(r["advice_tier"], ("immediate", "needs_confirmation", "official"))
             self.assertTrue(r["evidence"])
             self.assertTrue(r["actions"])
 
-    def test_all_green_fallback_low_confidence(self):
+    def test_no_evidence_no_fallback(self):
         snap = healthy_snapshot()
-        snap["shader_caches"] = []  # no cache hypothesis triggered either
-        res = rank_top_reasons(snap, top_n=3)
-        self.assertEqual(len(res), 3)
-        for r in res:
-            self.assertEqual(r["confidence"], "low")
-            self.assertTrue(r["is_fallback_assumption"])
-            joined = "".join(r["evidence"])
-            self.assertTrue(
-                "未见" in joined or "正常" in joined or "无法排除" in joined or "经验" in joined,
-                f"兜底假设缺少诚实的不确定性说明：{joined}",
-            )
+        self.assertEqual(rank_top_reasons({}), [])
+        self.assertEqual(rank_top_reasons(snap), [])
+        snap["shader_caches"][0]["total_gb"] = 100
+        snap["processes"] = match_overlay_processes({"processes": [
+            {"ProcessName": "RTSS.exe"}, {"ProcessName": "obs64"}, {"ProcessName": "Discord.exe"},
+            {"ProcessName": "other", "MainWindowTitle": "MSI Afterburner"},
+        ]})
+        self.assertEqual(len(snap["processes"]["items"]), 4)
+        for item in snap["processes"]["items"]:
+            self.assertEqual(item["evidence_level"], "本机证据")
+            self.assertNotRegex(item["advice"], "关闭|退出|暂停")
+        self.assertEqual(rank_top_reasons(snap, top_n=20), [])
+        snap["crash_evidence"] = {"signatures": [self._make_sig("shader_compile_failure", "cache_corruption")]}
+        single = rank_top_reasons(snap)
+        self.assertEqual([r["rule_id"] for r in single], ["shader_pso_compile_failure"])
+        self.assertIn("不能证明缓存损坏", str(single))
+
+    def test_unrelated_logs_and_past_announcements_never_fill_gaps(self):
+        snap = self._snap_with_evidence(
+            [self._make_sig("dxgi_device_removed", "gpu_crash")],
+            symptom_hints_matched=[{"tag": "login_init"}, {"tag": "scene_transition"}],
+            official_issue_matches=[
+                {"issue_id": "login", "game_version": "1.5", "status": "acknowledged_in_statement"},
+                {"issue_id": "raytracing", "game_version": "1.0", "status": "fixed_in_version_notes"},
+            ],
+        )
+        self.assertEqual([r["rule_id"] for r in rank_top_reasons(snap)], ["gpu_device_removed"])
 
     def test_pure_function_no_input_mutation(self):
         snap = healthy_snapshot()
@@ -100,16 +116,16 @@ class TestBlameRanker(unittest.TestCase):
         rank_top_reasons(snap, top_n=3)
         self.assertEqual(snap, before)
 
-    def test_pagefile_disabled_and_hdd_rules(self):
+    def test_environment_details_alone_do_not_imply_a_crash(self):
         snap = healthy_snapshot()
         snap["system"]["pagefile"]["policy"] = "disabled"
         snap["storage"]["media_type"] = "HDD"
-        res = rank_top_reasons(snap, top_n=5)
-        ids = {r["rule_id"] for r in res}
-        self.assertIn("pagefile_disabled", ids)
-        self.assertIn("hdd_install_media", ids)
-        pf = next(r for r in res if r["rule_id"] == "pagefile_disabled")
-        self.assertEqual(pf["evidence_level"], "技术推断")
+        snap["gpu"]["adapters"][0]["driver_age_days"] = 1000
+        self.assertEqual(rank_top_reasons(snap), [])
+        snap["gpu"]["adapters"][0]["driver_version"] = None
+        self.assertEqual(rank_top_reasons(snap), [])
+        snap["system"]["pagefile"] = {"policy": "manual", "configured_max_total_mb": 1024}
+        self.assertEqual(rank_top_reasons(snap), [])
 
     def test_basic_display_adapter_high_priority(self):
         snap = healthy_snapshot()
@@ -117,7 +133,7 @@ class TestBlameRanker(unittest.TestCase):
         snap["gpu"]["has_basic_display_only"] = True
         res = rank_top_reasons(snap, top_n=3)
         self.assertEqual(res[0]["rule_id"], "gpu_basic_display_only")
-        self.assertEqual(res[0]["evidence_level"], "官方确认")
+        self.assertEqual(res[0]["evidence_level"], "本机证据")
         self.assertEqual(res[0]["advice_tier"], "official")
 
     def test_driver_version_15_6_5_199_not_overclaimed(self):
@@ -138,7 +154,7 @@ class TestBlameRanker(unittest.TestCase):
             "rule_id": rule_id,
             "category": category,
             "title": title or f"测试签名 {rule_id}",
-            "evidence_level": "官方确认",
+            "evidence_level": "本机证据",
             "weight": weight,
             "total_count": count,
             "source_types": st,
@@ -176,11 +192,13 @@ class TestBlameRanker(unittest.TestCase):
         self.assertEqual(res[0]["rule_id"], "gpu_device_removed")
         self.assertEqual(res[0]["primary_category"], "gpu_crash")
         self.assertEqual(res[0]["confidence"], "high")
-        self.assertEqual(res[0]["evidence_level"], "官方确认")
+        self.assertEqual(res[0]["evidence_level"], "本机证据")
         self.assertEqual(res[0]["score"], 96)  # 78 + 12 corroborated + 6 count>=3
         self.assertFalse(res[0]["is_fallback_assumption"])
         joined = " ".join(res[0]["evidence"] + res[0]["actions"])
         self.assertIn("RTSS", joined)
+        self.assertNotIn("退出 RTSS", joined)
+        self.assertEqual(len(res), 1)
 
         # Single-source uncorroborated -> medium confidence, base 78.
         sig_single = self._make_sig("dxgi_device_removed", "gpu_crash", count=1, sources=["ue_log"])
@@ -207,15 +225,15 @@ class TestBlameRanker(unittest.TestCase):
         r_pak = rank_top_reasons(self._snap_with_evidence([self._make_sig("pak_iostore_corruption", "cache_corruption", 38, 1, ["ue_log"])]), top_n=3)
         self.assertEqual(r_pak[0]["rule_id"], "pak_io_corruption")
         self.assertEqual(r_pak[0]["score"], 84)
-        self.assertEqual(r_pak[0]["evidence_level"], "官方确认")
+        self.assertEqual(r_pak[0]["evidence_level"], "本机证据")
         self.assertEqual(r_pak[0]["primary_category"], "cache_corruption")
         self.assertIn("Steam", " ".join(r_pak[0]["actions"]))
 
-        # Shader compile / PSO failure -> cache corruption community frequent, M1 dry-run & private exclusions
+        # Preserve the actual shader failure without asserting a damaged cache.
         r_sh = rank_top_reasons(self._snap_with_evidence([self._make_sig("shader_compile_failure", "cache_corruption", 34, 1, ["ue_log"])]), top_n=3)
         self.assertEqual(r_sh[0]["rule_id"], "shader_pso_compile_failure")
         self.assertEqual(r_sh[0]["score"], 72)
-        self.assertEqual(r_sh[0]["evidence_level"], "社区高频")
+        self.assertEqual(r_sh[0]["evidence_level"], "本机证据")
         acts_sh = " ".join(r_sh[0]["actions"])
         self.assertIn("再次确认", acts_sh)
         self.assertIn("备份", acts_sh)
@@ -230,7 +248,7 @@ class TestBlameRanker(unittest.TestCase):
         self.assertEqual(r_oom[0]["rule_id"], "oom_memory_pressure")
         self.assertEqual(r_oom[0]["score"], 92)  # 84 + 8
         self.assertEqual(r_oom[0]["primary_category"], "resource_exhaustion")
-        self.assertEqual(r_oom[0]["evidence_level"], "官方确认")
+        self.assertEqual(r_oom[0]["evidence_level"], "本机证据")
         cls_oom = classify_crash_dimensions(snap_oom)
         self.assertEqual(cls_oom["leading_dimension"], "resource_exhaustion")
 
@@ -241,13 +259,13 @@ class TestBlameRanker(unittest.TestCase):
         self.assertEqual(item_v["score"], 76)
         self.assertEqual(item_v["evidence_level"], "技术推断")
 
-        # Runtime DLL / 0xc000007b -> 官方确认, VC++ official link & anti-third-party DLL warning
+        # Runtime DLL / 0xc000007b -> local finding, VC++ official link & anti-third-party DLL warning
         r_dll = rank_top_reasons(self._snap_with_evidence([
             self._make_sig("status_invalid_image_format_c000007b", "init_failure", 40, 1, ["event_log"]),
         ]), top_n=3)
         self.assertEqual(r_dll[0]["rule_id"], "runtime_dll_image_failure")
         self.assertEqual(r_dll[0]["score"], 84)
-        self.assertEqual(r_dll[0]["evidence_level"], "官方确认")
+        self.assertEqual(r_dll[0]["evidence_level"], "本机证据")
         self.assertEqual(r_dll[0]["primary_category"], "init_failure")
         acts_dll = " ".join(r_dll[0]["actions"])
         self.assertIn("latest-supported-vc-redist", acts_dll)
@@ -261,7 +279,7 @@ class TestBlameRanker(unittest.TestCase):
         self.assertEqual(r_login[0]["primary_category"], "init_failure")
         self.assertIn("不建议盲目清理着色器缓存", " ".join(r_login[0]["actions"]))
 
-        # Raytracing signature & official fixed-in-version stance
+        # A real ray-tracing failure stays distinct from a historical fix.
         snap_rt = self._snap_with_evidence([self._make_sig("raytracing_error_signature", "scene_or_version_issue", 32, 1, ["ue_log"])])
         snap_rt["crash_evidence"]["official_issue_matches"] = [
             {"issue_id": "official_1_0_raytracing_crash", "title": "1.0光追闪退", "status": "fixed_in_version_notes", "fixed_in_version": "1.0"}
@@ -270,8 +288,10 @@ class TestBlameRanker(unittest.TestCase):
         self.assertEqual(r_rt[0]["rule_id"], "raytracing_or_known_scene_issue")
         self.assertEqual(r_rt[0]["score"], 78)
         self.assertEqual(r_rt[0]["primary_category"], "scene_or_version_issue")
-        self.assertIn("已列为已修复", " ".join(r_rt[0]["evidence"]) + " ".join(r_rt[0]["actions"]))
-        self.assertIn("PSOVersion.ini", " ".join(r_rt[0]["evidence"]) + " ".join(r_rt[0]["actions"]))
+        self.assertNotIn("已修复", str(r_rt))
+        self.assertEqual(r_rt[0]["evidence_level"], "本机证据")
+        for phrase in ("PSOVersion.ini", "只关闭光追", "同一场景", "光影效果", "恢复原值"):
+            self.assertIn(phrase, str(r_rt[0]["actions"]))
 
         # Negative condition: without matching evidence, M2 rules do NOT fire (and M0 behavior preserved).
         r_none = rank_top_reasons(healthy_snapshot(), top_n=20)

@@ -28,8 +28,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("RivaTuner Statistics Server", "RivaTuner OSD"),
         "category": "硬件监控叠加层（RTSS）",
         "weight_tier": "high",
-        "evidence_level": "社区高频",
-        "advice": "完全退出 RivaTuner Statistics Server (RTSS) 后重启游戏对照测试（UE 官方 Issue UE-148289 曾记录其与 GPU Crashed 关联）",
     },
     {
         "key": "afterburner",
@@ -37,8 +35,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("MSI Afterburner",),
         "category": "显卡超频/监控软件（MSI Afterburner）",
         "weight_tier": "high",
-        "evidence_level": "社区高频",
-        "advice": "完全退出 MSI Afterburner 及其监控挂钩后重试（其内置 RTSS 挂钩易与 UE5 渲染冲突）",
     },
     {
         "key": "nvidia_overlay",
@@ -46,8 +42,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("NVIDIA Share",),
         "category": "NVIDIA 游戏内覆盖（ShadowPlay）",
         "weight_tier": "medium",
-        "evidence_level": "社区高频",
-        "advice": "在 NVIDIA App / GeForce Experience 设置中关闭“游戏内覆盖”后重试",
     },
     {
         "key": "nvidia_app",
@@ -55,8 +49,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("NVIDIA App",),
         "category": "NVIDIA App（含覆盖层与录制）",
         "weight_tier": "medium",
-        "evidence_level": "技术推断",
-        "advice": "在 NVIDIA App → 设置 → 功能中关闭“覆盖层/游戏内录制”后对照测试；NVIDIA App 由旧 GeForce Experience 升级而来，覆盖层机制同源",
     },
     {
         "key": "geforce_experience",
@@ -64,8 +56,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("GeForce Experience",),
         "category": "GeForce Experience（含覆盖层）",
         "weight_tier": "medium",
-        "evidence_level": "社区高频",
-        "advice": "在 GeForce Experience 设置中关闭“游戏内覆盖”后对照测试",
     },
     {
         "key": "discord",
@@ -73,8 +63,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("Discord Overlay",),
         "category": "通讯软件覆盖层（Discord）",
         "weight_tier": "medium",
-        "evidence_level": "社区高频",
-        "advice": "在 Discord 设置 → 游戏覆盖层中关闭“游戏内覆盖”，或退出 Discord 后对照测试",
     },
     {
         "key": "gamebar",
@@ -82,8 +70,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("Xbox Game Bar",),
         "category": "Windows 游戏栏（Xbox Game Bar）",
         "weight_tier": "low",
-        "evidence_level": "社区高频",
-        "advice": "临时在 Windows 设置 → 游戏 → 游戏栏中关闭 Game Bar（或其录制功能）后对照测试",
     },
     {
         "key": "obs",
@@ -91,8 +77,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("OBS Studio",),
         "category": "录屏/直播软件（OBS）",
         "weight_tier": "medium",
-        "evidence_level": "社区高频",
-        "advice": "退出 OBS 或停用其游戏捕获来源后再启动游戏做对照测试",
     },
     {
         "key": "overwolf",
@@ -100,8 +84,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("Overwolf",),
         "category": "第三方游戏覆盖平台（Overwolf）",
         "weight_tier": "medium",
-        "evidence_level": "社区高频",
-        "advice": "退出 Overwolf 平台及其游戏内插件后对照测试",
     },
     {
         "key": "recorders",
@@ -109,8 +91,6 @@ _OVERLAY_RULES: list[dict[str, Any]] = [
         "title_keywords": ("Bandicam", "Fraps"),
         "category": "第三方录屏工具",
         "weight_tier": "medium",
-        "evidence_level": "社区高频",
-        "advice": "退出第三方录屏/帧率显示工具后重试",
     },
 ]
 
@@ -127,14 +107,15 @@ for _key, _names, _titles, _category, _feature in (
 ):
     _OVERLAY_RULES.append({
         "key": _key, "names": _names, "title_keywords": _titles, "category": _category,
-        "feature": _feature, "weight_tier": "low", "evidence_level": "技术推断",
-        "advice": ("仅在下载或登录异常时，确认该软件当时是否正在改变游戏连接。" if _feature == "network" else
-                   "先确认出错时是否开启了录制或悬浮窗，再单独测试这项功能。"),
+        "feature": _feature, "weight_tier": "low",
     })
 for _rule in _OVERLAY_RULES:
     _rule.setdefault("feature", "recording" if _rule["key"] in ("obs", "gamebar", "recorders", "nvidia_overlay") else "overlay")
-    if _rule["feature"] != "network":
-        _rule["advice"] = "先确认当时是否启用了录制或悬浮窗。若已开启，只暂停一项功能观察效果。"
+    _rule["evidence_level"] = "本机证据"
+    _rule["advice"] = (
+        "仅在连接异常时核对这项服务当时是否作用于游戏。" if _rule["feature"] == "network" else
+        "核对出错时是否使用了录制或悬浮窗，以及故障是否与该功能同时出现。"
+    )
 
 # Exposed so size/coverage tests and docs can enumerate the table without duplicating it.
 OVERLAY_RULES: list[dict[str, Any]] = _OVERLAY_RULES
@@ -224,7 +205,7 @@ def match_overlay_processes(raw_data: dict | None) -> dict[str, Any]:
     note = (
         "按进程名白名单 + 覆盖层窗口标题关键字匹配已知覆盖层/监控前端；"
         f"窗口标题仅在内存内比对（带标题进程 {titled_rows} 个），绝不写入报告；"
-        "进程或窗口存在不代表已挂钩游戏，请按建议手动退出后对照测试（Skill 从不结束进程、不注入、不枚举窗口句柄）"
+        "这里只记录检查时匹配到的进程或窗口。是否在故障时启用了相关功能仍需核实。"
     )
 
     return {

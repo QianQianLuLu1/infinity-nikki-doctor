@@ -1,6 +1,6 @@
 # Nikki Doctor · 暖暖诊所｜诊断、缓存与复测数据格式
 
-0.8.0 保留 `m2.v1` 与 `m1.clean.v1`。对比文件升级为 `diagnosis_summary.v2`，读取 v1 时在内存中补上空历史和空性能指标。旧报告、历史摘要及快照均不能授权。
+0.9.0 保留 `m2.v1` 与 `m1.clean.v1`。对比文件升级为 `diagnosis_summary.v2`，读取 v1 时在内存中补上空历史和空性能指标。旧报告、历史摘要及快照均不能授权。
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
@@ -14,7 +14,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `schema_version` | string | 固定 `"m2.v1"`（保留历史字段，向后兼容） |
-| `skill_version` | string | 固定 `"0.8.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
+| `skill_version` | string | 固定 `"0.9.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
 | `analysis` | object | 本次判断，字段见下文 |
 | `repair_plan` | object | 默认提供两类清单，与是否传入 `--emit-actions` 无关 |
 | `mode` | string | 固定 `"M2_READ_ONLY"` |
@@ -24,7 +24,7 @@
 | `input` | object | `crash_days`、`incident_at`、`extra_log_path_supplied`、`symptom_hint_supplied`、`system_stop`、`deep_enabled`、`deep_seconds`、`lang` 和 `official_snapshot_supplied`。不写入症状原文，摘要导出意愿放在 `write_policy.summary_requested` |
 | `monitoring[]` | array | 有监测请求时提供。按来源独立展示，文件名、原始行和截图不进入字段。系统异常时限时采样可跳过 |
 | `performance_goal` | object | 可选 `resolution`（宽、高组成的数组）及 `target_fps`。未知项为 null |
-| `reference_review` | object | `sources[]`、`topics[]`、`game_version`、`version_mismatch`、`baseline_review_due`。厂商资料与社区线索仅供复核，详见 `references/official_verification.md` |
+| `reference_review` | object | `sources[]`、`topics[]`、`game_version`、`version_mismatch`、`baseline_review_due`。补充来源只保留厂商资料，忽略旧快照中的其他来源。详见 `references/official_verification.md` |
 | `test_info` / `comparison` / `prior_rounds` | object / object / array | 本轮复测、与上次对比及有序历史。均为可选项 |
 | `game_discovery` | object | `{found, source, install_dir, x6game_dir, steam_libraries[], notes[]}`；脱敏后路径显示为 `<GAME_ROOT>` 或 `<STEAM_LIB_n>` |
 | `system` | object | `{os_caption, os_version, os_build, os_architecture, total_ram_gb, free_ram_gb, pagefile}` |
@@ -33,7 +33,7 @@
 | `processes` | object | 覆盖层进程与窗口标题关键字只读匹配计数（`window_title` 匹配后立即丢弃标题原文，只保留 `window_hit_count` 与 `matched_by`） |
 | `shader_caches` | array | 通用着色器缓存只读清单（厂商目录 + 每个 Steam 库 `steamapps\shadercache` 各一项），**仅 LIST 不清理** |
 | `game_layout` | object | 记录游戏目录及 `PSOVersion.ini` 的存在性、大小与修改时间。配置探针另在 `game_config.psoversion.values` 返回可读的 `PreCompiledPSOVersion`，不修改文件或属性 |
-| `top_reasons` | array | Top-3 候选方向参考（通常 3 项，含 `is_fallback_assumption`），结构见 §2.3 |
+| `top_reasons` | array | 按依据列出 0 至 3 项候选方向，不补位，结构见 §2.3 |
 | `advice_summary` | object | `{immediate[], needs_confirmation[], official[]}` 三档建议文案列表 |
 | `crash_classification` | object | 六维崩溃维度参考分类结果，结构见 §2.4 |
 | `crash_evidence` | object | M2 跨源只读崩溃证据关联汇总，结构见 §2.5 |
@@ -78,9 +78,9 @@
 - `vendor_group`（`DirectX`/`NVIDIA`/`AMD`/`Intel`/`Steam`）、脱敏 `path`、`exists`、`file_count`、`total_bytes`/`total_mb`/`total_gb`、`latest_mtime_utc`、`status`、`skipped_links`、`skipped_protected`、`errors_count`、`truncated`、`elapsed_ms`。
 
 #### 2.3 `top_reasons[]`
-- `rank`（1..3）、`rule_id`、`title`、`score`、`confidence`/`confidence_label`、`evidence_level` 与 `evidence_level_tag`（`【官方确认】`/`【社区高频】`/`【技术推断】`）。
+- `rank`（1..3）、`rule_id`、`title`、`score`、`confidence`/`confidence_label`、`evidence_level` 与 `evidence_level_tag`（`【官方资料】`/`【本机证据】`/`【技术推断】`）。来源标签与判断把握程度分别说明。
 - `evidence[]`、`advice_tier` 与 `advice_tier_label`、`actions[]`（候选处理方向文案）、`primary_category`。
-- `is_fallback_assumption`：布尔值，`true` 表示纯泛化兜底假设（非实证定因），报告中显著提示“候选参考/待验证”。
+- `is_fallback_assumption` 为兼容保留，新候选一律为 `false`。仅凭缓存非空、体积大或后台进程存在，不生成独立候选。
 
 #### 2.4 `crash_classification`
 - `dimensions`：固定 **6** 键字典：`gpu_crash`、`cache_corruption`、`resource_exhaustion`、`init_failure`、`scene_or_version_issue`、`system_policy`（M4 新增第六维，涵盖 TDR/页面文件/双显卡/`Engine.ini` 覆盖/WHEA 旁证）。每维含 `label`、`score`、`level`、`level_label`、`matched_signals[]`、`signature_rule_ids[]`、`corroborated_signal_count`。
@@ -138,7 +138,7 @@
 #### 2.10 `triage`
 - `branch`：`launch_fail` / `update_fail` / `crash_in_play` / `crash_rt` / `crash_scene` / `crash_on_exit` / `gpu_timeout` / `app_hang` / `loading_stall` / `performance` / `unknown`；`branch_source`：`explicit` / `hint` / `answer` / `default`。
 - `planned_probes[]` 为计划执行的探针名列表，`skipped_probes[]` 每项为 `{probe, reason}`。
-- `hypotheses[]`：`{id, label, score, confidence, confidence_label, rank, prior, cost, evidence_keys[], matched_evidence[], evidence_deferred[], basis_note, status: "pending_verification", status_label: "待验证假设", verification: string[]}`。全部为待验证候选排序，`verification` 给出可操作的验证/证伪建议，供执行 Agent 复核、调整或否定。
+- `hypotheses[]`：`{id, label, score, confidence, confidence_label, rank, prior, cost, evidence_keys[], matched_evidence[], evidence_deferred[], basis_note, status: "pending_verification", status_label: "待验证假设", verification: string[]}`。只列有相应证据的待验证假设，无匹配时为空数组。`verification` 给出核对方法，供执行 Agent 复核。
 - `questions[]` 最多提供两个候选问题，格式为 `{key, text, options[{value, label}]}`。同次命令通过 `--answer 键=值` 最多传入 4 组回答。
 - `evidence_flags{}` 与 `actions_planned[]` 驱动候选参考动作筛选；`--no-triage` 时不存在 `triage` 键。
 
@@ -164,7 +164,7 @@
 | `tier_source` | 档位结论来源 `{title, url, published_at, applicable_version, retrieved_at, origin, evidence_level}`（`origin` 为 `"web_snapshot"` 或 `"builtin_baseline"`） |
 | `online_known_issues` | 通过版本化状态纪律复核的在线已知问题（剔除原因写入 `notes`） |
 | `customer_service_notes` | 客服口径列表 `{summary, channel, retrieved_at, source_url, applicability_note}`，固定标注客服沟通非正式公告条文 |
-| `user_confirmation_steps` | 需用户协助确认的步骤（始终非空） |
+| `user_confirmation_steps` | 本地预设的核对步骤（始终非空），不采用外部快照提供的步骤 |
 | `notes` | 复核过程备注（剔除原因、部分核验说明、未覆盖资料类别提醒等） |
 
 #### 2.13 `support_bundle`（`scripts/report_support_bundle.py`）
@@ -184,20 +184,33 @@
 | `2` | 参数、路径安全或快照文件结构校验失败（导出路径需用已发现的游戏目录复核） | 空 | `参数校验失败：...` |
 | `3` | 未预期的致命内部错误或文件写入异常 | 空（不输出半截内容） | 经脱敏的错误摘要 |
 
+### 0.9.0 交互与对照
+
+| 字段或入口 | 读取规则 |
+|---|---|
+| `scripts/check_environment.ps1` | 默认返回 `mode`、`powershell`、`cim_ok`、`python_ok`、`issues`、`choices`、`version`、`executable`。路径仅限本机调用，`-Player` 输出无路径的说明 |
+| `input.choose_incident` | `--choose-incident` 按时间列出 `analysis.incident_choices[]`，每项含 `number`、`at`、`local_time`、`label`。待选时 `status=pending_incident`，无操作项。原快照通过 `prepare_delivery(..., incident_choice=n)` 选择，0 表示未匹配 |
+| `system.portable` | 非便携设备为空。供电 `supply` 取 `ac`、`battery`、`limited`、`unknown`，节能 `saving` 为布尔值或空。仅作检查时的状态，解读见 `analysis.scope.laptop` |
+| `analysis.scope.game_timing` | 对照 `game_ping_ms` 与帧率。含 `pattern`（`network`、`performance`、`both`、`stable`、`insufficient`）、`count`、`used`、`offset`、`cross_file`、`displayed`、`points`（秒、毫秒、FPS）。[对齐和读数条件](performance.md) |
+| `comparison.versions` | 选两份摘要时返回独立的 `summary_comparison.v1`，`mode=summary_comparison`，无采集和操作。常规复测版本不同时也可出现此表，含 `changed`、`summary`、`rows`、`comparable`、`limitations` |
+| `diagnosis_summary.v2` | `performance` 可含 `game_ping_ms` 和 `vram_mb` 的均值。兼容旧字段。求助文本由本轮白名单另行生成，见[玩家指引](player_guidance.md) |
+
+`--compare-summaries OLD NEW` 只接受按先后顺序选定的两份脱敏 JSON，允许指定语言、格式和新文件输出。不会覆盖已有文件、自动保存、扫描或沿用授权。
+
 ### 0.8.0 附加诊断字段
 
 | 字段 | 读取规则 |
 |---|---|
 | `network` | 仅网络分支。`region` 为 `cn`、`global` 或空。`near` 为同期 `wifi`、`dns_cn` 或 `dns_global` 计数，另见 `events_available`、`incomplete`。仅单项获批后产生 `check`，含 `region`、`dns`、`tcp`、`elapsed_ms`，无 IP、网络名称或原文 |
 | `stability_history` | `whea.corrected` 和 `whea.severe` 为所读事件中的计数。`memory` 为 90 天内最近一次 Windows 内存诊断摘要，跟本轮 `observations.stability` 分开 |
-| `knowledge` | 分诊开启的故障报告按需显示 `drivers`、`versions`、`public`、`personal`、`refresh`。来源、时间与适用条件见[版本与案例](network_and_cases.md)。系统异常时隐藏。历史导出及客服草稿不包含案例 |
+| `knowledge` | 分诊开启的故障报告按需显示 `drivers`、`versions`、`personal`、`refresh`。来源、时间与适用条件见[版本与个人记录](network_and_cases.md)。系统异常时隐藏。历史导出及客服草稿不包含导入的个人记录 |
 | `monitoring` | 新增 `lhm`、`ohm` 和 `lhm_csv` 来源，`metrics.gpu_busy_ms` 为 PresentMon 指标。多份记录存在绝对时间时，`analysis.scope.trace_overlap_s` 为共同覆盖区间秒数，各来源保持独立 |
 
 `--case-summary` 每次最多选择 8 份不同的脱敏摘要。`--region` 只用于网络三分支。`--stability` 只填玩家已确认的枚举值。`--monitor-source windows|lhm|ohm` 与 `--monitor-seconds` 同用，CLI 主动指定即开始读取，宿主代操作需另获批准。主动网络检查没有诊断 CLI 开关。主接口和双重确认示例见[动作契约](m4_actions.md)。
 
 ## 二、缓存清理命令 `scripts/clean_cache.py`（M1 独立 CLI）
 
-清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.8.0"`。
+清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.9.0"`。
 
 ### 1. 子命令与参数契约
 - `plan` 与 `apply` 可使用 `--targets` 精确选择允许的目录编号，不能同时使用 `--groups`。恢复范围来自清单，不接受上述参数。

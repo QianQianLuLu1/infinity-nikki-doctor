@@ -1,6 +1,6 @@
 # 官方资料、适用版本与故障代码
 
-游戏公告用于确认特定版本的配置表、修复记录和帮助入口。Microsoft、Epic 与硬件厂商文档用于解释错误码和机制。引用资料时同时说明来源、版本及本次故障的证据，区分公告原文、社区线索和技术推断。
+游戏公告用于确认特定版本的配置表、修复记录和帮助入口。Microsoft、Epic 与硬件厂商文档用于解释错误码和机制。引用资料时说明来源、版本及触发条件，区分官方资料、本机证据和技术推断。
 
 ## 发布前复核
 
@@ -8,7 +8,7 @@
 - 核对 `assets/official_known_issues.json` 的 `source_link_key`、原文、适用版本和修复状态，检查引用链接与双语报告。可用 `tests/test_official_verification.py` 和 `tests/test_references.py` 验证核验规则。测试样本不能代替官网全文复核。
 - 内置资料记录的 3.0 配置表复核日期为 **2026-12-27**。该日期仅适用于 `news/1173` 配置表。维护记录显示帮助中心当时仅返回页面外壳，无法从该次访问确认帮助全文或是否有新公告。
 
-诊断脚本离线运行。需要核实近期变化且宿主能够访问来源时，可按[资料核验说明](official_verification.md)制作快照并通过 `--official-snapshot` 传入。未提供快照时使用内置基线，明确复核日期与局限。采用哪份配置表以 `official_verification.tier_source` 和 `effective_tiers` 为准。厂商与社区材料分别记录在 `reference_sources`，不改写游戏官方档位或修复状态。
+诊断脚本离线运行。需要核实近期变化且宿主能够访问来源时，可按[资料核验说明](official_verification.md)制作快照并通过 `--official-snapshot` 传入。未提供快照时使用内置基线，明确复核日期与局限。采用哪份配置表以 `official_verification.tier_source` 和 `effective_tiers` 为准。`reference_sources` 仅记录厂商资料，不改写游戏官方档位或修复状态。
 
 ## 1. PC 环境和官方帮助入口
 
@@ -49,7 +49,7 @@
 | 2.5 更新说明 `game_2_5_update_notes` | 搭配比拼使用推荐搭配时闪退、部分 PC 教学说明界面异常、部分相机动作导致模型异常 | 2.5 说明列为已修复。模型显示异常本身不能证明游戏崩溃。 |
 | 通用帮助 `game_help_official` | 核对空间、独显和驱动 | 仅供环境排查。`official_3_0_launch_download_failure` 的记录类型为通用帮助，不能据其标识推断 3.0 存在已确认的下载缺陷。 |
 
-有光追相关报错时可核对当前版本、游戏内开关和复现条件。工具可在配置检查中读取明文 `PSOVersion.ini` 的 `PreCompiledPSOVersion`，不修改该值、文件属性或私有缓存。详见[社区线索与缓存边界](community_signals.md)。
+有光追相关报错时可核对当前版本、游戏内开关和复现条件。工具可在配置检查中读取明文 `PSOVersion.ini` 的 `PreCompiledPSOVersion`，不修改该值、文件属性或私有缓存。详见[后台程序与缓存边界](community_signals.md)。
 
 ## 4. DXGI、NTSTATUS 与运行库
 

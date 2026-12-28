@@ -20,7 +20,8 @@ MAX_LINE_CHARS = 2000
 
 _UE_TS_RE = re.compile(r"\[(\d{4})\.(\d{1,2})\.(\d{1,2})-(\d{1,2})\.(\d{1,2})\.(\d{1,2}):(\d{1,3})\]")
 _ISO_TS_RE = re.compile(r"\b\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?\b")
-_ADAPTER_RE = re.compile(r"Found D3D12 adapter\s+(\d+)\s*:\s*([^\n(]+)", re.IGNORECASE)
+_ADAPTER_RE = re.compile(r"Found D3D12 adapter\s+(\d+)\s*:\s*(.+?)(?=\s*\((?!R\)|TM\))|$)", re.IGNORECASE)
+_CHOSEN_RE = re.compile(r"LogD3D12RHI:\s*Chosen D3D12 Adapter Id\s*[:=]\s*(\d{1,3})\b", re.I)
 _VRAM_RE = re.compile(r"Adapter has ([\d,]+)\s*MB of dedicated video memory", re.IGNORECASE)
 _SHARED_VRAM_RE = re.compile(r"and ([\d,]+)\s*MB of shared system memory", re.IGNORECASE)
 _DRV_VER_RE = re.compile(
@@ -148,6 +149,8 @@ def parse_ue_logs(raw_scan: dict[str, Any] | None) -> dict[str, Any]:
         samples: list[dict] = []
         occurrences: dict[tuple[str | None, bool], list[str]] = {}
         last_budget_line = -2
+        detected: dict[str, set[str]] = {}
+        chosen: set[tuple[str, str | None]] = set()
         primary_adapter = True
         files_processed += 1
         head_raw = log_item.get("head_raw") or b""
@@ -176,9 +179,14 @@ def parse_ue_logs(raw_scan: dict[str, Any] | None) -> dict[str, Any]:
                 ma = _ADAPTER_RE.search(line)
                 if ma:
                     idx_str, name = ma.group(1), ma.group(2).strip()
+                    if len(idx_str) <= 3:
+                        detected.setdefault(idx_str, set()).add(name[:120])
                     primary_adapter = idx_str == "0"
                     if primary_adapter and adapter_name is None:
                         adapter_name = name[:120]
+                selection = _CHOSEN_RE.search(line)
+                if selection and len(chosen) < 2:
+                    chosen.add((selection[1], parse_log_timestamp(line, None)[0]))
                 mv = _VRAM_RE.search(line)
                 if primary_adapter and mv and dedicated_vram_mb is None:
                     dedicated_vram_mb = _to_int(mv.group(1))
@@ -260,7 +268,19 @@ def parse_ue_logs(raw_scan: dict[str, Any] | None) -> dict[str, Any]:
                 "source": "ue_log_LogD3D12RHI",
                 "note": "UE 启动段记录的适配器与显存。驱动日期指构建日期，不能据此确定安装时间。",
             }
+        # Enumeration order does not say which adapter UE actually selected.
+        # A file modification time cannot date that choice or the session end.
+        selected = None
+        if len(chosen) == 1:
+            index, at = next(iter(chosen))
+            names = detected.get(index, set())
+            if at and len(names) == 1:
+                last = next((when for line in reversed(lines)
+                             if (when := parse_log_timestamp(line[:MAX_LINE_CHARS], None)[0])), None)
+                if last and at <= last:
+                    selected = {"name": next(iter(names)), "at": at, "last": last}
         sessions.append({
+            **({"chosen_adapter": selected} if selected else {}),
             "log_id": log_id, "adapter_info": adapter, "budget_samples": samples[-64:],
             "last_seen_utc": max(local_ts_values, default=None)
                              or (samples[-1].get("captured_at_utc") if samples else None) or fallback_ts,

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from scripts.triage_evidence import driver_target, missing_vc_arches
+from scripts.triage_evidence import GPU_SIGNATURES, driver_target, missing_vc_arches
 
 
 def _link(links: dict[str, Any], key: str) -> dict[str, Any] | None:
@@ -93,13 +93,11 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
     snap = snapshot or {}
     lnk = links or {}
     ce = snap.get("crash_evidence") if isinstance(snap.get("crash_evidence"), dict) else {}
-    cls = snap.get("crash_classification") if isinstance(snap.get("crash_classification"), dict) else {}
     top_reasons = snap.get("top_reasons") or []
 
     rule_ids = _sig_ids(ce)
     hint_tags = _hint_tags(ce)
     top_rule_ids = {r.get("rule_id") for r in top_reasons if isinstance(r, dict) and not r.get("is_fallback_assumption")}
-    off_matches = ce.get("official_issue_matches") or []
     toggle = ((snap.get("triage") or {}).get("answers") or {}).get("rt_toggle")
 
     context_insights = ce.get("crash_context_insights") or {}
@@ -109,9 +107,7 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
     multi_driver_recurrence = aggregates.get("multi_driver_recurrence") is True or rhi_summary.get("multi_driver_recurrence") is True
 
     # 1. Official repair / integrity verification card.
-    pak_hit = bool(rule_ids & {"pak_iostore_corruption", "shader_compile_failure", "pso_creation_failure"}) or bool(
-        top_rule_ids & {"pak_io_corruption", "shader_pso_compile_failure"}
-    )
+    pak_hit = bool(rule_ids & {"pak_iostore_corruption", "image_hash_or_checksum_error"})
     cards: list[dict[str, Any]] = []
     cards.append(_card(
         "official_repair_integrity",
@@ -120,23 +116,19 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         pak_hit,
         20,
         "needs_confirmation",
-        "官方确认",
-        "游戏读取资源时出错，可以通过安装渠道检查文件。" if pak_hit else "如果更新后提示文件缺失，可以按安装渠道选择一种检查方式。",
+        "官方资料",
+        "记录中有资源读取或校验错误，请先确认对应的是游戏文件。" if pak_hit else "如果更新后提示文件缺失，可以按安装渠道选择一种检查方式。",
         [
             "官方启动器用户请打开开始游戏旁的菜单，选择「修复」或「资源检测」，按提示完成检查。",
             "Steam 用户请在库中右键点击《无限暖暖》，选择「属性 → 已安装文件 → 验证游戏文件的完整性」。",
         ],
         _collect_links(lnk, ["game_help_official", "steam_verify_integrity"]),
         "客户端可能会下载或替换文件，开始前请留出足够空间。",
-        sorted(rule_ids & {"pak_iostore_corruption"}) + (["top_rule:pak_io_corruption"] if "pak_io_corruption" in top_rule_ids else []),
+        sorted(rule_ids & {"pak_iostore_corruption", "image_hash_or_checksum_error"}) + (["top_rule:pak_io_corruption"] if "pak_io_corruption" in top_rule_ids else []),
     ))
 
     # 2. Raytracing toggle A/B card (with honest SM5 context note).
-    rt_hit = (
-        "raytracing_error_signature" in rule_ids
-        or "raytracing" in hint_tags
-        or any(m.get("issue_id") == "official_1_0_raytracing_crash" for m in off_matches if isinstance(m, dict))
-    )
+    rt_hit = "raytracing_error_signature" in rule_ids
     rt_steps = [
         "在「设置 → 图像」确认光线追踪是开启还是关闭。",
         "仅在这次的操作清单提到光线追踪时，再按清单调整。",
@@ -162,7 +154,7 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         rt_hit,
         30,
         "immediate",
-        "技术推断" if toggle in ("fixed", "still") else "官方确认",
+        "本机证据" if toggle in ("fixed", "still") else "官方资料",
         rt_summary,
         rt_steps,
         _collect_links(lnk, ["game_1_0_patch_notes"]),
@@ -178,15 +170,15 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
     )
     target = driver_target(snap)
     vendor = target[1] if target else None
-    gpu_class_high = cls.get("leading_dimension") == "gpu_crash"
+    gpu_errors = rule_ids & (GPU_SIGNATURES | {"display_driver_timeout_4101", "engine_driver_blacklist_notice"})
     cards.append(_card(
         "dedicated_gpu_settings",
         "检查游戏使用的显卡",
         "gpu_crash",
-        gpu_pref_missing,
+        gpu_pref_missing and "wrong_adapter_software_rendering" in rule_ids,
         40,
         "immediate",
-        "官方确认",
+        "官方资料",
         "仅适用于双显卡。未指定偏好不代表正在使用核显。先核对实际渲染设备，若要对照先记下原设置，无效时恢复。",
         [
             "打开 Windows「设置 → 系统 → 屏幕 → 图形」，找到游戏并查看「选项」。",
@@ -210,7 +202,7 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         "pagefile_auto_manage",
         "检查 Windows 虚拟内存设置",
         "resource_exhaustion",
-        pf_issue,
+        pf_issue and bool(rule_ids & {"out_of_memory_explicit", "crashcontext_oom_flag", "low_free_ram_pressure"}),
         15,
         "immediate",
         "技术推断",
@@ -247,7 +239,7 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         "driver_tiered_guidance",
         "对照显卡驱动与闪退时间",
         "gpu_crash",
-        drv_changed is True or stale or multi_driver_recurrence or (gpu_class_high and bool(vendor)),
+        bool(gpu_errors and vendor),
         25,
         "official",
         "技术推断",
@@ -255,7 +247,7 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         driver_steps,
         _collect_links(lnk, [vendor + "_drivers_official"] if vendor else []),
         "仅使用对应厂商的正式发布页。本工具不下载、不安装、不更改频率或显卡设置。",
-        (["driver_changed_since_log"] if drv_changed is True else []) + (["multi_driver_recurrence"] if multi_driver_recurrence else []) + (["driver_age_days>730"] if stale else []),
+        sorted(gpu_errors) + (["driver_changed_since_log"] if drv_changed is True else []) + (["multi_driver_recurrence"] if multi_driver_recurrence else []) + (["driver_age_days>730"] if stale else []),
     ))
 
     # 6. VC++ v14 Redist card (emphasized ONLY when runtime/DLL signature found).
@@ -265,10 +257,10 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         "vc_redist_repair",
         "核对 DLL 名称与运行库位数",
         "init_failure",
-        bool(missing or dll_ids),
+        bool(dll_ids),
         10,
         "immediate",
-        "官方确认",
+        "官方资料",
         ("检测到未安装的 VC++ 运行库架构为 " + "、".join(missing) + "。先核实出错程序是否需要该架构。")
         if missing else "仅凭加载错误无法确定缺少 VC++。系统组件、游戏文件和 VC++ 运行库需要分开核对。",
         [
@@ -290,8 +282,8 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
         m1_emphasized,
         35,
         "needs_confirmation",
-        "社区高频",
-        "编译着色器时出错，可能与缓存有关。只在本次清单包含缓存操作时按以下步骤处理。",
+        "技术推断",
+        "着色器编译或图形管线创建失败有多种原因。只在本次清单包含缓存操作时按以下步骤处理。",
         [
             "保存进度，退出游戏和启动器。在对话中确认对应的 A 项，AI 会先列出文件夹、文件数量和大小。",
             "核对清单、备份位置和可用空间。再次确认后，AI 才会备份文件并核对 SHA-256 校验值。校验通过后才会删除原文件。",
@@ -311,7 +303,7 @@ def build_guide_cards(snapshot: dict | None, links: dict | None = None) -> list[
 def render_guide_cards_markdown(cards: list[dict[str, Any]]) -> list[str]:
     """Pure Markdown renderer for guide card dictionaries."""
     lines: list[str] = []
-    lines.append("| 引导卡 | 类别 | 是否当前重点 | 档位 | 证据等级 |")
+    lines.append("| 引导卡 | 类别 | 是否当前重点 | 档位 | 依据来源 |")
     lines.append("|---|---|---|---|---|")
     for c in cards:
         emph = "是（命中证据/环境信号）" if c.get("emphasized") else "否（常规基线/备用参考）"
@@ -326,7 +318,7 @@ def render_guide_cards_markdown(cards: list[dict[str, Any]]) -> list[str]:
         emph_badge = "⭐ 当前重点推荐" if c.get("emphasized") else "📘 基线参考"
         lines.append(f"#### 步骤卡 {idx}：{c.get('title', '')}（{emph_badge}）")
         lines.append("")
-        lines.append(f"- **分类 / 档位 / 证据等级**：`{c.get('category', '')}` · {c.get('tier_label', '')} · {c.get('evidence_level_tag', '')}")
+        lines.append(f"- **分类 / 档位 / 依据来源**：`{c.get('category', '')}` · {c.get('tier_label', '')} · {c.get('evidence_level_tag', '')}")
         lines.append(f"- **适用说明**：{c.get('summary', '')}")
         lines.append("")
         lines.append("**操作步骤（均由你手动执行）**")

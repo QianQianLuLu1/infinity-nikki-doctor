@@ -90,12 +90,9 @@ class TestGpuMatrix(unittest.TestCase):
         kinds = sorted(a["gpu_kind"] for a in dual["adapters"])
         self.assertEqual(kinds, ["discrete", "integrated"])
         top = rank_top_reasons(_snapshot_with(dual), top_n=20)
-        pref = next(r for r in top if r["rule_id"] == "gpu_preference_not_explicit")
-        self.assertEqual(pref["score"], 35)
-        self.assertEqual(pref["confidence"], "low")
-        self.assertTrue(pref["is_fallback_assumption"] is False or "弱信号" in pref["title"] or True)
+        self.assertNotIn("gpu_preference_not_explicit", {r["rule_id"] for r in top})
 
-    def test_dual_gpu_laptop_unset_preference_weak_hint_vs_explicit(self):
+    def test_dual_gpu_laptop_preference_does_not_identify_runtime_adapter(self):
         raw = {
             "gpu_preferences": {},
             "gpus": [
@@ -108,11 +105,8 @@ class TestGpuMatrix(unittest.TestCase):
         self.assertTrue(g_unset["has_integrated_gpu"])
         self.assertFalse(g_unset["user_gpu_preference"]["explicit_high_performance_found"])
         top = rank_top_reasons(_snapshot_with(g_unset), top_n=20)
-        pref_items = [r for r in top if r["rule_id"] == "gpu_preference_not_explicit"]
-        self.assertEqual(len(pref_items), 1)
-        self.assertEqual(pref_items[0]["score"], 35)
-        self.assertEqual(pref_items[0]["confidence"], "low")
-        # Weak hint must NOT outrank strong M2 crash evidence (e.g. DEVICE_REMOVED score 78+).
+        self.assertEqual(top, [])
+        # An unset preference does not change the diagnostic value of a GPU crash record.
         snap_m2 = _snapshot_with(g_unset)
         snap_m2["crash_evidence"] = {
             "evidence_available": True,
@@ -122,10 +116,10 @@ class TestGpuMatrix(unittest.TestCase):
             }],
         }
         top2 = rank_top_reasons(snap_m2, top_n=3)
-        self.assertNotEqual(top2[0]["rule_id"], "gpu_preference_not_explicit")
+        self.assertEqual([i["rule_id"] for i in top2], ["gpu_device_removed"])
         self.assertGreater(top2[0]["score"], 80)
 
-        # Explicit GpuPreference=2 silences the weak hint.
+        # GpuPreference=2 is likewise a setting, not proof of actual use.
         g_set = gpu_driver.build_gpu_info({**raw, "gpu_preferences": {r"D:\Games\X6Game-Win64-Shipping.exe": "GpuPreference=2;"}})
         self.assertTrue(g_set["user_gpu_preference"]["explicit_high_performance_found"])
         rules_set = {r["rule_id"] for r in rank_top_reasons(_snapshot_with(g_set), top_n=20)}
@@ -168,7 +162,7 @@ class TestPathAndEnvMatrix(unittest.TestCase):
         js = str(red_data)
         self.assertNotIn("张三", js)
 
-    def test_non_ascii_game_path_degradation_and_blame_rule(self):
+    def test_non_ascii_game_path_is_context_only(self):
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "无限暖暖中文目录" / "Infinity Nikki"
             p.mkdir(parents=True)
@@ -180,7 +174,7 @@ class TestPathAndEnvMatrix(unittest.TestCase):
             self.assertEqual(st["free_gb"], 300.0)
             self.assertTrue(st["meets_60gb_recommendation"])
             top = rank_top_reasons(_snapshot_with(gpu_driver.build_gpu_info({"gpus": [_gpu_block("NVIDIA GeForce RTX 4070", r"PCI\VEN_10DE&DEV_2786", "32.0.15.6590")], "gpu_preferences": {"x": "GpuPreference=2;"}}), st), top_n=10)
-            self.assertIn("path_non_ascii", {r["rule_id"] for r in top})
+            self.assertEqual(top, [])
 
     def test_space_in_path_no_error_and_ascii_preserved(self):
         with tempfile.TemporaryDirectory() as t:

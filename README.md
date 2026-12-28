@@ -6,15 +6,17 @@
 
 暖暖诊所是一款面向《无限暖暖》Windows 玩家的非官方 AI Skill。它能帮你区分闪退、黑屏、无响应、加载停滞、掉帧、登录失败、掉线和高延迟，结合换装、拍照、家园等场景给出下一步建议。你也可以单独咨询画质、查看着色器缓存，或对比多轮复测。
 
-**本页对应 v0.8.0 源码和本地构建包。** 可按[贡献指南](CONTRIBUTING.md)从源码构建。公开发布情况请查看 [GitHub Releases](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases)。
+**本页对应 v0.9.0 源码和本地构建包。** 可按[贡献指南](CONTRIBUTING.md)从源码构建。公开发布情况请查看 [GitHub Releases](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases)。
 
-[v0.8.0 变更](CHANGELOG.md) · [38 份模拟报告](evidence/quality-review/README.md) · [v0.6.1 使用说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)
+[v0.9.0 变更](CHANGELOG.md) · [44 份模拟报告](evidence/quality-review/README.md) · [v0.6.1 使用说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)
+
+**先试一遍**　可以直接对助手说“用暖暖诊所带我一步步排查”。支持选项的助手会让你点选，也能用文字回答。或在本地打开[离线图文向导](infinity-nikki-doctor/assets/guide.html)，选择现象、场景和时间，复制预览文字回到对话。向导本身无需 Python，不读取电脑、不上传答案。若在 GitHub 查看，请先下载 HTML。
 
 ## 安装与第一次使用
 
 在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会检查运行环境，不安装软件。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
 
-1. 下文介绍 v0.8.0 的网络分诊、监测、案例对照和缓存管理。构建后，在 `dist` 中选择 `infinity-nikki-doctor-0.8.0.zip`。若上传平台要求双语信息，改用单独构建的 `-marketplace.zip` 包。两个包的诊断能力相同。
+1. 构建后，在 `dist` 中选择 `infinity-nikki-doctor-0.9.0.zip`。若上传平台要求双语信息，改用单独构建的 `-marketplace.zip` 包。两个包的诊断能力相同。
 2. 如果助手支持导入 Skill ZIP，直接导入。手动安装时，把解压出的 `infinity-nikki-doctor` 文件夹整体放进助手的技能目录。打开这个文件夹就应该能看到 [SKILL.md](infinity-nikki-doctor/SKILL.md)、`scripts`、`assets` 和 `references`。
 3. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
 
@@ -32,13 +34,13 @@ Get-Content -LiteralPath '.\SHA256SUMS.txt'
 Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
 ```
 
-**v0.8.0 环境预检**　解压后，在 `infinity-nikki-doctor` 目录运行以下命令。`mode` 为 `local` 时可运行本机脚本。`conversation` 表示改用对话排查。若系统策略阻止运行，请保留当前策略。输出中的解释器路径只供本机使用。
+**环境预检**　助手会自动复用通过检查的 Python。自己检查时，在解压后的 `infinity-nikki-doctor` 目录运行以下命令。缺少 Python 可按提示自行安装后重新检测，也可直接选对话排查。若系统策略阻止运行，请保留当前策略。
 
 ```powershell
-& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1" -Player
 ```
 
-下文用 `python` 代表预检通过的解释器。如果它不在 PATH 中，可在 PowerShell 中用 `& "解释器的完整路径"` 替换 `python`。
+省略 `-Player` 可查看 JSON 结果。`mode=local` 可用本机脚本，`conversation` 表示继续对话。解释器路径请留在本机。下文用 `python` 代表预检通过的解释器。如果它不在 PATH 中，可在 PowerShell 中用 `& "解释器的完整路径"` 替换 `python`。
 
 </details>
 
@@ -46,26 +48,31 @@ Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
 
 | 你想做什么 | 试着这样说 | 你会得到什么 |
 | --- | --- | --- |
+| 记不清时间 | 昨晚退了好几次，让我选是哪一次。 | [按时间挑选故障](evidence/quality-review/incidents.html)，也可以选“都不是”。 |
+| 分辨网络卡还是画面卡 | 我有游戏里显示的延迟和帧率截图，能一起看吗？ | [按时间对齐延迟和帧率](evidence/quality-review/ping-fps.html)。一张截图只说明当时的情况。 |
+| 笔记本越玩越卡 | 帮我看看有没有用错显卡。我还有温度和功耗记录。 | [只读核对供电、节能和显卡](evidence/quality-review/notebook.html)，区分检查时与故障时的状态。 |
+| 更新前后对比 | 我选了更新前后的两份脱敏摘要，只对比这两个文件。 | [对照版本与复测条件](evidence/quality-review/versions.html)，不重新检查电脑。 |
+| 生成求助文字 | 我要去玩家群里问问，帮我整理简短的求助内容。 | [预览和复制](evidence/quality-review/share.html)，默认社群版，另可展开客服版。 |
 | 排查闪退或卡住 | 昨天换装时窗口无响应，五分钟后恢复了，能查到原因吗？ | 区分闪退、黑屏、无响应和加载停滞，列出当时的记录和还缺的线索。 |
 | 看掉帧和卡顿 | 进家园摆家具后还能操作，但经常从 60 帧掉到 40 帧。我有 HWiNFO 和 PresentMon 表格。 | 分开看负载和逐帧数据，标出可对齐的异常时刻，优先给一项可恢复的验证建议。 |
 | 调整画质 | 我用 2560×1440 的显示器，想保留裙子的纹理，也想尽量跑到 60 帧。 | 按设备和目标给出具体设置，说明先调哪一项、会影响哪些细节。 |
 | 管理着色器缓存 | 只看 DirectX 着色器缓存占了多少空间，先别清理。 | 查看文件数量和大小。需要清理或从备份恢复时，可以再单独提出。 |
 | 排查掉线 | 国际服掉线后回到登录页，能先看本机记录吗？ | 核对同时段无线断开和官网解析超时记录。[查看掉线报告](evidence/quality-review/disconnect.html) |
 | 查看温度变化 | 我有传感器导出的表格，卡顿时温度和频率有什么变化？ | 看同一时段的温度、频率和功耗，标出读数不足的部分。[查看温度示例](evidence/quality-review/thermal.html) |
-| 参考过往案例 | 把我选的两份脱敏摘要和类似公开案例分开列出来。 | 展示相近场景的以往改动与结果，保留没有改善的记录。[查看案例](evidence/quality-review/cases.html) |
+| 回顾个人记录 | 对照我选的两份脱敏摘要，看看以前在同一场景试过哪些方法。 | 展示以往改动和结果，包括没有改善的记录。[查看个人记录样例](evidence/quality-review/cases.html) |
 | 对比复测结果 | 对比我选的上次摘要。关掉悬浮窗后，同一个传送点试了三次，半小时没再闪退。 | 对照各轮的场景、版本、改动和新记录，说明问题是否再次出现，以及还需要观察什么。 |
 
 ## 看一份诊断报告
 
 HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再列出 AI 可以帮你做的事和需要你操作的步骤。切换到**专业模式**，可以核对时间线、错误码、设备信息和日志摘录。
 
-[浏览 38 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟诊断数据。报告中的分步图示配合操作卡阅读，展开可查注意事项、核对方法和恢复方式。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
+[浏览 44 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟诊断数据。报告中的分步图示配合操作卡阅读，展开可查注意事项、核对方法和恢复方式。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
 
 ### 看懂运行趋势
 
 - [家园掉帧样例](evidence/quality-review/performance.html)展示帧率和显卡负载。红色虚线标明可对应的故障时刻。前后各 30 秒分开解释，无法对应的读数只作背景。
 - [英文逐帧样例](evidence/quality-review/frames-en.html)展示显示帧、应用帧间隔、1% Low 和长帧。Windows 自带计数器只看系统负载。逐帧数据需导入记录。温度和功耗可从现有文件导入，也可单独批准读取已开启的 LibreHardwareMonitor 或 OpenHardwareMonitor。无需另装软件。
-- 仅导入你指定的本地 CSV 或 JSON。也可在对话里提供隐去个人信息的截图和文字。助手按需查阅游戏公告、显卡厂商发布说明和公开社区反馈，并分开标注来源、时间、版本和不确定性。
+- 仅导入你指定的本地 CSV 或 JSON。也可在对话里提供隐去个人信息的截图和文字。助手会核对读数来源、时间和单位，说明哪些数据能对应到故障时刻。
 
 ## 哪些操作需要我确认？
 
@@ -87,6 +94,10 @@ HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再�
 
 诊断默认离线，HTML 始终离线。只有你单独批准的官网连接检查会从本机尝试主动联网，解析和连接服务可以看到正常连接信息。工具不会上传诊断内容或自动提交工单。AI 助手可能联网查阅官方公告，对话内容和工具输出如何处理取决于你使用的助手及其隐私设置。分享前请检查报告的两种模式，遮盖账号、用户名、路径等个人信息，避免公开原始日志和转储文件。
 
+**怎么复制求助内容？**
+
+在普通模式下找到求助摘要。社群版只列现象、场景、简要配置、错误类别和尝试结果。需要联系客服时，展开客服版，核对时间、版本和已做的检查，再点复制。浏览器不允许读写剪贴板时，可手动复制选中的文字。是否发送由你决定。
+
 **下一次还能接着查吗？**
 
 可以。暖暖诊所默认不保存供下次使用的摘要。希望下次对比时，告诉助手“这次请另存一份脱敏摘要”。摘要只保留设备型号、版本、时间、必要读数、错误类别和复测信息等，不含原始日志、图片、路径或操作授权。下一次由你指定这份 JSON 文件。同一问题最多保留首次诊断和最近 9 轮复测，旧版摘要仍能读取。[查看多轮复测示例](evidence/quality-review/retests.html)。
@@ -101,7 +112,11 @@ HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再�
 
 **如何分辨资料的可信度？**
 
-[驱动厂商说明](evidence/quality-review/driver.html)、[版本公告](evidence/quality-review/maintenance.html)、[公开案例和个人案例](evidence/quality-review/cases.html)分别标注。首批资料含 5 条驱动记录、4 条版本记录和 7 条公开社区案例。遇到新版本或资料超过 30 天未核验时，助手按需查官网。个人案例只从你这次选择的脱敏摘要提取，最多 8 份，不自动扫描或上传，也不计入本轮复测。
+- **官方资料**　核对[版本公告](evidence/quality-review/maintenance.html)、[驱动厂商说明](evidence/quality-review/driver.html)或微软、Epic 的文档，确认适用的版本、设备和触发条件。遇到新版本或资料超过 30 天未核验时，助手按需查官网。
+- **本机证据**　说明故障当时有什么报错、读数和复测结果。仅凭缓存很大或后台有录屏程序，不能判断闪退原因。可另选最多 8 份[个人脱敏摘要](evidence/quality-review/cases.html)回顾以往尝试，不自动扫描或上传，也不计入本轮复测。
+- **技术推断**　说明哪些解释还需验证。优先采用适用的官方方案。缺少官方结论但有本次故障线索时，可先做一项低风险、可恢复的对照测试，了解目的、风险、恢复方法和判断标准。证据不足时会告诉你缺什么、怎么查。
+
+助手不搜集或引用玩家帖。若你主动询问网上的某个方法，助手会对照官方资料和本机情况解释风险与证据缺口，不把偏方写进处理方案。
 
 ## PowerShell 命令行
 
@@ -154,7 +169,7 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario ho
 
 `--lang en` 切换报告界面语言，原始引文保留原文。已知故障时间时可加 `--incident-at` 并注明时区。更多参数见 `python -B .\scripts\run_diagnosis.py --help` 和 [JSON 字段说明](infinity-nikki-doctor/references/schema.md)。
 
-**6. 离线排查掉线、对照个人案例或检查备份**
+**6. 离线排查掉线、对照个人记录或检查备份**
 
 以下是三个独立示例，选择需要的一行，并改成你确认的区服、时间和文件。校验备份只读清单和相关文件，不会恢复。
 
@@ -165,6 +180,15 @@ python -X utf8 -B .\scripts\clean_cache.py verify --manifest "D:\NikkiBackup\exa
 ```
 
 [精确选择缓存](evidence/quality-review/cache-targeted.html)时，用 `--targets` 将预览和清理限制到同一批目录。详见[独立缓存命令](infinity-nikki-doctor/scripts/clean_README.md)。
+
+**7. 单独比较两份摘要，或导入游戏延迟和帧率记录**
+
+比较时按先后顺序选择两个已保存的 JSON 文件。监测表可以只有 `at,game_ping_ms,fps` 三列，其中 `at` 为带时区的日期时间。可参考[表格示例和时间对齐规则](infinity-nikki-doctor/references/performance.md)。
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --compare-summaries "$HOME\nikki-before.json" "$HOME\nikki-after.json" --format html --output "$HOME\nikki-versions.html"
+python -X utf8 -B .\scripts\run_diagnosis.py --symptom high_latency --monitor-file "$HOME\ping-fps.csv" --format html --output "$HOME\nikki-ping.html"
+```
 
 ## 参与项目
 

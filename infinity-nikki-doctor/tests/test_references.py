@@ -16,6 +16,30 @@ def fixture():
 
 
 class ReferenceTests(unittest.TestCase):
+    def test_discussion_pages_on_vendor_domains_are_not_release_notes(self):
+        from scripts.parse_references import review_references
+        urls = (
+            "https://www.nvidia.com/en-us/geforce/forums/example",
+            "https://forums.developer.nvidia.com/t/example",
+            "https://community.amd.com/t5/example",
+            "https://community.intel.com/t5/example",
+            "https://learn.microsoft.com/en-us/Answers/questions/1/example",
+            "https://dev.epicgames.com/community/test",
+        )
+        data = dict(fixture(), reference_sources=[dict(SOURCE, url=url) for url in urls] + [SOURCE])
+        official = build_official_verification(data, generated_at=CHECKED)
+        review = review_references(data, official, branch="performance")
+        self.assertEqual([row["url"] for row in review["sources"]], [SOURCE["url"]])
+
+    def test_legacy_entries_count_toward_the_raw_snapshot_limit(self):
+        from scripts.parse_references import review_references
+        legacy = dict(SOURCE, kind="community")
+        for count, expected in ((23, 1), (24, 0)):
+            data = dict(fixture(), reference_sources=[legacy] * count + [SOURCE])
+            official = build_official_verification(data, generated_at=CHECKED)
+            review = review_references(data, official, branch="performance")
+            self.assertEqual(len(review["sources"]), expected)
+
     def test_release_sources_tiers_and_statuses_remain_traceable(self):
         from scripts.parse_official_snapshot import is_official_https_url, extract_https_host
         assets = Path(__file__).resolve().parents[1] / "assets"
@@ -61,6 +85,8 @@ class ReferenceTests(unittest.TestCase):
         data["reference_sources"] = [
             SOURCE, dict(SOURCE, kind="community", url="https://www.bilibili.com/read/cv123", title="Overlay",
                          topic="overlay", content_access="snippet_only"),
+            dict(SOURCE, kind="community", url="https://www.nvidia.com/en-us/legacy"),
+            dict(SOURCE, url="https://learn.microsoft.com/en-us/windows/", content_access="snippet_only"),
             dict(SOURCE, url="https://www.nvidia.com.evil.org/release"), dict(SOURCE, url="https://trusted@www.amd.com/"),
             dict(SOURCE, published_at="2030-01-01", url="https://www.amd.com/en/"),
             dict(SOURCE, kind="vendor", url="https://reddit.com/r/game"),
@@ -70,10 +96,11 @@ class ReferenceTests(unittest.TestCase):
         review = review_references(data, official, branch="performance", game_version="3.0",
                                    adapter={"name":"NVIDIA RTX", "vendor":"NVIDIA", "driver_version": "32.0.15.1234"})
         self.assertEqual(len(review["sources"]), 2)
-        vendor, community = review["sources"]
+        vendor, snippet = review["sources"]
         self.assertEqual(vendor["state"], "matched")
-        self.assertEqual(community["state"], "snippet")
-        self.assertEqual(community["kind"], "community")
+        self.assertEqual(snippet["state"], "snippet")
+        self.assertEqual(snippet["publisher"], "Microsoft")
+        self.assertTrue(all(row["kind"] == "vendor" for row in review["sources"]))
         self.assertNotIn("private", str(review))
         self.assertNotIn("evil.org", str(review))
         self.assertFalse(any("nvidia" in x["url"] for x in official["sources"]))
@@ -101,13 +128,14 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual(mismatch["sources"][0]["state"], "conflict")
         self.assertEqual(review_references(sources, official, branch="update_fail")["sources"], [])
 
-    def test_both_modes_identify_different_publishers(self):
+    def test_old_snapshots_and_reports_only_show_vendor_references(self):
         from scripts.report_html_report import render_html_report
         from scripts.report_markdown_report import render_markdown_report
         from test_v07_delivery import run_cli
         data = fixture()
-        data["reference_sources"] = [SOURCE, dict(SOURCE, kind="community", title="Example",
-            url="https://www.reddit.com/r/InfinityNikki/", topic="overlay", driver_version=None)]
+        legacy = dict(SOURCE, kind="community", title="Legacy workaround",
+                      url="https://www.reddit.com/r/InfinityNikki/", topic="overlay", driver_version=None)
+        data["reference_sources"] = [legacy, SOURCE]
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "reference.json"
@@ -115,11 +143,18 @@ class ReferenceTests(unittest.TestCase):
             rc, raw = run_cli("--official-snapshot", str(file), "--symptom", "performance")
             self.assertEqual(rc, 0)
             report = json.loads(raw)
-            page = render_html_report(report)
-            self.assertEqual(page.count('class="source-review"'), 2)
-            for value in (page, render_markdown_report(report)):
-                self.assertIn("厂商资料", value)
-                self.assertIn("社区线索", value)
-                self.assertIn(SOURCE["url"], value)
-                self.assertNotIn('href="https', value)
+            self.assertNotIn(legacy["title"], raw)
+            self.assertNotIn(legacy["url"], raw)
+            self.assertEqual([s["url"] for s in report["reference_review"]["sources"]], [SOURCE["url"]])
+            # A pre-upgrade normalized report may already carry this source.
+            report["reference_review"]["sources"].append(dict(legacy, state="matched", publisher="www.reddit.com"))
+            for lang, label in (("zh-CN", "厂商资料"), ("en", "Vendor source")):
+                page = render_html_report(report, lang=lang)
+                self.assertEqual(page.count(SOURCE["url"]), 2)  # One per display mode.
+                for value in (page, render_markdown_report(report, lang=lang)):
+                    self.assertIn(label, value)
+                    self.assertIn(SOURCE["url"], value)
+                    self.assertNotIn(legacy["url"], value)
+                    self.assertNotIn(legacy["title"], value)
+                    self.assertNotIn('href="https', value)
             self.assertNotIn("Driver release notes", str(report["repair_plan"]))

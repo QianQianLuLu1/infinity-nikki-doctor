@@ -1,0 +1,62 @@
+"""Synchronize the offline guide's inline catalog from the Skill, without browser I/O."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+SKILL = Path(__file__).resolve().parents[1] / "infinity-nikki-doctor"
+sys.path.insert(0, str(SKILL))
+from scripts import SKILL_VERSION
+from scripts.scene_guidance import SCENES
+from scripts.triage_questionnaire import pick_questions
+from scripts.triage_symptom_branches import BRANCHES, branch_label
+
+
+# English glosses share question and option identities with the dialogue.
+EN = {
+    "screen_state": ("What happened when you pressed Start?", {"black": "Black or white screen", "desktop": "Back to desktop"}),
+    "error_popup": ("Did you see an error message?", {"dll": "Missing DLL or 0xc000007b", "driver": "Graphics driver error", "none": "No message"}),
+    "stage": ("Where did progress stop?", {"download": "Downloading", "verify": "Checking files", "after": "Installed but won't start"}),
+    "network_env": ("Were you using a game accelerator, VPN or proxy?", {"on": "Yes", "off": "No", "unsure": "Unsure"}),
+    "timing": ("How long were you playing?", {"minutes": "A few minutes", "tens": "Over ten minutes", "random": "Time and place vary"}),
+    "rt_toggle": ("Does the game still crash with ray tracing off?", {"fixed": "No crash since", "still": "Still crashes", "untested": "Haven't tried"}),
+    "reproducible": ("Does it happen in the same place?", {"always": "Every time", "sometimes": "Occasionally"}),
+    "ini_history": ("Did you change graphics settings or configuration files beforehand?", {"yes": "Yes", "no": "No", "unknown": "Unsure"}),
+    "hang_outcome": ("What happened after the freeze?", {"recovered": "The game recovered", "stuck": "Had to close the game", "exit": "Back to desktop", "black": "Black screen then recovery"}),
+    "stall_duration": ("How long did the freeze last?", {"short": "Under a minute", "long": "At least a minute", "unknown": "Unsure"}),
+    "loading_stage": ("Where did loading stop?", {"launcher": "Launcher download or verification", "login": "Signing in", "scene": "Map entry or teleport"}),
+    "loading_progress": ("Did anything change while you waited?", {"moving": "Slow progress", "stuck": "No change", "unresponsive": "Windows said not responding", "exit": "Back to desktop"}),
+    "overclock": ("Any overclock, undervolt, XMP or EXPO?", {"yes": "Yes", "no": "Default settings"}),
+    "performance_pattern": ("What did the stutter feel like?", {"steady": "Steadily low FPS", "spikes": "Short freezes", "later": "Worse over time", "first": "First entry"}),
+    "performance_scope": ("Is it limited to one scene?", {"specific": "One scene", "all": "Several scenes", "unsure": "Unsure"}),
+    "crash_shape": ("Which outcome sounds closest?", {"launch": "Launch failure", "play": "Crash during play", "performance": "Low FPS", "freeze": "Freeze", "loading": "Loading stalled", "black": "Black screen then recovery", "update": "Update failure", "login": "Sign-in failed", "disconnect": "Back to login", "latency": "High ping"}),
+    "connection_scope": ("Did other apps lose connectivity too?", {"game": "Only the game", "all": "Other apps too", "unsure": "Unsure"}),
+}
+
+
+def catalog():
+    issues = {}
+    for branch in BRANCHES:
+        questions = []
+        for question in pick_questions(branch):
+            key = question["key"]
+            text, labels = EN[key]
+            options = {o["value"]: [o["label"], labels[o["value"]]] for o in question["options"]}
+            questions.append({"key": key, "prompt": [question["text"], text], "options": options})
+        issues[branch] = {"name": [branch_label(branch), branch_label(branch, True)], "questions": questions}
+    return {"version": SKILL_VERSION, "scenes": SCENES, "issues": issues}
+
+
+def main():
+    path = SKILL / "assets" / "guide.html"
+    source = path.read_text("utf-8")
+    start = '<script id="catalog" type="application/json">'
+    head, body = source.split(start)
+    _, tail = body.split("</script>", 1)
+    raw = json.dumps(catalog(), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+    path.write_text(head + start + raw + "</script>" + tail, encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -30,11 +30,11 @@ from scripts.actions_restart_gate import build_restart_gate
 from scripts.collect_cpu_info import build_cpu_info
 from scripts.collect_summary import load_summary
 from scripts.knowledge import knowledge_for
-from scripts.diagnosis_summary import test_info
+from scripts.diagnosis_summary import test_info, compare_saved
 from scripts.collect_deep_sampler import collect_deep_profile
 from scripts.player_context import STABILITY, stability_history
 from scripts.network_advice import local_network, NETWORK_BRANCHES
-from scripts.collect_monitor import collect_live, collect_sensors, load_monitor, validate_duration, validate_monitor_options
+from scripts.collect_monitor import collect_live, collect_sensors, load_monitors, validate_duration, validate_monitor_options
 from scripts.parse_analysis import build_analysis
 from scripts.collect_dump_structure import summarize_dump_files
 from scripts.collect_game_config import inspect_game_config, inspect_quality_settings
@@ -102,10 +102,13 @@ def build_parser() -> argparse.ArgumentParser:
         prog="run_diagnosis.py",
         description=f"Nikki Doctor · 暖暖诊所 v{SKILL_VERSION}｜《无限暖暖》Windows PC 只读故障诊断与画质建议。默认不写入文件。清理缓存需另行确认并运行 clean_cache.py。",
     )
+    parser.add_argument("--choose-incident", action="store_true", help="时间不明时列出近期游戏故障候选，等待玩家选择")
     parser.add_argument("--case-summary", action="append", metavar="FILE",
                         help="只读参考玩家点选的脱敏摘要，可重复指定至多 8 份，与连续复测分开")
     parser.add_argument("--summary-out", help="仅本次另存脱敏摘要，指定新的 .json 文件，不覆盖")
     parser.add_argument("--compare-with", help="只对比你指定的一份脱敏 JSON 摘要")
+    parser.add_argument("--compare-summaries", nargs=2, metavar=("OLD", "NEW"),
+                        help="仅对比指定的两份脱敏摘要，按先后顺序传入，不读取设备或游戏日志")
     parser.add_argument("--scenario", default=None, help="场景，如 home、map、event、dungeon、teleport、photo、wardrobe")
     parser.add_argument("--stability", help="仅填写确认的稳定性线索，逗号分隔，例如 xmp,undervolt 或 power_loss")
     parser.add_argument("--region", choices=("cn", "global"), help="网络排查区服。只核对已有记录，不启动联网检查")
@@ -278,6 +281,13 @@ def build_advice_summary(top_reasons: list[dict], links: dict) -> dict[str, list
 def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     """Execute read-only collection, scanning, ranking and report assembly."""
     probes: list[dict[str, Any]] = []
+    if getattr(args, "compare_summaries", None):
+        allowed = {"compare_summaries", "format", "lang", "output"}
+        defaults = vars(build_parser().parse_args([]))
+        if any(k not in allowed and v != defaults.get(k) for k, v in vars(args).items()):
+            raise ValidationError("比较两份摘要时只可额外指定 --format、--lang 和新文件 --output")
+        before, after = args.compare_summaries
+        return compare_saved(load_summary(before), load_summary(after), validate_lang(args.lang))
 
     summary_out = getattr(args, "summary_out", None)
     compare_with = getattr(args, "compare_with", None)
@@ -348,6 +358,11 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             skip_reasons.pop("deep_sampling", None)
 
     network = (triage_plan or {}).get("branch") in NETWORK_BRANCHES
+    choose_incident = getattr(args, "choose_incident", False)
+    if choose_incident and (not triage_plan or network or triage_plan["branch"] in ("performance", "update_fail")
+                            or args.no_redact or args.incident_at or compare_with or summary_out or case_paths
+                            or has_monitor or args.deep or args.emit_actions):
+        raise ValidationError("候选时间仅用于只读游戏故障分诊。先选择本次时间，再进行监测、导出摘要或复测。")
     region = getattr(args, "region", None)
     if region is not None and not network:
         raise ValidationError("--region 仅适用于登录失败、掉线或高延迟排查")
@@ -472,7 +487,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         validate_output_target(summary_out, **roots, local_appdata=local_appdata, fmt="summary")
     previous = load_summary(compare_with, **roots) if compare_with is not None else None
     personal_cases = [load_summary(path, **roots) for path in case_paths]
-    traces = [load_monitor(file, incident_at=incident_at, **options, **roots) for file in files]
+    traces = load_monitors(files, incident_at=incident_at, **options, **roots)
 
     storage_info = _probe(
         "disk_space_ascii_media",
@@ -826,6 +841,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         "probes": probes,
         "input": {
             "crash_days": crash_days,
+            **({"choose_incident": True} if choose_incident else {}),
             "incident_at": incident_at,
             "extra_log_path_supplied": bool(extra_log_dir),
             "symptom_hint_supplied": bool(symptom_hint),
@@ -862,11 +878,17 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     if test:
         report["test_info"] = test
     report = align_graphics_advice(prioritize_retest(ensure_decision(report, lang), previous))
+    # A broad scan may include unrelated older faults. Keep technical suggestions
+    # within the reviewed incident plan, including after a retest.
+    plan = report["repair_plan"]
+    current_ids = {row["id"] for row in plan["agent"] + plan["manual"]}
     if triage_result:
+        planned = (report.get("triage") or {}).get("actions_planned", [])
+        report["triage"] = dict(report["triage"], actions_planned=[key for key in planned if key in current_ids])
         report["knowledge"] = knowledge_for(report, personal_cases)
     if getattr(args, "emit_actions", False):
         def _build_actions_safe() -> dict[str, Any]:
-            action_set = build_actions(report, triage_result)
+            action_set = build_actions(report, triage_result, current_ids=current_ids)
             action_set["restart_gate"] = build_restart_gate(action_set.get("items") or [])
             return action_set
 
@@ -933,7 +955,7 @@ def _empty_classification() -> dict[str, Any]:
     order = ["gpu_crash", "cache_corruption", "resource_exhaustion", "init_failure", "scene_or_version_issue", "system_policy"]
     labels = {
         "gpu_crash": "GPU 崩溃",
-        "cache_corruption": "缓存损坏",
+        "cache_corruption": "着色器、管线或资源读取异常",
         "resource_exhaustion": "资源耗尽",
         "init_failure": "初始化失败",
         "scene_or_version_issue": "场景或版本问题",

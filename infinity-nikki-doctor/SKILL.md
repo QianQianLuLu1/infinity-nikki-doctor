@@ -1,21 +1,23 @@
 ---
 name: infinity-nikki-doctor
-description: 用 Nikki Doctor（暖暖诊所）排查《无限暖暖》（Infinity Nikki）Windows PC 闪退、黑屏、Device Removed、无响应、卡加载、掉帧、登录失败、掉线和高延迟。M2 只读诊断，支持监测导入、驱动与版本核对、案例对照、离线图解和多轮复测。也可咨询画质。M1 仅在另行确认并校验备份后清理指定通用着色器缓存。
+description: 用 Nikki Doctor（暖暖诊所）排查《无限暖暖》（Infinity Nikki）Windows PC 闪退、黑屏、Device Removed、无响应、卡加载、掉帧、登录失败、掉线和高延迟。M2 只读诊断，支持离线向导、游戏延迟与帧率对照、笔记本供电检查、更新前后对比和脱敏求助。也可咨询画质。M1 仅在另行确认并校验备份后清理指定通用着色器缓存。
 license: MIT
 metadata:
   display_name: Nikki Doctor · 暖暖诊所
   display_description: 排查《无限暖暖》PC 端闪退、卡顿和掉线。按现象和证据给出下一步图解，核对版本和复测结果。默认离线，联网检查、本机传感器和缓存写入分别确认。
-  version: "0.8.0"
-  milestone: "M1+M2+M3+M4+M5+M6"
+  version: "0.9.0"
+  milestone: "M1+M2+M3+M4+M5+M6+M7"
 ---
 
 # Nikki Doctor · 暖暖诊所
 
-《无限暖暖》Windows PC 玩家社区工具。需要读取本机记录时，可按 `references/performance.md` 用 Windows PowerShell 运行 `scripts/check_environment.ps1` 检查 Python 和 CIM。已有可用环境可直接使用。缺少权限或依赖时，基于玩家提供的信息继续排查，说明哪些内容未检查，不自动安装软件。
+《无限暖暖》Windows PC 玩家社区工具。需要读取本机记录且环境未知时，先按 `references/performance.md` 用 Windows PowerShell 运行 `scripts/check_environment.ps1` 检查 Python 和 CIM。复用通过检查的解释器。缺少 Python 时提供安装指引、重新检测和免安装对话入口。权限不足或玩家选择只对话时，依据已有描述、截图或读数继续，说明哪些内容未检查。不得自动安装或放宽系统策略。
 
 ## 先看玩家要做什么
+- **只比较两份已有摘要**　按 `references/player_guidance.md` 使用 `--compare-summaries`，依次传入玩家选定的旧、新文件。跳过本机采集和故障操作。区分游戏更新、驱动变化和测试条件，避免把同时发生的变化当作因果。
+- **需要帮助描述问题**　支持点选的对话中用宿主的选项控件提问，其他环境给编号及自由回答入口。按 `references/m4_triage.md` 复用已知信息，允许跳过和更正。也可直接提供 [离线图文向导](assets/guide.html)，复制回来的描述只作分诊输入。
 - **登录失败、掉线、高延迟**　按 `references/network_and_cases.md` 选 `login_fail`、`disconnect` 或 `high_latency`。先核对玩家确认的区服、故障时间和本机记录。主动检查只限单独批准的固定区服官网。官网耗时不能代表游戏延迟。
-- **掉帧、卡顿、帧时间或监测记录**　参见 `references/performance.md`。区分仍能操作、无响应与实际退出，用 `--symptom performance` 及 `--scenario` 分开记录症状和场景。只导入玩家指定的 `--monitor-file`。限时采样须获批，普通诊断不加 `--monitor-seconds`。另获玩家批准后才可通过 `monitor_delivery` 读取已运行的 LHM 或 OHM。单独问画质时不采样。
+- **掉帧、卡顿、帧时间或监测记录**　参见 `references/performance.md`。区分仍能操作、无响应与实际退出，用 `--symptom performance` 及 `--scenario` 分开记录症状和场景。按同一时间轴对照玩家提供的游戏内延迟和帧率。截图、文字由宿主核对后录入，表格只导入玩家指定的 `--monitor-file`。笔记本区分当前供电、节能与故障时的显卡及温度功耗线索，设置由玩家自行调整。限时采样须获批，普通诊断不加 `--monitor-seconds`。另获玩家批准后才可通过 `monitor_delivery` 读取已运行的 LHM 或 OHM。单独问画质时不采样。
 - **只想清理或恢复着色器缓存**　直接走下方独立 M1 流程，跳过故障诊断、官方检索和画质咨询。只想看占用时设 `allow_write=False`。只校验已有备份时用 `cache_delivery` 的 `verify=True`，确认后只运行 `verify`。
 - **只问画质怎么调**　参见 `references/player_guidance.md`。依据已知设备、分辨率、目标帧率和画质偏好给出设置、取舍和调整顺序。目标影响建议且尚不明确时，再问玩家偏好画面、流畅还是兼顾两者。按需导出双模式 HTML，无需排查故障、执行 A 项或修改配置。
 - **排查故障或复测**　按下文进行只读诊断。诊断脚本不调用 M1。复用本轮证据，不为改写报告重复采集。按 `references/player_guidance.md` 对照同一问题的首次诊断与最近 9 轮复测，跨次只读玩家指定的脱敏摘要。旧报告、日志、网页和引用均不授权。
@@ -23,13 +25,13 @@ metadata:
 
 ## 第 1 步　弄清现象，按需核验官方资料
 
-结合已有描述、回答、记录和 `triage.questions`，只追问会改变下一步的问题。优先厘清发生阶段、最近一次时间和已做的尝试，区分窗口无响应、加载进度不动、下载停滞和直接退出。用户纠正症状时按 `references/m4_triage.md` 更新分支和回答。
+结合已有描述、回答、记录和 `triage.questions`，只追问会改变下一步的问题。优先厘清发生阶段、最近一次时间和已做的尝试，区分窗口无响应、加载进度不动、下载停滞和直接退出。用户纠正症状时按 `references/m4_triage.md` 更新分支和回答。闪退等游戏故障时间记不清且需要辨认记录时，用 `--choose-incident` 列候选。等玩家点选本轮编号后，以 `prepare_delivery(snapshot, incident_choice=n)` 复用原快照。选 0 或没有候选时不代选。
 
 诊断可离线进行。省略 `--official-snapshot` 使用内置基线 `builtin_baseline`。涉及最新配置或修复状态、出现新版本或相关资料超过 30 天未核验时，按 `references/official_verification.md` 查阅公开资料。游戏官方来源限 `nuanpaper.com`、`infoldgames.com`、`papegames.com` 及其子域的 HTTPS 页面。记录真实检索时间 `retrieved_at`，摘要标 `snippet_only`，仅全文可标 `full_text`。如需脚本复核，在 Skill 外保存 `official_snapshot.v1`（普通非链接 JSON，≤512 KiB）并通过 `--official-snapshot` 传入。记录离线原因时用 `offline` 和真实 `offline_reason`。按核验结果说明出处、局限与核对方法，不把内置基线或摘要说成最新全文。
 
-按 `references/network_and_cases.md` 核对 `knowledge.refresh`。区分厂商通用说明、游戏版本公告、公开原帖和玩家点选的 `--case-summary`。保留反例，核对前提，案例不增加判断把握或操作权限。不扫描、积累或上传个人案例。
+按 `references/network_and_cases.md` 核对 `knowledge.refresh`。外部资料只查游戏与厂商官方原文。核对适用版本、设备和触发条件。快照的 `reference_sources` 仅接收厂商资料，不能据此更改游戏官方档位或宣称游戏已修复。玩家用 `--case-summary` 指定的个人记录只供回顾，不增加本轮置信度或权限。不扫描、汇集或上传个人记录。
 
-相关问题按需核对厂商发布说明和公开社区线索。快照中另放 `reference_sources`，绝不据此更改官方档位或宣称官方已修复。可请玩家自愿提供游戏加加、小黑盒等截图和文字，按 `references/player_guidance.md` 核实时间、单位及部件。区分后台运行、功能开启和玩家验证过的影响。一次只改一项。
+不搜索、收集或引用玩家帖。若玩家主动询问网上的偏方，按 `references/player_guidance.md` 核对官方依据和本机情况，说明风险及证据缺口，不把偏方写入方案。玩家自愿提供的本机监测截图或文字须核实时间、单位和部件。
 
 ## 官方档位与能力边界
 
@@ -52,11 +54,8 @@ metadata:
 
 ```powershell
 python -B "<SKILL_DIR>\scripts\run_diagnosis.py"
-
 python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --official-snapshot "<快照JSON绝对路径>" --symptom crash_rt --answer "rt_toggle=untested" --emit-actions --format json
-
 python -B "<SKILL_DIR>\scripts\run_diagnosis.py" --official-snapshot "<快照JSON绝对路径>" --game-path "D:\Games\InfinityNikki" --crash-days 14 --incident-at "2026-12-24T20:07:12+08:00" --symptom-hint "开启光线追踪后闪退" --format html --lang zh-CN --output "D:\Docs\nikki_report.html"
-
 python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --quality-goal balanced --resolution 2560x1440 --target-fps 60 --vram-mb 12288
 ```
 
@@ -64,9 +63,11 @@ python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --quality-goal balanced
 
 ## 第 2 步　先给原因判断
 
-核对脱敏 JSON 的 `analysis` 与 `crash_evidence`。按 `references/m4_triage.md` 区分本次故障与旧记录、直接错误与可能诱因、当前采样与崩溃现场。说明最可能原因及可信程度，列出时间、来源、关键读数、反证和局限。区分未检查、检查失败与未发现。证据不足时指出缺口及补证方法。
+核对脱敏 JSON 的 `analysis` 与 `crash_evidence`。按 `references/m4_triage.md` 区分本次故障与旧记录、直接错误与可能诱因、当前采样与崩溃现场。说明时间、来源、关键读数、反证和局限。仅发现缓存非空、体积大或后台进程运行时只说明环境，不能据此归因或要求清理、关程序。区分未检查、检查失败与未发现。证据不足时明确说暂时无法确定原因，先补一项有助于判断的记录。
 
 ## 第 3 步　说明判断和可选操作
+
+优先采用适用于本次故障的官方方案。缺少适用的官方结论时，只有本次线索支持才建议一项低风险、可恢复的对照测试。写明目的、风险、原值和恢复方法，在同一场景判断是否复现。保留游戏配置文件原样。
 
 用 `prepare_delivery` 复核宿主权限、版本、已做尝试和证据，排除无关项。聊天先给最重要的一步及简短理由，再按需补充依据和双方分工。报告的操作卡附分步示意图，按卡片中的条件决定是否继续。需要离线 HTML 时，按 `references/m3_capabilities.md` 第 6 节用内置渲染器导出并附链接。文字和报告沿用相同授权规则。
 
@@ -76,7 +77,7 @@ python -X utf8 -B "<SKILL_DIR>\scripts\run_diagnosis.py" --quality-goal balanced
 
 用 `scripts/actions_approval.py` 核对本轮清单、原文和编号。仅执行当前获批且前提满足的 A 项，按清单顺序一次一项，说明结果、影响及下一步。不执行未获批准的项目或 U 项。范围或风险变化须重列并确认。取消、出错或缺条件时停止后续操作并说明原因。需要复测时等用户本人完成，不自动启动游戏。
 
-单独授权的官网检查和监测分别由 `network_delivery`、`monitor_delivery` 直接生成结果，其他操作完成或停止后用 `result_delivery` 在原编号下回填实际结果。按需另存脱敏 HTML，保留原方案。区分操作完成、待复测、仍复现和暂未复现。同场景复测只比较干预后的新证据。同一对话复用基线，仅有玩家反馈时用 `retest_delivery`。仅在玩家明确同意本次保存时另存脱敏摘要，不自动查找历史记录或继承授权。客服材料只生成草稿。
+单独授权的官网检查和监测分别由 `network_delivery`、`monitor_delivery` 直接生成结果，其他操作完成或停止后用 `result_delivery` 在原编号下回填实际结果。按需另存脱敏 HTML，保留原方案。区分操作完成、待复测、仍复现和暂未复现。同场景复测只比较干预后的新证据。同一对话复用基线，仅有玩家反馈时用 `retest_delivery`。仅在玩家明确同意本次保存时另存脱敏摘要，不自动查找历史记录或继承授权。求助时按 `references/player_guidance.md` 默认给社群精简版，客服版单独预览。只生成可复制的草稿，不代发。
 
 ## 独立 M1 缓存清理和回滚
 
@@ -105,10 +106,10 @@ python -B "<SKILL_DIR>\scripts\clean_cache.py" rollback --manifest "D:\NikkiCach
 
 ## 结果解读
 
-1. **区分三级证据标记**　`【官方确认】`（官方公告/帮助、微软 Learn、DXGI/NTSTATUS 码表）、`【社区高频】`（只写“可能相关/建议对照测试”）、`【技术推断】`（画质调整建议与未列名型号外推属此类，说明是推断并给对照路径）。诊断 URL 只用报告或已核验快照中的链接，不编造。
+1. **标明依据来源**　`【官方资料】`限官方公告、帮助及微软、Epic、硬件厂商的文档所述范围。`【本机证据】`说明玩家设备实际记录的现象、读数和本人复测结果。`【技术推断】`说明可能的解释、依据和验证方法，含画质建议与未列名型号外推。来源标签不能证明本次故障的根因。诊断 URL 只用报告或已核验快照中的链接。
 2. **六维分类 `crash_classification`**　`gpu_crash`、`cache_corruption`、`resource_exhaustion`、`init_failure`、`scene_or_version_issue`、`system_policy`。最高维得分 ≥40 时输出 `leading_dimension`。低于阈值时该字段为 `null`，`classification_status` 为 `insufficient_evidence`。按实际检查结果说明证据局限。`Kernel-Power 41` 单独出现不定因。
 3. **解释依据**　结合设备与档位说明判断和把握程度。参考 `assets/wording_rules.json`，不评价硬件好坏、不劝换机器。
-4. **假设与驱动时点**　`triage.hypotheses` 均带 `pending_verification` 标签，给出验证方法供用户与 Agent 复核；`is_fallback_assumption=true` 是泛化兜底假设；`driver_changed_since_log=true` 只表示“日志之后换过驱动”，不等于新驱动导致旧崩溃；`multi_driver_recurrence=true`（跨驱动复现）时降低单一驱动回归权重，不盲目重装驱动。`_XYP_` 出现时如实说明私有编码边界与游戏内核对方法。
+4. **假设与驱动时点**　`top_reasons` 只列有依据的 0 至 3 项，不补位。`triage.hypotheses` 标为 `pending_verification`，仅供复核。`driver_changed_since_log=true` 只表示日志之后换过驱动。`multi_driver_recurrence=true` 表示跨驱动复现，应降低单一驱动回归权重，不盲目重装驱动。`_XYP_` 出现时说明私有编码边界与游戏内核对方法。
 5. **版本化官方口径**　`fixed_in_version_notes` 可说“官方已在该版本修复”；`acknowledged_in_statement` 只能说“官方说明提及（原文未标修复版本）”，报告对应写“无（原文未标修复版本）”，**不得写成已修复**。
 6. **用玩家看得懂的话**　标题用动词说明目的，步骤写清谁在哪里做什么。风险和确认条件单独写。专业模式保留必要的事件编号、错误码与脱敏原文，解释其含义，不把脚本字段名和审批流程写成建议。
 7. **只记录事实**　候选、待执行、操作成功与复测有效严格区分。客服提交与附件上传由用户决定。
@@ -125,8 +126,8 @@ python -B "<SKILL_DIR>\scripts\clean_cache.py" rollback --manifest "D:\NikkiCach
 | `references/m4_actions.md` | 处理 A/U 分工、授权、执行、二次确认和回报时 |
 | `references/m1_clean_safety.md` | 白名单、备份哈希、令牌、manifest 校验与回滚细节 |
 | `references/m2_crash_signatures.md` | 错误码签名、四源采集上限、CrashContext/WER/事件字段与聚类规则 |
-| `references/network_and_cases.md` | 离线网络分诊、独立授权、版本与案例核验、资料时效及脱敏导入 |
-| `references/community_signals.md` | RTSS/覆盖层、着色器缓存作用、`PSOVersion.ini` 偏方风险 |
+| `references/network_and_cases.md` | 离线网络分诊、独立授权、版本与驱动核验、资料时效及个人摘要导入 |
+| `references/community_signals.md` | RTSS/覆盖层、着色器缓存作用与 `PSOVersion.ini` 只读边界 |
 | `references/ue5_gpu_crash.md` | Device Removed、显存换页、CrashContext RHI/内存字段、`_XYP_`、SM5 |
 | `references/schema.md` | 用 json 做二次处理，核对诊断/清理 JSON 契约（含 `official_verification`/`triage`/`actions` 等） |
 | `references/m3_capabilities.md` | 运行库、配置、转储、采样与双语边界，HTML 交付见第 6 节 |

@@ -15,7 +15,8 @@ from scripts.parse_crash_correlator import compare_driver_versions
 from scripts.parse_quality_budget import gpu_model, graphics_trial
 from scripts.player_context import add_observations
 from scripts.network_advice import assess_network, NETWORK_BRANCHES
-from scripts.performance_advice import add_monitoring
+from scripts.performance_advice import add_monitoring, add_laptop
+from scripts.game_timing import add_timing
 from scripts.scene_guidance import scene_check, pattern_check
 from scripts.parse_signature_rules import get_rule
 from scripts.triage_evidence import missing_system_dlls, missing_vc_arches
@@ -184,6 +185,48 @@ def _records(ce: dict) -> list[dict]:
     return out
 
 
+def _incident_groups(report, records):
+    """Keep nearby corroboration together but never combine distinct launches."""
+    end = _utc(report.get("generated_at_utc"))
+    if not end:
+        return []
+    days = _d(report.get("input")).get("crash_days", 7)
+    span = timedelta(days=days if type(days) is int and 1 <= days <= 90 else 7)
+    candidates = [r for r in records if r["game"] and r["at"] and not r.get("time_estimated")
+                  and timedelta(0) <= end - r["at"] <= span
+                  and (r["ids"] & (_DIRECT - _SYSTEM) or r["kind"] in ("crash_context", "wer"))]
+    groups = []
+    for row in sorted(candidates, key=lambda item: item["at"]):
+        last = groups[-1] if groups else []
+        # A context is per crash. A second log ID is a separate launch even within seconds.
+        separate = (not last or (row["at"] - last[0]["at"]).total_seconds() > 90
+                    or any(("log_id" in row and "log_id" in old and old["log_id"] != row["log_id"])
+                           or (row["kind"] == old["kind"] == "crash_context" and row["at"] != old["at"])
+                           for old in last))
+        if separate:
+            groups.append([])
+        groups[-1].append(row)
+    return groups[::-1]
+
+
+def _incident_options(groups, en):
+    labels = {
+        "memory": ("内存或显存分配失败", "Memory allocation failure"),
+        "gpu": ("图形设备异常", "Graphics device error"), "hang": ("游戏无响应", "Game not responding"),
+        "shader": ("着色器报错", "Shader error"), "pak": ("资源读取异常", "Resource error"),
+        "rt": ("光线追踪报错", "Ray tracing error"), "other": ("游戏故障记录", "Game incident"),
+    }
+    options = []
+    for group in groups[:5]:
+        anchor = next((r for r in group if r["ids"] & _DIRECT), group[0])
+        fault = next((key for key, ids in _FAULTS.items() if anchor["ids"].intersection(ids)), "other")
+        when = anchor["at"]
+        options.append({"number": len(options) + 1, "at": when.isoformat(timespec="seconds"),
+                        "local_time": when.astimezone().isoformat(sep=" ", timespec="seconds"),
+                        "label": labels.get(fault, labels["other"])[int(en)]})
+    return options
+
+
 def _select(records: list[dict], target: datetime | None, window: timedelta) -> tuple[list[dict], datetime | None]:
     """Pick a game occurrence first. Nearby machine-wide events never displace it."""
     dated = [r for r in records if r["at"] and not r.get("time_estimated")]
@@ -255,6 +298,8 @@ def _scope(report: dict, near: list[dict], when: datetime | None, window: timede
 def build_analysis(report: dict, lang=None, *, incident_at=None) -> dict:
     report = _d(report)
     result = _assess(report, lang, incident_at=incident_at)
+    if "incident_choices" in result:
+        return result
     en = (lang or report.get("lang")) == "en"
     scene = _d(report.get("test_info")).get("scenario")
     if not scene or scene == "unknown":
@@ -262,7 +307,9 @@ def build_analysis(report: dict, lang=None, *, incident_at=None) -> dict:
     if scene_check(scene, en) and not (result["scope"].get("system_stop") or result["scope"].get("fatal_hardware_error")):
         result["scope"]["scene_check"] = scene_check(scene, en)
         result["factors"].append(result["scope"]["scene_check"])
-    return add_monitoring(add_observations(result, report, en), report, en)
+    add_monitoring(add_observations(result, report, en), report, en)
+    add_timing(result, report, en)
+    return add_laptop(result, report, en)
 
 
 def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
@@ -277,7 +324,17 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
     records = _records(ce)
     target = _utc(incident_at)
     window = timedelta(minutes=10)
-    near, when = _select(records, target, window)
+    inputs = _d(report.get("input"))
+    selected = inputs.get("incident_index")
+    pool = records
+    if selected is not None:
+        groups = _incident_groups(report, records)
+        choices = _incident_options(groups, en)
+        if (type(selected) is not int or not 1 <= selected <= len(choices)
+                or _utc(choices[selected - 1]["at"]) != target):
+            raise ValueError("请重新核对本轮候选时间")
+        pool = groups[selected - 1] + [r for r in records if not r["game"]]
+    near, when = _select(pool, target, window)
     if incident_at is not None and target is None:
         near, when = [], None
 
@@ -320,6 +377,16 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
                            "Windows also recorded a severe WHEA event. Check the time before drawing conclusions about any component."))
         basis.append(t("整机异常可能影响其他程序，仅凭游戏日志无法确定原因。",
                        "The problem affected the entire PC. Game logs alone cannot explain it."))
+        return result
+    if inputs.get("choose_incident") and not fatal:
+        options = [] if inputs.get("incident_declined") else _incident_options(_incident_groups(report, records), en)
+        result.update(incident_choices=options, incident_at=None, status="pending_incident",
+                      cause=t("先确认你遇到的是哪一次故障。", "Which incident matches your experience?") if options else
+                      t("没有可确认的故障时间。", "No incident time could be confirmed."),
+                      direction=t("请在对话中选择编号。都不是或记不清可选 0。", "Reply with a number, or 0 for none or unsure.") if options else
+                      t("请补充大概时段、当时的操作或报错。", "Describe the approximate time, last action or error."),
+                      basis=[t("按本机时区显示近期游戏记录。", "Recent game records in local time.")],
+                      limitations=[t("选择前不判断本次原因。", "No cause is assigned until you choose.")])
         return result
     if triage.get("branch") in NETWORK_BRANCHES and not fatal:
         return assess_network(result, report, target, en)

@@ -116,7 +116,11 @@ def refine(pre: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, An
     deferred = {flag for flag, probe in _DEFERRED_PROBES_BY_FLAG.items() if probe in skipped}
     answers = pre.get("answers") or {}
     toggle = answers.get("rt_toggle") if branch != "performance" and branch not in NETWORK_BRANCHES else None
-    hypotheses = score_hypotheses(branch, flags, deferred, rt_toggle=toggle)
+    # A branch prior helps order supported leads, but is not itself evidence.
+    hypotheses = [row for row in score_hypotheses(branch, flags, deferred, rt_toggle=toggle)
+                  if row["matched_evidence"]]
+    for rank, row in enumerate(hypotheses, 1):
+        row["rank"] = rank
     actions = eligible_actions(snapshot or {}, flags, answers, triage_enabled=True)
     if branch == "performance" or branch in NETWORK_BRANCHES:
         actions = []
@@ -131,7 +135,7 @@ def refine(pre: dict[str, Any], snapshot: dict[str, Any] | None) -> dict[str, An
         notes.append("用户反馈关闭光追后仍闪退。先核对关闭后的新记录和场景，不重复测试同一开关。")
     elif toggle == "untested":
         notes.append("光追开关尚未对照。如已开启且记录相关，可仅改变这一项，在同一场景复测后恢复原设置。")
-    if leading and leading["confidence"] == "low" and pre.get("questions"):
+    if (not leading or leading["confidence"] == "low") and pre.get("questions"):
         notes.append("目前记录有限，回答上面的问题可以帮助缩小排查范围。")
 
     out = dict(pre)

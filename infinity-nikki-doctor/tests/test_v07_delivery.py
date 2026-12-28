@@ -27,6 +27,22 @@ def run_cli(*args, fmt="json", **overrides):
 
 
 class DeliveryTests(unittest.TestCase):
+    def test_unverified_tip_and_static_settings_cannot_suggest_repairs(self):
+        result, raw = run_cli("--emit-actions", "--symptom", "crash_in_play", "--symptom-hint",
+                              "听说改 PSOVersion.ini 并置只读，关光追能解决闪退，靠谱吗？",
+                              inspect_game_config={"user_engine_ini": {"exists": True,
+                                                   "overridden_keys": ["r.ScreenPercentage"]}},
+                              scan_shader_caches=[{"exists": True, "file_count": 1200, "total_gb": 19}])
+        self.assertEqual(result, 0)
+        data = json.loads(raw)
+        self.assertEqual(data["analysis"]["status"], "insufficient")
+        self.assertFalse(data["top_reasons"])
+        self.assertFalse(data["actions"]["items"])
+        self.assertFalse(data["triage"]["actions_planned"])
+        self.assertFalse(data["repair_plan"]["agent"])
+        self.assertFalse(any(c["emphasized"] for c in data["guide_cards"]))
+        self.assertNotIn("置只读", str(data["repair_plan"]))
+
     def test_approved_player_readings_are_in_memory_only_and_scoped(self):
         from scripts.report_html_report import render_html_report
         report = json.loads(run_cli("--symptom-hint", "拍照时掉帧", "--target-fps", "60", "--game-version", "3.0")[1])

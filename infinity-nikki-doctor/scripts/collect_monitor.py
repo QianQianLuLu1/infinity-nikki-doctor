@@ -10,6 +10,7 @@ import stat
 from datetime import datetime, timezone
 
 from scripts.monitor_metrics import COUNTERS, MAX_SAMPLES, Trace, measured
+from scripts.game_timing import channels, pair_channels
 from scripts.collect_win_cim import run_powershell_script
 from scripts.player_context import normalize_observations, timestamp
 from scripts.validate import ValidationError, validate_output_target
@@ -249,6 +250,8 @@ for _metric, (_zh, _en, _unit, _) in COUNTERS.items():
         if _unit == "MB":
             _ALIASES[_key(_label + "GB")] = (_metric, 1024)
 _ALIASES.update({"fps": ("fps", 1), "帧率": ("fps", 1), "frametimems": ("frame_ms", 1)})
+for _label in ("游戏内延迟(ms)", "游戏网络延迟(ms)", "In-game ping (ms)", "Game ping (ms)"):
+    _ALIASES[_key(_label)] = ("game_ping_ms", 1)
 for _code, _names in {
     "cpu_c": ("CPU Package [°C]", "CPU (Tctl/Tdie) [°C]", "CPU Die (average) [°C]", "CPU 封装 [°C]"),
     "cpu_mhz": ("Core Clocks (avg) [MHz]", "Core Effective Clocks (avg) [MHz]", "核心频率 (平均) [MHz]"),
@@ -307,7 +310,19 @@ def _local_clock(date, clock):
     return datetime.fromisoformat(date + "T" + clock)
 
 
-def _tabular(header, rows, *, start=None, zone=None, gpu_index=None, incident_at=None):
+def _finish_import(trace, incident_at, streams=None):
+    data = trace.finish(incident_at)
+    row = channels(trace)
+    if streams is not None:
+        streams.append(row)
+    elif row[1] and row[2]:
+        paired = pair_channels([row], incident_at)
+        if paired:
+            data["game_timing"] = paired
+    return data
+
+
+def _tabular(header, rows, *, start=None, zone=None, gpu_index=None, incident_at=None, streams=None):
     names = [str(h).strip().casefold() for h in header]
     hw = names[:2] in (["date", "time"], ["日期", "时间"])
     trace = Trace("hwinfo" if hw else "table")
@@ -365,10 +380,10 @@ def _tabular(header, rows, *, start=None, zone=None, gpu_index=None, incident_at
         values = {key: v for i, key, scale in columns if i < len(row)
                   and (v := measured(key, row[i], scale)) is not None}
         trace.append(elapsed, values)
-    return trace.finish(incident_at)
+    return _finish_import(trace, incident_at, streams)
 
 
-def _presentmon(header, rows, start, zone, incident_at=None):
+def _presentmon(header, rows, start, zone, incident_at=None, streams=None):
     """One process and swap chain only. Never export their identity."""
     names = [h.strip().lower() for h in header]
     if len(names) != len(set(names)):
@@ -427,7 +442,7 @@ def _presentmon(header, rows, start, zone, incident_at=None):
                 trace.warnings.add("frame_type")
         busy = measured("gpu_busy_ms", fields.get("gpubusy", fields.get("msgpuactive")))
         trace.append(elapsed, {"gpu_busy_ms": busy} if busy is not None else {}, intervals)
-    return trace.finish(incident_at)
+    return _finish_import(trace, incident_at, streams)
 
 
 def _rows(reader):
@@ -451,7 +466,7 @@ def _bad_number(_):
     raise ValidationError("监测文件出现非有限数值")
 
 
-def _json_table(content, start, incident_at=None):
+def _json_table(content, start, incident_at=None, streams=None):
     payload = json.loads(content, object_pairs_hook=_unique, parse_constant=_bad_number)
     rows = payload.get("samples") if isinstance(payload, dict) else payload
     if not isinstance(rows, list) or not 0 < len(rows) <= MAX_SAMPLES or not all(isinstance(r, dict) for r in rows):
@@ -465,7 +480,7 @@ def _json_table(content, start, incident_at=None):
                     not isinstance(readings, dict) or isinstance(row[clock], bool)):
                 raise ValidationError("请统一监测记录的时间列，并检查读数格式")
             yield [row[clock], *(readings.get(k) for k in COUNTERS)]
-    return _tabular([clock, *COUNTERS], projected(), start=start, incident_at=incident_at)
+    return _tabular([clock, *COUNTERS], projected(), start=start, incident_at=incident_at, streams=streams)
 
 
 def summarize_observations(rows, *, incident_at=None):
@@ -485,7 +500,7 @@ def summarize_observations(rows, *, incident_at=None):
         if reading["source"] != trace.source or (trace.count and elapsed <= trace.duration):
             raise ValueError("请按时间顺序整理同一来源的读数，不合并设备或重复时间")
         trace.append(elapsed, reading["readings"])
-    return trace.finish(incident_at)
+    return _finish_import(trace, incident_at)
 
 
 def validate_monitor_options(*, start_at=None, offset=None, gpu_index=None):
@@ -498,14 +513,26 @@ def validate_monitor_options(*, start_at=None, offset=None, gpu_index=None):
     return start, zone
 
 
+def load_monitors(paths, *, incident_at=None, **options):
+    """Pair channels in memory before reducing separate traces to public summaries."""
+    streams = []
+    traces = [load_monitor(path, incident_at=incident_at, _streams=streams, **options) for path in paths]
+    paired = pair_channels(streams, incident_at)
+    if paired:
+        target = next(t for t in traces if "game_ping_ms" in t["metrics"]
+                      and (paired["cross_file"] or "fps" in t["metrics"]))
+        target["game_timing"] = paired
+    return traces
+
+
 def load_monitor(path, *, start_at=None, offset=None, gpu_index=None, game_root=None, steam_libraries=None,
-                 incident_at=None):
+                 incident_at=None, _streams=None):
     start, zone = validate_monitor_options(start_at=start_at, offset=offset, gpu_index=gpu_index)
     data, suffix = _read(path, game_root, steam_libraries)
     try:
         content = _decode(data)
         if suffix == ".json":
-            return _json_table(content, start, incident_at)
+            return _json_table(content, start, incident_at, _streams)
         dialect = max((",", ";", "\t"), key=content.partition("\n")[0].count)
         reader = csv.reader(io.StringIO(content, newline=""), delimiter=dialect, strict=True)
         header = next(reader)
@@ -514,8 +541,9 @@ def load_monitor(path, *, start_at=None, offset=None, gpu_index=None, game_root=
         if not header[0].strip() and any(_SENSOR_PATTERN.fullmatch(x.lower()) for x in header[1:]):
             return _sensor_csv(header, _rows(reader), zone, gpu_index, incident_at)
         if "application" in [h.strip().casefold() for h in header]:
-            return _presentmon(header, _rows(reader), start, zone, incident_at)
-        return _tabular(header, _rows(reader), start=start, zone=zone, gpu_index=gpu_index, incident_at=incident_at)
+            return _presentmon(header, _rows(reader), start, zone, incident_at, _streams)
+        return _tabular(header, _rows(reader), start=start, zone=zone, gpu_index=gpu_index,
+                        incident_at=incident_at, streams=_streams)
     except ValidationError:
         raise
     except (ValueError, TypeError, OverflowError, StopIteration, UnicodeError, RecursionError, csv.Error):

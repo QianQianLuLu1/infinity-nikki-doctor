@@ -270,21 +270,14 @@ def _quality_tier_action(snapshot: dict, flags: dict, answers: dict) -> dict:
 def _overlay_action(snapshot: dict[str, Any]) -> dict[str, Any] | None:
     usage = _d(snapshot.get("gpu_usage"))
     consumers = [_d(i) for i in _l(usage.get("background_consumers"))] if usage.get("contention_detected") else []
-    overlays = [_d(i) for i in _l(_d(snapshot.get("processes")).get("items")) if _d(i).get("feature") != "network"]
-    if not consumers and not overlays:
+    if not consumers:
         return None
     names = "、".join(str(i.get("process")) for i in consumers if i.get("process"))
-    if not names:
-        names = "、".join(
-            str(i.get("process_name") or i.get("name") or i.get("category") or "")
-            for i in overlays[:3]
-        ).strip("、")
-    detail = (f"单次采样观察到后台 GPU 使用（{names}）。" if consumers
-              else f"观察到叠加层相关程序或窗口（{names}），无法据此确认是否干扰游戏。")
+    detail = f"检查时有后台程序占用显卡资源（{names}）。单次读数不能说明故障时的占用。"
     return {
         "id": "background_apps_close",
         "kind": "gui",
-        "title": "检查后台程序和游戏悬浮窗",
+        "title": "核对当时的后台显卡占用",
         "why": detail + "先确认当时是否在使用相关功能，无需卸载软件。",
         "risk": "low",
         "requires_admin": False,
@@ -292,8 +285,8 @@ def _overlay_action(snapshot: dict[str, Any]) -> dict[str, Any] | None:
         "gui": {
             "steps": [
                 "按 Ctrl+Shift+Esc 打开任务管理器，确认当时使用的程序。",
-                "保存工作后，由用户选择一个已确认的非必要应用正常退出。跳过系统进程和无法识别的进程。",
-                "退出后由用户重新启动游戏做同场景对照",
+                "若能确认当时也运行了该程序，保存工作后，只退出一个暂时不用的应用。跳过系统进程和无法识别的进程。",
+                "仅在本次方案建议对照时，回到同一场景测试一次。",
             ],
             "app_hint": "任务管理器",
         },
@@ -303,13 +296,16 @@ def _overlay_action(snapshot: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def build_actions(snapshot: dict[str, Any], triage: dict[str, Any] | None = None) -> dict[str, Any]:
+def build_actions(snapshot: dict[str, Any], triage: dict[str, Any] | None = None, *,
+                  current_ids: set[str] | None = None) -> dict[str, Any]:
     """Recheck primary evidence even for externally supplied plans or --no-triage."""
     snap, plan = _d(snapshot), _d(triage)
     answers = _d(plan.get("answers"))
     skipped = {str(_d(p).get("probe")) for p in _l(plan.get("skipped_probes"))}
     flags = build_evidence_flags(snap, skipped)
     selected = eligible_actions(snap, flags, answers, triage_enabled=triage is not None)
+    if current_ids is not None:
+        selected = [key for key in selected if key in current_ids]
     scope = _d(_d(snap.get("analysis")).get("scope"))
     if scope.get("system_stop") or scope.get("fatal_hardware_error") or scope.get("performance") or scope.get("network"):
         return build_action_set([], generated_for=str(plan.get("branch") or "unknown"))

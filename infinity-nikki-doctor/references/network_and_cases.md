@@ -1,4 +1,4 @@
-# 网络排查、版本与案例
+# 网络排查、版本与个人记录
 
 ## 先确定现象
 
@@ -27,7 +27,7 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 
 宿主按需查看公开公告与从玩家电脑发起主动连接是两个独立操作。两者均不外发玩家诊断内容。
 
-## 资料与案例如何使用
+## 官方资料与个人记录如何使用
 
 诊断完成后才产生 `knowledge`。它不参与打分、硬件档位、修复授权或复测结论。两种语言的 HTML 和 Markdown 分栏展示。未匹配到资料时按原诊断继续。需要公开原文时由宿主遵循[资料核验规范](official_verification.md)检索。
 
@@ -35,7 +35,6 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 |---|---|
 | `drivers` | `assets/driver_issues.json`。核对唯一独显、型号系列、版本、故障类型和触发条件。排除设备冲突、已有历史标记或已换驱动的故障。`conditional` 为待核对条件，`listed_fixed` 为该版列为已修复，`caution` 为兼容性提醒。厂商通用说明不能归为游戏特有缺陷 |
 | `versions` | `assets/version_notes.json` 和 `assets/official_links.json`。匹配玩家版本或有效快照记录，以及对应症状、特定场景。计划维护还要求相同区服和带时区的故障时间，含开始、不含结束。实际开服时间另查 |
-| `public` | `assets/public_cases.json`。由维护者阅读公开原帖后概述，记录来源、页面日期、核验日期、已知版本、场景和结局。混合反馈、复现与未确认结果分开，不用单帖计算成功率或认定高频。版本未知时标明局限 |
 | `personal` | 只读本轮指定的本机摘要。按分支、已知场景及已知主次版本筛选，跳过系统异常和未来记录，每份保留最近一条适用结果，相同内容去重。只列场景、版本、改动、时长、次数、是否同场景及结果 |
 | `refresh` | 新游戏版本、驱动未收录或对应不明、文件缺失或超过 30 天未复核时给出提示。只核对与当前问题有关的官网全文，离线时说明局限。发布或页面日期不代表玩家安装日期 |
 
@@ -47,6 +46,6 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario world --game-version 3.0 --case-summary "D:\Docs\case1.json" --case-summary "D:\Docs\case2.json" --format html --output "D:\Docs\cases.html"
 ```
 
-只接受玩家主动选择的 1 至 8 份不同的 `diagnosis_summary.v1` 或 `diagnosis_summary.v2`，每份至多 32 KiB。拒绝完整报告、未知字段、链接和不合规路径。不能与 `--no-redact`、`--no-triage` 或 `--quality-goal` 合用。不会扫描目录、创建资料库、加入内置公开案例或带入下一份摘要。导出报告会包含展示的个人案例，分享前需核对。玩家明确要求按时间连续比较时才用 `--compare-with`。历史记录均不携带权限。
+只接受玩家主动选择的 1 至 8 份不同的 `diagnosis_summary.v1` 或 `diagnosis_summary.v2`，每份至多 32 KiB。拒绝完整报告、未知字段、链接和不合规路径。不能与 `--no-redact`、`--no-triage` 或 `--quality-goal` 合用。不会扫描目录、创建资料库或带入下一份摘要。导出报告会包含展示的个人记录，分享前需核对。本轮与上次对比时用 `--compare-with`。只比较两份已有摘要时用 `--compare-summaries OLD NEW`，不重新采集。历史记录均不携带权限。
 
-维护者新增公开条目时阅读完整原文，去掉用户名和个人信息，记录可回溯的原文地址和日期，核对双语摘要及反例。不可将测试样例、玩家摘要、搜索摘要或未证实的修复办法收入公开事实库。资料随包维护，运行时不下载或覆盖。
+维护驱动和游戏版本资料时，核对官方全文、原文地址、发布日期、适用版本及触发条件，记录核验日期并复核双语摘要。资料随包维护，运行时不下载或覆盖。

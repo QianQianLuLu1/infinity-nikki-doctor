@@ -79,3 +79,9 @@ htmlcov/
 !/evidence/quality-review/power-loss.html
 !/evidence/quality-review/cache-targeted.html
 !/evidence/quality-review/cache-verify.html
+!/evidence/quality-review/incidents.html
+!/evidence/quality-review/versions.html
+!/evidence/quality-review/notebook.html
+!/evidence/quality-review/ping-fps.html
+!/evidence/quality-review/ping-fps-en.html
+!/evidence/quality-review/share.html

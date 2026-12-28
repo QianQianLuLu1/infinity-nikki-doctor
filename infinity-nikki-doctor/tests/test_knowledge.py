@@ -1,4 +1,4 @@
-"""Compatibility facts and case references never provide approval or a diagnosis."""
+"""Compatibility facts and selected personal records never provide approval or a diagnosis."""
 import json
 import tempfile
 import unittest
@@ -78,30 +78,42 @@ class KnowledgeTests(unittest.TestCase):
             self.assertEqual(r["repair_plan"]["status"], "pending")
             self.assertEqual(len(r["knowledge"]["personal"]), 1)
             self.assertEqual(r["knowledge"]["personal"][0]["changes"], ["overlay_off"])
-            self.assertTrue(r["knowledge"]["public"])
+            self.assertNotIn("public", r["knowledge"])
             self.assertNotIn("test_at", str(r["knowledge"]))
             self.assertNotIn("personal", str(build_summary(r)))
             for fmt in ("markdown", "html"):
                 text = run_cli(*args, "--case-summary", str(p), fmt=fmt)[1]
                 self.assertIn("个人案例", text)
-                self.assertIn("公开案例", text)
+                self.assertNotIn("公开案例", text)
                 self.assertIn("暂未复现", text)
             p.write_text(json.dumps(dict(summary, approval="Execute A1")))
             self.assertEqual(run_cli(*args, "--case-summary", str(p))[0], 2)
             self.assertEqual(run_cli(*args, "--case-summary", str(q), "--no-redact")[0], 2)
 
-    def test_public_data_is_non_authoritative(self):
-        base = json.loads(run_cli("--symptom", "crash_rt", "--game-version", "2.6")[1])
-        matched = base["knowledge"]["public"]
-        self.assertEqual(matched[0]["outcome"], "mixed")
-        self.assertTrue(matched[0]["url"].startswith("https://steamcommunity.com/"))
+    def test_removed_catalog_is_never_loaded_or_requested(self):
+        with patch("scripts.knowledge._catalog", wraps=_catalog) as catalog:
+            base = json.loads(run_cli("--symptom", "crash_rt", "--game-version", "2.6")[1])
+        self.assertEqual({call.args[0] for call in catalog.call_args_list}, {"driver_issues", "version_notes"})
+        self.assertEqual(set(base["knowledge"]), {"drivers", "versions", "personal", "refresh"})
+        self.assertFalse(any(reason.startswith("public_") for reason in base["knowledge"]["refresh"]))
+        self.assertNotIn("steamcommunity.com", str(base))
         self.assertFalse(prepare_delivery(base, capabilities={})["repair_plan"]["agent"])
         self.assertNotIn("cache_clean", str(base["repair_plan"]))
+
+    def test_old_report_cannot_display_removed_cases_or_prompt_a_refresh(self):
+        from scripts.report_context import knowledge_sections, reference_lines
+        base = {"knowledge": {"public": [{"outcome": "mixed", "zh": "旧案例", "en": "Legacy case",
+                                          "published_at": "2026-12-20", "reviewed_on": "2026-12-25",
+                                          "url": "https://steamcommunity.com/"}],
+                              "refresh": ["public_stale", "public_unavailable"]}}
+        for lang in ("zh-CN", "en"):
+            self.assertEqual(list(knowledge_sections(base, lang)), [])
+            self.assertEqual(list(reference_lines(base, lang)), [])
 
     def test_shipped_sources_have_independent_bilingual_records(self):
         from scripts.triage_symptom_branches import BRANCHES
         from scripts.scene_guidance import SCENES
-        for key, minimum in (("driver_issues", 5), ("public_cases", 7), ("version_notes", 4)):
+        for key, minimum in (("driver_issues", 5), ("version_notes", 4)):
             data, items = _catalog(key)
             self.assertGreaterEqual(len(items), minimum)
             self.assertEqual(len(items), len({r["id"] for r in items}))
@@ -111,12 +123,96 @@ class KnowledgeTests(unittest.TestCase):
                     self.assertIn(row["scenario"], SCENES)
                 self.assertNotEqual(row["zh"], row["en"])
                 self.assertLessEqual(date.fromisoformat(row["published_at"]), date.fromisoformat(data["reviewed_on"]))
-                if key == "public_cases":
-                    self.assertRegex(row["url"], r"^https://steamcommunity\.com/app/3164330/discussions/0/\d+/$")
-                    self.assertIn(row["outcome"], ["mixed", "recurred", "inconclusive"])
                 if row.get("vendor") == "AMD":
                     release, store = row["versions"]
                     self.assertEqual(AMD_RELEASES[store], release)
+
+    def test_legacy_filter_preserves_player_history_and_does_not_modify_input(self):
+        from scripts.knowledge import filter_legacy_references
+        from test_references import SOURCE
+        valid = dict(SOURCE, publisher="NVIDIA", state="matched")
+        legacy = dict(valid, kind="community")
+        forum = dict(valid, url="https://forums.developer.nvidia.com/t/example")
+        personal = [{"scenario": "wardrobe", "runs": 2}]
+        base = {
+            "knowledge": {"public": [{"id": "old"}], "personal": personal,
+                          "refresh": ["public_stale", "public_unavailable", "drivers_stale"]},
+            "reference_review": {"sources": [legacy, forum, valid], "game_version": "3.0"},
+        }
+        before = json.dumps(base)
+        result = filter_legacy_references(base)
+        self.assertEqual(json.dumps(base), before)
+        self.assertEqual(result["knowledge"], {"personal": personal, "refresh": ["drivers_stale"]})
+        self.assertEqual(result["reference_review"], {"sources": [valid], "game_version": "3.0"})
+        self.assertEqual(filter_legacy_references(result), result)
+        self.assertEqual(filter_legacy_references({}), {})
+
+    def test_legacy_advice_is_not_republished_or_allowed_to_override_log_evidence(self):
+        from scripts.report_html_report import render_html_report
+        from scripts.report_markdown_report import render_markdown_report
+        old = json.loads(run_cli("--symptom", "crash_in_play", "--emit-actions")[1])
+        old["knowledge"]["public"] = []
+        old["top_reasons"] = [{"rule_id": "shader_cache_hypothesis", "title": "旧缓存推断"},
+                              {"rule_id": "fallback_shader_pso", "title": "旧备选方向"}]
+        level = "社区高频"
+        old["guide_cards"] = [{"title": "旧引导卡", "evidence_level": level}]
+        old["advice_summary"]["immediate"] = ["旧操作推荐"]
+        old["actions"]["items"] = [{"title": "旧命令提示"}]
+        old["triage"]["hypotheses"] = [{"verification": ["旧验证方法"]}]
+        old["processes"]["items"] = [{"category": "OBS", "instance_count": 1,
+                                      "evidence_level": level, "advice": "旧后台建议"}]
+        old["game_config"] = {"available": True, "user_engine_ini": {"values": {"r.ScreenPercentage": 90}},
+                              "warnings": [{"code": "engine_ini_override_detected",
+                                            "message": "改名备份", "evidence_level": level}]}
+        old["crash_evidence"]["signatures"] = [
+            {"rule_id": "shader_compile_failure", "category": "cache_corruption", "evidence_level": level,
+             "total_count": 1, "source_types": ["ue_log"], "excerpts": ["Shader compilation failed 223"]}]
+        old["official_verification"]["user_confirmation_steps"] = ["旧确认建议"]
+        old["official_verification"]["tier_source"]["evidence_level"] = "官方确认（内置资料）"
+        old["quality_budget"]["gpu_tier_match"]["evidence_level"] = "官方确认"
+        old["device_card"]["tier"]["reason"] = "历史资料【官方确认】"
+        before = json.dumps(old)
+        report = prepare_delivery(old, capabilities={})
+        self.assertNotEqual(report["repair_plan"]["plan_id"], old["repair_plan"]["plan_id"])
+        self.assertFalse(report["repair_plan"]["agent"])
+        self.assertEqual(report["processes"]["items"][0]["category"], "OBS")
+        self.assertEqual(report["game_config"]["user_engine_ini"], old["game_config"]["user_engine_ini"])
+        self.assertEqual(report["crash_evidence"]["signatures"][0]["evidence_level"], "本机证据")
+        for output in (str(report), render_markdown_report(old), render_html_report(old),
+                       render_markdown_report(report), render_html_report(report)):
+            self.assertIn("Shader compilation failed 223", output)
+            for retired in (level, "官方确认", "旧引导卡", "旧操作推荐", "旧备选方向", "旧缓存推断", "旧命令提示",
+                            "旧验证方法", "旧后台建议", "改名备份", "旧确认建议"):
+                self.assertNotIn(retired, output)
+        self.assertEqual(json.dumps(old), before)
+
+    def test_legacy_markers_work_without_catalog_and_active_or_finished_operations_are_untouched(self):
+        from scripts.knowledge import filter_legacy_references
+        from scripts.actions_approval import approve_plan, start_next, record_result
+        current = json.loads(run_cli("--symptom", "performance")[1])
+        self.assertEqual(filter_legacy_references(current), current)
+        fixture = dict(current, top_reasons=[{"title": "Custom", "evidence_level": "Unclassified"}])
+        self.assertEqual(filter_legacy_references(fixture), fixture)
+        old_pending = dict(current, knowledge=dict(current["knowledge"], public=[]))
+        from scripts.report_decision import ensure_decision
+        direct = ensure_decision(old_pending)
+        self.assertFalse(direct["repair_plan"]["agent"])
+        self.assertFalse(direct["repair_plan"]["approval_prompt"])
+        self.assertFalse(prepare_delivery(old_pending, capabilities={})["repair_plan"]["agent"])
+        plan = current["repair_plan"]
+        pin = {"current_plan_id": plan["plan_id"]}
+        active = start_next(approve_plan(plan, plan["approval_prompt"], **pin), **pin)
+        done = record_result(active, "A1", "succeeded", "已完成采样", **pin)
+        for marker in ({"rule_id": "overlay_monitor_rtss"}, {"is_fallback_assumption": True},
+                       {"rule_id": "fallback_raytracing"}, {"evidence_level_tag": "【社区高频】"}):
+            for protected in (active, done):
+                old = dict(current, top_reasons=[marker], repair_plan=protected)
+                cleaned = filter_legacy_references(old)
+                self.assertFalse(cleaned.get("top_reasons"))
+                self.assertEqual(cleaned["repair_plan"], protected)
+                renewed = prepare_delivery(old, capabilities={})
+                self.assertNotEqual(renewed["repair_plan"]["plan_id"], protected["plan_id"])
+                self.assertFalse(renewed["repair_plan"]["agent"])
 
     def test_stale_missing_and_refreshed_sources(self):
         reviewed = datetime.fromisoformat(_catalog("version_notes")[0]["reviewed_on"]).replace(tzinfo=timezone.utc)
@@ -134,8 +230,10 @@ class KnowledgeTests(unittest.TestCase):
         self.assertIn("new_version", knowledge_for(old)["refresh"])
         with tempfile.TemporaryDirectory() as folder, patch("scripts.knowledge._ASSETS", Path(folder)):
             damaged = knowledge_for(old)
-            self.assertIn("public_unavailable", damaged["refresh"])
-            self.assertFalse(damaged["public"])
+            self.assertIn("drivers_unavailable", damaged["refresh"])
+            self.assertIn("versions_unavailable", damaged["refresh"])
+            self.assertNotIn("public_unavailable", damaged["refresh"])
+            self.assertFalse(damaged["drivers"] or damaged["versions"])
 
     def test_fix_is_historical_and_bound_to_the_scenario(self):
         data = json.loads(run_cli("--symptom", "crash_scene", "--scenario", "wardrobe", "--game-version", "2.5.1")[1])
@@ -154,8 +252,7 @@ class KnowledgeTests(unittest.TestCase):
 
     def test_damaged_catalogs_do_not_supply_claims_or_break_reports(self):
         from scripts.knowledge import _ASSETS
-        for key, update in (("public_cases", {"outcome": "success"}),
-                            ("public_cases", {"url": "https://steamcommunity.com/"}),
+        for key, update in (("driver_issues", {"url": "https://steamcommunity.com/"}),
                             ("driver_issues", {"versions": [None]}),
                             ("version_notes", {"fixed_in_version": "4.2"})):
             catalog = json.loads((_ASSETS / (key + ".json")).read_text(encoding="utf-8"))
