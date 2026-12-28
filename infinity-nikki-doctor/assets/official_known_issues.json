@@ -111,23 +111,6 @@
       "notes": "官方 2.5 版本更新内容「修复内容」段落明确列为已修复项（原文：修复了特定情况下，搭配比拼玩法中使用【推荐搭配】功能有几率出现闪退的问题）"
     },
     {
-      "issue_id": "official_2_5_pc_tutorial_freeze",
-      "game_version": "2.5",
-      "title": "PC 端部分教学与说明界面卡住或显示内容异常",
-      "status": "fixed_in_version_notes",
-      "fixed_in_version": "2.5",
-      "match_keywords": [
-        "教学说明",
-        "教学界面",
-        "说明界面",
-        "界面卡住",
-        "引导界面卡住"
-      ],
-      "match_tags": [],
-      "source_link_key": "game_2_5_update_notes",
-      "notes": "2.5 更新说明列明修复。新版出现相似现象时需另查当前版本说明。"
-    },
-    {
       "issue_id": "official_2_5_model_display_anomaly",
       "game_version": "2.5",
       "title": "【定格瞬间】/【大喵相机】部分动作导致暖暖模型表现异常",
