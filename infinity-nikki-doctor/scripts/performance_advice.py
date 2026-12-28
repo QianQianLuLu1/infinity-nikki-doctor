@@ -52,11 +52,12 @@ def add_laptop(result, report, en):
     model = gpu_model(str(adapter or ""))[0]
     kinds = [a.get("gpu_kind") for a in gpu.get("adapters", []) if model
              and gpu_model(str(a.get("name") or ""))[0] == model]
+    scope["game_gpu_kind"] = kinds[0] if len(kinds) == 1 else "unknown"
     if kinds == ["integrated"]:
         notes.append(t("故障记录显示使用核显。", "The incident record points to integrated graphics."))
         if gpu.get("has_discrete_gpu"):
-            notes.append(t("在「设置 → 系统 → 屏幕 → 图形」核对游戏程序和原选项。若需更改，请手动操作并保留原值。",
-                           "Review the game in Settings → System → Display → Graphics. Note the original value before manual changes."))
+            notes.append(t("在「设置 → 系统 → 屏幕 → 图形」核对游戏程序和原选项。改动前先保留原值，可请助手预览该程序的设置。",
+                           "Review the game in Settings → System → Display → Graphics. Record the original value before changing it."))
     elif kinds == ["discrete"]:
         notes.append(t("故障记录显示使用独显。", "The incident record points to discrete graphics."))
     else:

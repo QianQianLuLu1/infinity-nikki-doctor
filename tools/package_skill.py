@@ -87,8 +87,8 @@ def marketplace_skill_md(path: Path, version: str) -> bytes:
         "description_zh": metadata["display_description"],
         "description_en": (
             "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
-            "Review measurements, driver notes and illustrated steps offline. Website checks, "
-            "local sensors and verified shader cache changes require separate consent."
+            "Read error screenshots and tune graphics by scene. Review each Windows repair before approval. "
+            "Offline diagnosis, website checks, sensors and shader cache controls stay separate."
         ),
     }
     conflicts = top_level.intersection(fields)
@@ -110,7 +110,7 @@ def shipped_files(skill_root: Path) -> list[Path]:
     if "SKILL.md" not in names or len(set(names)) != len(names):
         raise PackageError("发行清单缺少 SKILL.md 或包含重复条目")
     for name in names:
-        if not re.fullmatch(r"SKILL\.md|LICENSE|NOTICE|scripts/(?:\w+\.py|clean_README\.md|check_environment\.ps1|check_network\.ps1)|assets/guide\.html|assets/[\w-]+\.json|references/[\w-]+\.md", name):
+        if not re.fullmatch(r"SKILL\.md|LICENSE|NOTICE|scripts/(?:\w+\.py|clean_README\.md|check_environment\.ps1|check_network\.ps1|repair_windows\.ps1)|assets/guide\.html|assets/[\w-]+\.json|references/[\w-]+\.md", name):
             raise PackageError(f"发行清单包含非法路径：{name}")
     listed = set(names)
     files: dict[str, Path] = {}

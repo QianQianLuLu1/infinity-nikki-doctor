@@ -118,7 +118,7 @@ class TestSandboxE2E(unittest.TestCase):
                 self.assertIn(key, rep, f"缺少顶层键 {key}")
             self.assertEqual(rep["schema_version"], "m2.v1")
             self.assertEqual(rep["mode"], "M2_READ_ONLY")
-            self.assertEqual(rep["skill_version"], "0.9.0")
+            self.assertEqual(rep["skill_version"], "0.10.0")
             self.assertTrue(1 <= len(rep["top_reasons"]) <= 3)
             self.assertTrue(all(item["evidence"] and not item["is_fallback_assumption"]
                                 for item in rep["top_reasons"]))

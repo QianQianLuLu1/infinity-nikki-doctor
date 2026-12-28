@@ -33,6 +33,7 @@ from scripts.knowledge import knowledge_for
 from scripts.diagnosis_summary import test_info, compare_saved
 from scripts.collect_deep_sampler import collect_deep_profile
 from scripts.player_context import STABILITY, stability_history
+from scripts.error_guidance import ATTEMPTS, FREQUENCY, GUIDES, single_code
 from scripts.network_advice import local_network, NETWORK_BRANCHES
 from scripts.collect_monitor import collect_live, collect_sensors, load_monitors, validate_duration, validate_monitor_options
 from scripts.parse_analysis import build_analysis
@@ -52,7 +53,7 @@ from scripts.collect_storage_path import (
 )
 from scripts.collect_system_info import build_system_info
 from scripts.collect_system_policy import build_system_policy
-from scripts.collect_tier_map import load_tier_map
+from scripts.collect_tier_map import load_tier_map, load_official_links
 from scripts.collect_wer_files import collect_wer_files
 from scripts.collect_win_cim import collect_crash_events, collect_raw_cim, collect_quality_hardware
 from scripts.quality_advice import quality_delivery, quality_preferences
@@ -102,6 +103,9 @@ def build_parser() -> argparse.ArgumentParser:
         prog="run_diagnosis.py",
         description=f"Nikki Doctor · 暖暖诊所 v{SKILL_VERSION}｜《无限暖暖》Windows PC 只读故障诊断与画质建议。默认不写入文件。清理缓存需另行确认并运行 clean_cache.py。",
     )
+    parser.add_argument("--error-code", action="append", metavar="CODE", help="已核实的报错标签，可重复，最多三项")
+    parser.add_argument("--frequency", choices=tuple(FREQUENCY), help="故障频率")
+    parser.add_argument("--tried", choices=tuple(ATTEMPTS), action="append", help="此前已尝试的操作，可重复指定")
     parser.add_argument("--choose-incident", action="store_true", help="时间不明时列出近期游戏故障候选，等待玩家选择")
     parser.add_argument("--case-summary", action="append", metavar="FILE",
                         help="只读参考玩家点选的脱敏摘要，可重复指定至多 8 份，与连续复测分开")
@@ -127,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-result", choices=("recurred", "no_recurrence", "inconclusive", "not_tested"))
     parser.add_argument("--same-scene", action="store_true", help="玩家已确认和上次测试场景相同")
     parser.add_argument("--changes", help="实际改动，多个用逗号隔开，如 rt_off,texture_down")
-    parser.add_argument("--quality-goal", help="单独咨询画质，选 visuals（画面优先）、smooth（流畅优先）或 balanced（兼顾两者）")
+    parser.add_argument("--quality-goal", help="画质偏好 visuals、smooth、balanced 或 stable（稳定性优先），可配合 --scenario")
     parser.add_argument("--resolution", help="画质或性能诊断的分辨率，如 2560x1440")
     parser.add_argument("--target-fps", help="画质或性能诊断的目标帧率，如 60")
     parser.add_argument("--vram-mb", help="已确认的独立显存容量，单位 MB，仅用于画质咨询")
@@ -219,14 +223,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def load_official_links() -> dict[str, Any]:
-    path = SKILL_ROOT / "assets" / "official_links.json"
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-
-
 def load_official_known_issues() -> list[dict[str, Any]]:
     path = SKILL_ROOT / "assets" / "official_known_issues.json"
     try:
@@ -301,13 +297,30 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     raw_test = {k: getattr(args, key, None) for k, key in (
         ("scenario", "scenario"), ("game_version", "game_version"), ("test_at", "test_at"),
         ("minutes", "test_minutes"), ("runs", "test_runs"), ("outcome", "test_result"), ("changes", "changes"))}
+    goal = getattr(args, "quality_goal", None)
+    case = {}
+    labels = getattr(args, "error_code", None) or []
+    if labels:
+        if len(labels) > 3 or any(not single_code(v) for v in labels):
+            raise ValidationError("请只填写 1–3 个可识别的报错标签，未知错误请在对话中核对")
+        codes = list(dict.fromkeys(single_code(value) for value in labels))
+        if len(codes) != len(labels) or any(k not in GUIDES for k in codes):
+            raise ValidationError("每个参数只填写一个不重复的错误码")
+        case.update(codes=codes, source="text")
+    if getattr(args, "frequency", None):
+        case["frequency"] = args.frequency
+    if getattr(args, "tried", None):
+        case["tried"] = list(dict.fromkeys(args.tried))
+    if case and (goal is not None or args.no_redact or getattr(args, "no_triage", False)):
+        raise ValidationError("报错和已尝试项目仅用于已脱敏的故障诊断")
+    if goal is not None:
+        raw_test.pop("scenario")
     raw_test = {k: v for k, v in raw_test.items() if v is not None}
     if getattr(args, "same_scene", False):
         raw_test["same_scene"] = True
     if "changes" in raw_test:
         raw_test["changes"] = raw_test["changes"].split(",")
     test = test_info(**raw_test) if raw_test else None
-    goal = getattr(args, "quality_goal", None)
     stability = getattr(args, "stability", None)
     flags = [] if stability is None else stability.split(",")
     if flags and (not set(flags) <= STABILITY or len(flags) != len(set(flags)) or goal or args.no_redact):
@@ -337,6 +350,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     performance_goal = None
     preferences = {key: getattr(args, key, None) for key in ("resolution", "target_fps", "vram_mb")}
     if goal is not None:
+        preferences["scenario"] = getattr(args, "scenario", None)
         quality_preferences(goal, **preferences)
         if test or summary_out is not None or compare_with is not None or any(getattr(args, key, None) for key in ("symptom", "symptom_hint", "answer", "log_path", "incident_at",
                                                     "deep", "emit_actions", "no_redact", "compare_with", "summary_out")):
@@ -857,15 +871,19 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
                         "只读取游戏配置和转储文件中的指定信息。实际完成的项目见检查记录。" if lang != "en" else
                         "Hardware, drivers, system settings, background apps and game and Windows records. "
                         "Only selected fields are read from game settings and dumps. See the check results for coverage."),
-            "not_covered": ("不读取转储中的内存内容，不修改游戏文件、注册表或系统设置，不接触反作弊，"
-                            "不安装软件、关闭程序或上传日志。清理或恢复通用缓存需要单独确认。" if lang != "en" else
+            "not_covered": ("本次只读诊断不读取转储中的内存内容，不修改游戏文件、注册表或系统设置，不接触反作弊，"
+                            "不安装软件、关闭程序或上传日志。修复和缓存管理另行确认。" if lang != "en" else
                             "No dump memory access, game edits, system changes, anti-cheat access, software installation, "
-                            "process termination or log uploads. Cache changes require separate confirmation."),
+                            "process termination or log uploads. Repairs and cache changes require separate confirmation."),
         },
     }
     report["stability_history"] = history
-    if flags:
-        report["observations"] = {"stability": sorted(flags)}
+    if flags or case:
+        report["observations"] = {}
+        if flags:
+            report["observations"]["stability"] = sorted(flags)
+        if case:
+            report["observations"]["case"] = case
     if network:
         report["network"] = snapshot["network"]
     if has_monitor:

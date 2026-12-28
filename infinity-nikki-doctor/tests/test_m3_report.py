@@ -666,7 +666,7 @@ class TestDecisionView(unittest.TestCase):
                 "confidence": "medium", "status": "likely", "direction": "Compare with the next run.",
             },
             "repair_plan": {
-                "schema_version": "repair_plan.v2", "status": "pending", "approval_prompt": "执行全部 A 项",
+                "schema_version": "repair_plan.v3", "status": "pending", "approval_prompt": "执行全部 A 项",
                 "approval_example": "执行 A1",
                 "agent": [
                     {"code": "A1", "title": "Check memory", "status": "pending", "kind": "check",

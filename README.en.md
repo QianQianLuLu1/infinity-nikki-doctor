@@ -6,17 +6,19 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS, stutter, sign-in failures, disconnections and high latency. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
-**[Download Nikki Doctor v0.9.0 for Windows](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip)** · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [Build from source](CONTRIBUTING.md)
+**This source tree contains v0.10.0, currently unreleased.** Use the local `infinity-nikki-doctor-0.10.0.zip` build or its marketplace variant. See a [repair result awaiting a restart](evidence/quality-review/repair-restart-en.html).
 
-[Changes in v0.9.0](CHANGELOG.md) · [44 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
+[Previous Windows release v0.9.0](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip) · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [Build from source](CONTRIBUTING.md)
+
+[Changes in v0.10.0](CHANGELOG.md) · [53 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
 
 **Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and copy your answers back to chat. It runs without Python, collects no device data and sends nothing.
 
 ## Get started
 
-Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library and installs nothing. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
+Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library. The assistant checks for a working interpreter first. If one is missing, it can help install Python from its official source for the current user with your approval, then recheck it. The ZIP contains no bundled Python or desktop app. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
 
-1. Choose the standard download above, `infinity-nikki-doctor-0.9.0.zip`. If your platform requires a top-level version and bilingual display information, use the [marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one.
+1. Use the standard local ZIP or the matching `-marketplace.zip` for platforms requiring a top-level version and bilingual display information. For the previous release, choose the v0.9.0 link above or its [marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one.
 2. Import the ZIP if your assistant supports it. For manual installation, extract the entire `infinity-nikki-doctor` folder into your assistant’s Skills directory. You should see [SKILL.md](infinity-nikki-doctor/SKILL.md), `scripts`, `assets`, and `references` directly inside that folder.
 3. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
 
@@ -27,14 +29,14 @@ Nikki Doctor matches game logs to Windows events around that time. The initial c
 <details>
 <summary>Check Python and verify the download</summary>
 
-Save [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) alongside the downloaded ZIP and run these commands in PowerShell from that folder. For the marketplace package, use `infinity-nikki-doctor-0.9.0-marketplace.zip` in the second command. Before installing, check that the hash matches the entry for that filename. Letter case does not matter.
+For the new local build use `SHA256SUMS-0.10.0.txt` and the matching archive name. This example uses the previous release. Save [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) alongside the downloaded ZIP and run these commands in PowerShell from that folder. For the marketplace package, use `infinity-nikki-doctor-0.9.0-marketplace.zip` in the second command. Before installing, check that the hash matches the entry for that filename. Letter case does not matter.
 
 ```powershell
 Get-Content -LiteralPath '.\SHA256SUMS.txt'
 (Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.9.0.zip' -Algorithm SHA256).Hash
 ```
 
-The assistant reuses a working interpreter automatically. To check the runtime yourself, run the following from the extracted `infinity-nikki-doctor` folder. If Python is missing, follow the optional installation instructions and retry, or continue in chat.
+The assistant reuses a working interpreter automatically. To check the runtime yourself, run the following from the extracted `infinity-nikki-doctor` folder. If Python is missing, approve per-user setup and recheck it, or continue in chat.
 
 ```powershell
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1" -Player -Language en
@@ -49,6 +51,8 @@ Omit `-Player` to see JSON. Keep the interpreter path private. Use local scripts
 | Goal | Example |
 | --- | --- |
 | Select an incident | “I crashed several times yesterday. Let me [choose the incident](evidence/quality-review/incidents.html).” |
+| Explain a screenshot | Share a redacted dialog with a vision-capable assistant. It can recognize error labels and take account of steps you already tried. A screenshot alone cannot prove a cause. |
+| Verify game files | “Please help verify the Steam copy only.” An assistant with interactive access can work through the official client after a single preview. |
 | Diagnose lag | “Compare [in-game ping and FPS](evidence/quality-review/ping-fps-en.html) from these readings.” One screenshot alone cannot show a trend. |
 | Check a laptop | “Check the [power source, energy saver and GPU](evidence/quality-review/notebook.html). I have temperature and power readings.” Settings stay under your control. |
 | Compare versions | “Use only [these two saved summaries](evidence/quality-review/versions.html) from before and after the update.” No local probes run. |
@@ -74,8 +78,11 @@ Windows counters measure system load. Import frame times from existing recording
 
 The initial diagnosis is read-only. Timed sampling and cache cleanup stay off. You only need to decide what to approve if the assistant lists actions it can perform in this session.
 
-- **A items** are tasks the assistant can help with. To approve specific items, send a separate message such as `Run A1` or `Run A1, A3` using the current list. `Run all AI actions` approves all current A items. Approval buttons only copy text. You can stop at any time. Previous approvals expire.
-- **U items** are steps you perform, such as changing graphics settings or testing the game. Nikki Doctor leaves game files, the registry, and anti-cheat components untouched. It won’t install drivers or restart your PC.
+- **A items** are tasks the assistant can help with. To approve specific items, send a separate message such as `Run A1` or `Run A1, A3` using the current list. `Run all AI actions` applies only to ordinary checks that allow bulk selection. Approval buttons only copy text. You can stop at any time. Previous approvals expire.
+- **Windows repairs require one individual confirmation each.** Review the target, original setting, impact, privileges, network use and recovery steps. Choose `Run A1` on the current chat card or send it in a separate message. Bulk approval cannot authorize repairs.
+- The assistant can try a temporary power plan and restore it, set a per-game GPU preference, back up and reset plain user graphics settings, or switch to system-managed paging. Keep recovery records in `%LOCALAPPDATA%\NikkiDoctor\Recovery` private. Confirmed Windows corruption can warrant separate DISM and SFC operations in an administrator session.
+- An assistant with interactive access can help verify game files, install official VC++ packages or a matching GPU driver, or quit one confirmed conflicting app normally. Some changes have no automatic undo. If access is missing the assistant can guide you through that step.
+- **U items** stay under your control. You handle save prompts, UAC, critical setup choices, restarts and game tests. The Skill avoids forced exits, direct changes to core assets, private configuration decoding and anti-cheat access.
 - **Website checks are optional.** First match local records to the incident time and region. A separately approved check resolves one fixed official site and attempts one public TCP 443 connection. It cannot determine in-game latency. [View a simulated result](evidence/quality-review/latency-en.html).
 - **Website checks and local sensors each require a single-item reply.** Check the site or provider in the current proposal and send `Run A1`. Bulk approval does not apply to these checks.
 - **Timed sampling is off by default.** Approve the [monitoring item](evidence/quality-review/monitor.html) separately in chat to observe system load for about 120 seconds. On the command line, specifying `--monitor-seconds` starts sampling directly.
@@ -84,11 +91,13 @@ The initial diagnosis is read-only. Timed sampling and cache cleanup stay off. Y
 
 > **Stop testing if your PC shows a blue screen, restarts unexpectedly, loses power, or reports a serious hardware error.** Save your work and contact device support.
 
+Graphics consultation supports photo, wardrobe, open-world and home scenes. Choose `--quality-goal stable` for a conservative starting point. Add `--scenario photo` for photo mode. For diagnosis you can supply a known tag with `--error-code 0x887A0005 --frequency sometimes --tried verify_files`.
+
 ## Privacy and follow-up
 
-Diagnostics default to offline. Reports always work offline. Only a separately approved website check makes a connection from your device. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official documentation online. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
+Diagnostics default to offline. Reports always work offline. Approved website checks, client verification, downloads, signature checks and Windows component repair may use the network. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official documentation online. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
 
-To compare sessions, ask to save a redacted JSON summary for that run. This is optional and off by default. The summary includes selected device details, readings, timestamps, and test results. It excludes raw logs, images, paths, and approvals. Select that file explicitly next time. A short test without another crash tells you how long the game ran successfully. It can’t establish a permanent fix. For the same problem, a summary keeps the baseline and up to nine recent retests. Older v1 summaries remain readable. See the [multi-round example](evidence/quality-review/retests.html).
+To compare sessions, ask to save a redacted JSON summary for that run. This is optional and off by default. The summary includes selected device details, readings, timestamps, and test results. It excludes raw logs, images, paths, and approvals. Select that file explicitly next time. A short test without another crash tells you how long the game ran successfully. It can’t establish a permanent fix. For the same problem, a summary keeps the baseline and up to nine recent retests. Older v1 and v2 summaries remain readable. Counts cover only comparable single-change tests with the same symptom, exact version and scene. See the [multi-round example](evidence/quality-review/retests.html).
 
 ### How Nikki Doctor weighs evidence
 

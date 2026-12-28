@@ -56,6 +56,23 @@ def share_summaries(report, lang="zh-CN"):
              field("配置", "Hardware", " · ".join(filter(None, equipment))),
              field("错误", "Errors", ", ".join(signal_label(key, lang) for key in row["signals"][:3])),
              field("已尝试", "Tried", ", ".join(steps)), field("结果", "Outcome", outcome)]
+    from scripts.error_guidance import normalize_case, ATTEMPTS, SOURCES
+    from scripts.diagnosis_summary import REPAIR_STATES
+    from scripts.repair_actions import CARDS
+    try:
+        case = normalize_case(_d(report.get("observations")).get("case", {}))
+    except ValueError:
+        case = {}
+    if case.get("codes"):
+        lines.append(SOURCES[case["source"]][int(en)] + "  " + ", ".join(case["codes"]))
+    if case.get("tried"):
+        lines.append(field("以往尝试", "Previously tried", ", ".join(ATTEMPTS[k][int(en)] for k in case["tried"])))
+    if row["repair"]:
+        repair = row["repair"]
+        label = CARDS[repair["action"]][0][int(en)]
+        if repair["undo"]:
+            label = t("撤销", "Undo ") + label
+        lines.append(field("操作状态", "Operation status", label + " · " + REPAIR_STATES[repair["state"]][int(en)]))
     # Only structured, current-round readings and known check labels can leave
     # the report. Free-form notes and support ticket drafts are not share inputs.
     checks = _completed_checks(dict(report, lang=lang))

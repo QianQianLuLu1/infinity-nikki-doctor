@@ -6,6 +6,8 @@ All M2-only fields are accessed via `.get()` so legacy M0-shaped dicts also rend
 
 from __future__ import annotations
 
+from scripts.actions_approval import PLAN_SCHEMA
+
 import json
 from typing import Any
 
@@ -653,7 +655,8 @@ def _md_decision(report: dict, lang: str) -> list[str]:
     def label(zh, en):
         return en if english else zh
 
-    task = assessment.get("status") in ("task", "quality")
+    repair = plan.get("purpose") == "windows_repair"
+    task = repair or assessment.get("status") in ("task", "quality")
     confidence = assessment.get("confidence", "low")
     if not english:
         confidence = {"high": "高", "medium": "中", "low": "低"}.get(confidence, "低")
@@ -668,8 +671,13 @@ def _md_decision(report: dict, lang: str) -> list[str]:
     for name, title in (("basis", label("依据", "Evidence")), ("factors", label("可能诱因", "Contributors")),
                         ("limitations", label("局限", "Limitations"))):
         lines.extend(f"- **{title}**　{_cell(note)}" for note in assessment.get(name) or [])
-    if assessment.get("direction"):
+    if assessment.get("direction") and not (repair and report.get("follow_up")):
         lines.extend(["", _cell(assessment["direction"])])
+    from scripts.repair_actions import choices, CARDS
+    options = choices(report)
+    if options:
+        lines.extend(["", "### " + label("可在对话中预览的修复", "Repairs you can preview in chat")])
+        lines.extend("- " + CARDS[k][0][int(english)] + " · " + CARDS[k][1][int(english)] for k in options)
     lines.extend(monitor_markdown(report, lang))
     for title, note, items in knowledge_sections(report, lang):
         lines.extend(["", "### " + title, "", note, ""])
@@ -689,7 +697,10 @@ def _md_decision(report: dict, lang: str) -> list[str]:
     for group, title in (("agent", label("AI 可以帮你做的", "What AI can do for you")),
                          ("manual", label("需要你操作的", "What you need to do"))):
         lines.extend(["", f"## {title}", ""])
-        if not plan[group]:
+        if repair and group == "manual":
+            from scripts.repair_actions import player_step
+            lines.append(player_step(report, lang))
+        elif not plan[group]:
             lines.append(tr(lang, "quality.agent" if group == "agent" and plan.get("purpose") == "quality" else f"player.empty.{group}"))
         for item in plan[group]:
             risk = item["risk"]
@@ -699,6 +710,9 @@ def _md_decision(report: dict, lang: str) -> list[str]:
                 status = {"pending": "等待确认" if group == "agent" else "由用户操作",
                           "succeeded": "操作成功", "failed": "执行失败", "blocked": "条件不满足",
                           "skipped": "已跳过", "cancelled": "已取消"}.get(status, status)
+            if repair and item.get("repair_state"):
+                from scripts.diagnosis_summary import REPAIR_STATES
+                status = REPAIR_STATES[item["repair_state"]][int(english)]
             lines.extend([f"### {item['code']}　{_cell(item['title'])} · {status}", "", _cell(item["why"])])
             if item.get("manual_reason"):
                 lines.append(_cell(item["manual_reason"]))
@@ -711,8 +725,8 @@ def _md_decision(report: dict, lang: str) -> list[str]:
             if item.get("result"):
                 lines.append(f"- **{label('结果', 'Result')}**　{_cell(item['result'])}")
             lines.append("")
-        if group == "agent" and plan[group] and plan.get("status") == "pending" and plan.get("schema_version") == "repair_plan.v2":
-            lines.append(label("尚未执行。请回到本轮对话发送", "Nothing has run. Approve all in this chat with")
+        if group == "agent" and plan[group] and plan.get("status") == "pending" and plan.get("schema_version") == PLAN_SCHEMA:
+            lines.append(label("尚未执行。请回到本轮对话发送", "Nothing has run. Confirm in this chat with")
                          + f" `{plan['approval_prompt']}`")
             if plan.get("approval_example"):
                 lines.append(label("也可仅批准指定编号，例如", "To approve only listed IDs, use")
@@ -742,6 +756,9 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     credit = tr(code, "report.attribution", brand=tr(code, "report.brand"))
     if "incident_choices" in report["analysis"]:
         return "\n".join(["# Nikki Doctor", "", credit, "", *_md_decision(report, code)]) + "\n"
+    if report.get("repair_plan", {}).get("purpose") == "windows_repair":
+        title = "Windows repair" if code == "en" else "Windows 修复"
+        return "\n".join(["# " + title, "", credit, "", *_md_decision(report, code)]) + "\n"
     if report.get("mode") == "feedback":
         return "\n".join(["# " + tr(code, "html.title.feedback"), "", credit, "", *_md_decision(report, code)]) + "\n"
     if report["analysis"].get("status") in ("task", "quality"):

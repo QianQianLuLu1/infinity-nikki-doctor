@@ -28,9 +28,15 @@ _OPERATIONS = {
     "sfc_scan": "sfc_verify", "cache_clean": "cache_preview", "cache_restore": "restore_preview",
 }
 _WRITES = {"cache_clean": "cache_apply", "cache_restore": "cache_restore"}
-_DYNAMIC = {"status", "result", "operation", "confirmation_prompt", "preview_id", "files_changed"}
+LOCAL_REPAIRS = frozenset(("power_plan", "gpu_preference", "graphics_reset", "pagefile_auto",
+                           "dism_repair", "sfc_repair"))
+ASSISTED_REPAIRS = frozenset(("verify_client", "vc_setup", "gpu_setup", "quit_app"))
+REPAIRS = LOCAL_REPAIRS | ASSISTED_REPAIRS
+_OPERATIONS.update({key: key for key in REPAIRS})
+_DYNAMIC = {"status", "result", "operation", "confirmation_prompt", "preview_id", "files_changed",
+            "repair_state"}
 _NEXT = object()
-PLAN_SCHEMA = "repair_plan.v2"
+PLAN_SCHEMA = "repair_plan.v3"
 
 
 def approval_text(lang, code=None):
@@ -106,6 +112,10 @@ def approve_plan(plan, reply, *, current_plan_id):
     allowed = {row["code"] for row in rows}
     _require(rows and all(row["status"] == "pending" and row["id"] in _OPERATIONS for row in rows),
              "No fresh executable list")
+    if any(row["id"] in REPAIRS for row in rows):
+        _require(len(rows) == 1 and out["purpose"] == "windows_repair" and rows[0].get("individual") is True
+                 and re.fullmatch("[a-f0-9]{20}", str(rows[0].get("binding", ""))),
+                 "A repair requires its own live preview")
     message = reply.strip() if isinstance(reply, str) else ""
     if message == approval_text(out["lang"]):
         choices = list(allowed)
@@ -191,9 +201,23 @@ def record_result(plan, code, status, result, *, current_plan_id):
         return _finish(out, _current(out, "approved", code), status, result)
     row = _current(out, "running", code)
     _require(status in ("succeeded", "failed", "blocked", "cancelled"), "Invalid outcome")
-    _require(status != "succeeded" or row["id"] not in (*_WRITES, "cache_verify"),
-             "Use record_preview or record_cache_result with the actual M1 output")
+    _require(status != "succeeded" or row["id"] not in (*_WRITES, "cache_verify", *REPAIRS),
+             "Use the dedicated result handler")
     return _finish(out, row, status, result)
+
+
+def record_repair_result(plan, *, current_plan_id, state, result):
+    """Only an observed outcome is allowed here. Reboot and retest are separate events."""
+    out = _copy(plan, current_plan_id, "active")
+    row = _current(out, "running")
+    _require(out["purpose"] == "windows_repair" and len(out["agent"]) == 1
+             and row["id"] in REPAIRS and row.get("operation") == row["id"] and row.get("individual") is True,
+             "No approved individual repair")
+    statuses = {"verified": "succeeded", "restored": "succeeded", "reboot_pending": "succeeded",
+                "unverified": "blocked", "failed": "failed", "cancelled": "cancelled", "blocked": "blocked"}
+    _require(state in statuses, "Unknown repair outcome")
+    row["repair_state"] = state
+    return _finish(out, row, statuses[state], result)
 
 
 def stop_plan(plan, *, current_plan_id):

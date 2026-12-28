@@ -224,6 +224,44 @@ def _personal(summaries, branch, scene, version, now):
     return result
 
 
+def case_outcomes(summaries, branch, scene, version, now):
+    """Count distinct, completed single-change tests. Never infer a result from missing events."""
+    if not now or not branch or branch == "unknown" or not scene or scene == "unknown" or not _season(version):
+        return []
+    from scripts.repair_actions import CHANGES
+    observations = {}
+    for summary in summaries:
+        for row in [*summary["history"], summary]:
+            test = row["test"]
+            start, end = timestamp(test["test_at"]), timestamp(row["diagnosed_at"])
+            if (row["branch"] != branch or test["scenario"] != scene or test["game_version"] != version
+                    or not start or not end or end >= now):
+                continue
+            changes, state = test["changes"], row.get("repair")
+            # Conflicting copies of one test must not turn into several independent votes.
+            valid = (not row["system_stop"] and test["same_scene"] is True and len(changes) == 1
+                     and changes[0] not in ("other", "restore", "cache_restore")
+                     and test["outcome"] in ("recurred", "no_recurrence")
+                     and test["runs"] and test["minutes"] and end - start >= timedelta(minutes=test["minutes"])
+                     and (not state or (state["state"] == "verified" and not state["undo"]
+                                        and changes[0] == CHANGES.get(state["action"]))))
+            item = (changes[0], test["outcome"], test["minutes"], test["runs"]) if valid else None
+            if start in observations and observations[start] != item:
+                item = None
+            observations[start] = item
+    counts = {}
+    for item in observations.values():
+        if not item:
+            continue
+        change, outcome, minutes, runs = item
+        group = counts.setdefault(change, dict(change=change, samples=0, recurred=0, no_recurrence=0, minutes=0, runs=0))
+        group["samples"] += 1
+        group[outcome] += 1
+        group["minutes"] += minutes
+        group["runs"] += runs
+    return [counts[k] for k in sorted(counts)]
+
+
 def _fresh(stamp, now):
     checked = timestamp(stamp)
     return bool(checked and now and checked <= now and now - checked <= _MAX_AGE)
@@ -243,7 +281,10 @@ def knowledge_for(report, summaries=()):
         scene = triage.get("scenario") or "unknown"
     version = test.get("game_version") or review.get("game_version")
     now = timestamp(report.get("generated_at_utc"))
+    summaries = tuple(summaries)
     result["personal"] = _personal(summaries, branch, scene, version, now)
+    if summaries:
+        result["case_outcomes"] = case_outcomes(summaries, branch, scene, version, now)
     needs = result["refresh"]
     catalog, notes = _catalog("version_notes")
     driver_data, drivers = _catalog("driver_issues")

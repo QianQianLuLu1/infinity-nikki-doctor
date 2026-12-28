@@ -20,6 +20,25 @@ def hw(name, version):
 
 
 class KnowledgeTests(unittest.TestCase):
+    def test_release_review_detects_new_versions_bad_dates_and_missing_catalogs(self):
+        import importlib.util
+        import sys
+        location = Path(__file__).resolve().parents[2] / "tools" / "review_sources.py"
+        spec = importlib.util.spec_from_file_location("review_sources", location)
+        reviewer = importlib.util.module_from_spec(spec)
+        with patch.object(sys, "path", list(sys.path)):
+            spec.loader.exec_module(reviewer)
+        stamp = date.fromisoformat(_catalog("version_notes")[0]["reviewed_on"])
+        version = _catalog("version_notes")[0]["through_version"]
+        lines, warnings = reviewer.checklist(stamp, version)
+        self.assertFalse(warnings)
+        self.assertTrue(any("5230492" in x for x in lines))
+        self.assertTrue(reviewer.checklist(stamp+timedelta(days=31), version)[1])
+        self.assertTrue(reviewer.checklist(stamp-timedelta(days=1), version)[1])
+        self.assertTrue(reviewer.checklist(stamp, "99.0")[1])
+        with patch.object(reviewer, "_catalog", return_value=({}, [])):
+            self.assertTrue(reviewer.checklist(stamp, version)[1])
+
     def test_driver_versions_are_not_guesswork(self):
         for vendor, user, system, expected in [
                 ("NVIDIA", "576.02", "32.0.15.7602", False),
@@ -56,6 +75,20 @@ class KnowledgeTests(unittest.TestCase):
         data = json.loads(run_cli("--symptom", "crash_rt", "--game-version", "4.0")[1])
         self.assertTrue(data["knowledge"]["refresh"])
         self.assertFalse(data["knowledge"]["versions"])
+
+    def test_december_maintenance_requires_the_selected_region_and_exact_window(self):
+        for region in ("cn", "global"):
+            args = ["--symptom", "disconnect", "--game-version", "3.0", "--region", region]
+            for when in ("2026-12-15T19:00:00-07:00", "2026-12-16T10:59:59+08:00", "2026-12-16T02:30:00Z"):
+                data = json.loads(run_cli(*args, "--incident-at", when)[1])
+                self.assertEqual([x["id"] for x in data["knowledge"]["versions"]], ["maintenance_30_december_" + region])
+            for when in ("2026-12-16T01:59:59Z", "2026-12-16T03:00:00Z"):
+                data = json.loads(run_cli(*args, "--incident-at", when)[1])
+                self.assertEqual(data["knowledge"]["versions"], [])
+        for args in (["--symptom","login_fail","--game-version","3.0"],
+                     ["--symptom","login_fail","--game-version","3.1","--region","global"]):
+            data = json.loads(run_cli(*args, "--incident-at", "2026-12-16T02:30:00Z")[1])
+            self.assertEqual(data["knowledge"]["versions"], [])
 
     def test_personal_cases_are_separate_from_retest(self):
         with tempfile.TemporaryDirectory() as td:
@@ -113,7 +146,7 @@ class KnowledgeTests(unittest.TestCase):
     def test_shipped_sources_have_independent_bilingual_records(self):
         from scripts.triage_symptom_branches import BRANCHES
         from scripts.scene_guidance import SCENES
-        for key, minimum in (("driver_issues", 5), ("version_notes", 4)):
+        for key, minimum in (("driver_issues", 5), ("version_notes", 6)):
             data, items = _catalog(key)
             self.assertGreaterEqual(len(items), minimum)
             self.assertEqual(len(items), len({r["id"] for r in items}))

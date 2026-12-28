@@ -198,7 +198,7 @@ def build_repair_plan(report, lang=None, *, capabilities=None, exclude_ids=(), r
     if scope.get("system_stop") or scope.get("fatal_hardware_error") is True or "whea_fatal_hardware_error" in ids:
         manual.append(_item(
             "system_support", t("暂停复测并联系技术支持", "Pause testing and contact support"),
-            t("你提到了蓝屏或意外重启，需要先确认电脑是否稳定。", "You reported a blue screen or restart. Check PC stability first.")
+            t("你提到了整机异常，需要先确认电脑是否稳定。", "The issue affected the whole PC. Check its stability first.")
             if scope.get("system_stop") else t("Windows 曾记录严重硬件错误，尚不能确定哪个部件出现问题。",
                                                "Windows recorded a severe hardware error. The affected component is unknown."),
             [t("先保存工作，不要反复触发崩溃。", "Save your work and avoid triggering further crashes."),

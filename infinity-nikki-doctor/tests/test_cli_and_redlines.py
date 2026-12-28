@@ -33,7 +33,7 @@ FORBIDDEN_OS_ATTRS = {
 FORBIDDEN_PROC_ATTRS = {"kill", "terminate", "send_signal"}
 
 # Module-specific mutator permission table (AST enforced).
-ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py"}
+ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py", "repair_local.py"}
 ALLOWED_UNLINK_RMDIR_MODULE = "clean_cleaner.py"
 ALLOWED_SHUTIL_CALLS_BY_MODULE = {
     "clean_backup.py": {"shutil.copyfile"},
@@ -248,7 +248,7 @@ class TestCliAndRedlines(unittest.TestCase):
                         root_mod = alias.name.split(".")[0].lower()
                         self.assertNotIn(root_mod, FORBIDDEN_IMPORT_ROOTS, f"{rel} 禁止导入网络/危险库 {alias.name}")
                         if root_mod == "subprocess":
-                            self.assertEqual(rel, "collect_win_cim.py", f"仅 win_cim.py 允许导入 subprocess（违规：{rel}）")
+                            self.assertIn(rel, ("collect_win_cim.py", "repair_local.py"))
                         if rel == "clean_cleaner.py":
                             self.assertNotEqual(root_mod, "shutil", "cleaner.py 禁止导入 shutil")
 
@@ -262,9 +262,13 @@ class TestCliAndRedlines(unittest.TestCase):
                     dotted = _dotted_name(node.func)
                     attr = _attr_name(node.func)
 
-                    # subprocess.* calls only in collect_win_cim.py
+                    # System probes and the separately approved Windows helper only.
                     if dotted.startswith("subprocess."):
-                        self.assertEqual(rel, "collect_win_cim.py", f"{rel} 禁止调用 subprocess")
+                        self.assertIn(rel, ("collect_win_cim.py", "repair_local.py"))
+                        if rel == "repair_local.py":
+                            self.assertEqual(dotted, "subprocess.run")
+                            self.assertNotIn("shell", [kw.arg for kw in node.keywords])
+                            self.assertIn('"-File", str(helper)', ast.get_source_segment(source, node))
 
                     # os dangerous commands / exec / spawn / startfile forbidden everywhere
                     if (
@@ -288,7 +292,10 @@ class TestCliAndRedlines(unittest.TestCase):
                     if dotted.startswith("shutil."):
                         self.assertIn(dotted, ALLOWED_SHUTIL_CALLS_BY_MODULE.get(rel, set()), f"{rel} 禁止调用 {dotted}")
 
-                    # mkdir attribute call only in clean_backup.py and clean_restore.py
+                    if attr == "rename":
+                        self.assertEqual(rel, "repair_local.py")
+                        self.assertEqual(ast.get_source_segment(source, node), "path.rename(backup)")
+                    # Only M1 backup/restore and private recovery records can create directories.
                     if attr == "mkdir" and isinstance(node.func, ast.Attribute):
                         self.assertIn(rel, ALLOWED_MKDIR_MODULES, f"{rel} 禁止调用 mkdir")
 
@@ -321,6 +328,10 @@ class TestCliAndRedlines(unittest.TestCase):
                             self.fail(f"{rel} 的 open mode 必须是常量字符串字面量（禁止变量动态构造写模式）")
 
                         is_write_mode = any(ch in mode_str for ch in "wax+")
+                        if rel == "repair_local.py":
+                            self.assertEqual(mode_str, "x")
+                            self.assertEqual(dotted, "path.open")
+                            continue
                         if is_write_mode and rel == "clean_restore.py":
                             self.assertEqual(mode_str, "xb", "restore must exclusively create missing files")
                             self.assertEqual(ast.get_source_segment(source, node.args[0]), "dest_file")

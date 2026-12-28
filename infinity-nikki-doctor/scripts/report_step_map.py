@@ -81,7 +81,10 @@ def step_map(item, lang):
         key = item["change"]
     if key == "monitor_check" and item.get("sensor_source"):
         key = "sensors"
-    path = _PATHS.get(key)
+    if item.get("kind") == "repair":
+        path = (_REVIEW, _APPROVE, ("check", "核对实际结果", "Verify outcome"))
+    else:
+        path = _PATHS.get(key)
     if not path:
         return ""
     parts = []

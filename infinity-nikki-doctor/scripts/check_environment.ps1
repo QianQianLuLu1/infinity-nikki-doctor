@@ -1,5 +1,6 @@
 # Run from a trusted local Skill. No installs, registry changes, network or PATH edits.
-param([switch]$Player, [ValidateSet('zh-CN', 'en')][string]$Language = 'zh-CN')
+param([switch]$Player, [ValidateSet('zh-CN', 'en')][string]$Language = 'zh-CN',
+      [string]$PythonPath)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -7,7 +8,13 @@ $ProgressPreference = 'SilentlyContinue'
 
 function Find-NikkiPython {
     $paths = @()
-    foreach ($name in 'python.exe', 'python3.exe', 'py.exe') {
+    if ($PythonPath) {
+        if ($PythonPath -notmatch '^[a-zA-Z]:\\[^:]*\\python(?:3(?:\.\d+)?)?\.exe$' -or
+            $PythonPath -match '\\\.\.?\\') { throw 'Expected an absolute local Python executable path.' }
+        $paths += $PythonPath
+    }
+    $names = if (!$PythonPath) { 'python.exe', 'python3.exe', 'py.exe' }
+    foreach ($name in $names) {
         foreach ($app in @(Get-Command -Name $name -CommandType Application -All -ErrorAction SilentlyContinue)) {
             $exe = $app.Source
             if ($exe -notmatch '^[A-Za-z]:\\' -or $exe -match '\\WindowsApps\\') { continue }

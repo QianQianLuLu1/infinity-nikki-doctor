@@ -34,3 +34,11 @@ def load_tier_map(force_reload: bool = False) -> dict[str, Any]:
             doc[field] = {}
     _CACHE = doc
     return doc
+
+
+def load_official_links() -> dict[str, Any]:
+    path = _TIER_MAP_PATH.with_name("official_links.json")
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}

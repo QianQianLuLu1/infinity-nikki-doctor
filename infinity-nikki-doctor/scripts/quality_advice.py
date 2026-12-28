@@ -17,10 +17,23 @@ from scripts.parse_quality_budget import build_quality_budget, gpu_model, primar
 from scripts.report_device_card import build_device_card
 from scripts.report_i18n import normalize_lang
 from scripts.report_redact import Redactor
+from scripts.scene_guidance import SCENES
 from scripts.validate import ValidationError
 
 GOALS = {"visuals": ("画面优先", "Visual quality"), "smooth": ("流畅优先", "Smoothness"),
-         "balanced": ("兼顾两者", "Balanced")}
+         "balanced": ("兼顾两者", "Balanced"), "stable": ("稳定性优先", "Stability")}
+PROFILES = {
+    "photo": ("拍照时保留光影层次，先减远景负载。用相同机位和景深对照裙摆边缘。",
+              "Preserve lighting for photos. Trim distant detail first and compare the same shot and depth of field."),
+    "wardrobe": ("换装时优先保留服装纹理，先减少背景反射。用同一套衣服对照刺绣细节。",
+                 "Preserve garment textures and reduce background reflections. Compare embroidery on the same outfit."),
+    "world": ("跑图时先减少反射与远景负载。沿同一路线对比转动镜头时的流畅度。",
+              "Trim reflections and distant detail while exploring. Compare camera turns along the same route."),
+    "home": ("家园建造时先减少物件阴影和特效。在同一处家具密集区对比摆放时的帧率。",
+             "Reduce object shadows and effects. Compare frame rate while placing furniture in the same busy area."),
+    "stable": ("为加载新资源留出余量。先限制贴图和特效，按相同时长观察是否仍卡顿或闪退。",
+               "Leave room for streaming. Limit textures and effects and compare stutters or crashes over equal play times."),
+}
 LEVELS = (("低", "中", "高", "极致"), ("Low", "Medium", "High", "Ultra"))
 LABELS = {"sg.TextureQuality": ("贴图质量", "Texture quality"),
           "sg.ShadowQuality": ("阴影质量", "Shadow quality"),
@@ -37,17 +50,19 @@ def _integer(value, low, high, name):
     return int(value)
 
 
-def quality_preferences(goal, resolution=None, target_fps=None, vram_mb=None):
+def quality_preferences(goal, resolution=None, target_fps=None, vram_mb=None, scenario=None):
     goal = next((k for k, label in GOALS.items() if goal in (k, label[0])), None)
     if not goal:
-        raise ValidationError("请选画面优先、流畅优先或兼顾两者")
+        raise ValidationError("请选画面优先、流畅优先、兼顾两者或稳定性优先")
+    if scenario is not None and (not isinstance(scenario, str) or scenario not in SCENES):
+        raise ValidationError("请使用已知游戏场景，如 photo、wardrobe、world 或 home")
     size = None
     if resolution is not None:
         match = re.fullmatch(r"(\d{3,5})[xX×](\d{3,5})", str(resolution))
         if not match or not all(320 <= int(x) <= 16384 for x in match.groups()):
             raise ValidationError("分辨率请使用宽x高，例如 2560x1440")
         size = [int(x) for x in match.groups()]
-    return {"quality_goal": goal, "resolution": size,
+    return {"quality_goal": goal, "resolution": size, "scenario": scenario or "unknown",
             "target_fps": _integer(target_fps, 15, 1000, "目标帧率"),
             "vram_mb": _integer(vram_mb, 128, 524288, "独立显存容量（MB）")}
 
@@ -97,6 +112,20 @@ def _suggest(data):
         texture = min(texture, 2)
         shadows, reflections, effects = min(1, scene), min(1, scene), min(2, scene)
     distance = max(0, min(scene, 2) - int(cpu_limited or limited_ram or goal == "smooth"))
+    # Preserve the capacity limits above. Scene preferences never raise the official tier.
+    profile = pref.get("scenario")
+    if goal == "stable":
+        texture, shadows, reflections, effects, distance = min(1, texture), 0, 0, min(1, effects), min(1, distance)
+    elif profile == "photo":
+        distance = max(0, distance - 1)
+        if goal == "balanced" and not limited_ram and (vram or 0) >= 8192:
+            shadows = min(2, scene)
+    elif profile == "wardrobe":
+        distance, reflections, effects = 0, 0, min(1, effects)
+    elif profile == "world":
+        shadows, reflections, distance = min(shadows, 1), 0, min(distance, 1)
+    elif profile == "home":
+        shadows, effects, distance = 0, min(effects, 1), min(distance, 1)
     return dict(zip(LABELS, (texture, shadows, reflections, effects, distance)))
 
 
@@ -148,9 +177,13 @@ def _describe(data, en):
     if fps and 0 < limit < fps:
         basis.append(t(f"当前帧率上限为 {limit:g} FPS，低于目标。先核对游戏内可选的帧率上限。",
                        f"The current {limit:g} FPS cap is below your target. Check available in-game caps first."))
-    focus = {"visuals": t("保留服装贴图和场景细节。", "Preserve outfit textures and scene detail."),
+    profile = "stable" if goal == "stable" else pref["scenario"]
+    focus = PROFILES[profile][int(en)] if profile in PROFILES else {
+             "visuals": t("保留服装贴图和场景细节。", "Preserve outfit textures and scene detail."),
              "smooth": t("调低阴影和反射，缩短视距。", "Reduce the cost of shadows, reflections and distant detail first."),
              "balanced": t("保留服装细节，适当降低阴影和反射。", "Keep outfit detail while reducing shadows and reflections.")}[goal]
+    if pref["scenario"] != "unknown":
+        label = SCENES[pref["scenario"]][int(en)] + " · " + label
     suggestion = (", " if en else "，").join(
         f"{LABELS[k][1]} {levels[v]}" if en else f"{LABELS[k][0]}选{levels[v]}" for k, v in target.items()
     )
@@ -177,14 +210,15 @@ def _describe(data, en):
                     manual_reason=t("请在游戏内调整，AI 不会改动配置文件。", "Use the game menu. AI will not edit configuration files."))]
     analysis = {"status": "quality", "cause": f"{label} · {focus}", "basis": basis, "limitations": limits,
                 "direction": direction + (" " if en else "") + suggestion + t("。", "."), "rule_ids": []}
-    return {"analysis": analysis, "quality_advice": {"goal": goal, "settings": target, "ray_tracing": False},
+    return {"analysis": analysis, "quality_advice": {"goal": goal, "scenario": pref["scenario"],
+            "settings": target, "ray_tracing": False},
             "repair_plan": new_plan([], manual, data["lang"], [pref, data["generated_at_utc"]], purpose="quality")}
 
 
-def quality_delivery(goal, *, resolution=None, target_fps=None, vram_mb=None, hardware=None,
+def quality_delivery(goal, *, resolution=None, target_fps=None, vram_mb=None, hardware=None, scenario=None,
                      settings=None, lang="zh-CN", official_snapshot=None):
     """Build a report from a reduced CIM dictionary or equivalent player-provided facts."""
-    pref = quality_preferences(goal, resolution, target_fps, vram_mb)
+    pref = quality_preferences(goal, resolution, target_fps, vram_mb, scenario)
     lang = normalize_lang(lang)
     hardware = hardware or {}
     gpu = build_gpu_info({"gpus": hardware.get("gpus")})

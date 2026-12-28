@@ -5,7 +5,7 @@ import unittest
 
 from scripts.parse_official_snapshot import build_official_verification
 
-CHECKED = "2026-12-27T12:00:00Z"
+CHECKED = "2026-12-28T12:00:00Z"
 SOURCE = {"kind": "vendor", "title": "Driver release notes", "url": "https://www.nvidia.com/en-us/drivers/release",
           "published_at": "2026-12-21", "retrieved_at": "2026-12-25T18:00:00+08:00", "content_access": "full_text",
           "topic": "graphics", "game_version": "3.0", "driver_version": "32.0.15.1234"}
@@ -115,7 +115,7 @@ class ReferenceTests(unittest.TestCase):
         offline = review_references({"verification_status": "offline", "reference_sources": [SOURCE]},
                                     baseline, branch="performance", game_version="3.2")
         self.assertFalse(offline["baseline_review_due"])
-        self.assertEqual(offline["baseline_reviewed_on"], "2026-12-27")
+        self.assertEqual(offline["baseline_reviewed_on"], "2026-12-28")
         self.assertIsNone(baseline["retrieved_at"])
         later = build_official_verification(None, load_tier_map(), generated_at="2027-02-01T12:00:00Z")
         self.assertTrue(review_references(None, later, branch="performance")["baseline_review_due"])

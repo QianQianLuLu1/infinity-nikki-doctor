@@ -180,6 +180,13 @@ def _professional(rep: dict, lang: str) -> str:
     if "incident_choices" in rep["analysis"]:
         rows = [f'{row["number"]}. {row["at"]} · {row["label"]}' for row in rep["analysis"]["incident_choices"]]
         return section("overview", rep["analysis"]["cause"], bullets(rows + [rep["analysis"]["direction"]]))
+    if plan.get("purpose") == "windows_repair":
+        row = plan["agent"][0]
+        analysis = rep["analysis"]
+        overview = [analysis.get("cause"), row["why"], *(analysis.get("basis") or []), *(analysis.get("limitations") or [])]
+        return (section("overview", row["title"], bullets(overview + row["steps"] + [row.get("result")]), "finding")
+                + section("scope", tr(lang, "html.actions.verify"), bullets(row["verify"] + row["rollback"]), "plan-group")
+                + render_monitoring(rep, lang, professional=True))
     if plan.get("purpose") == "quality":
         analysis = rep["analysis"]
         item = plan["manual"][0]

@@ -19,6 +19,14 @@ _TOPICS = {"graphics": ("图形与驱动", "Graphics and drivers"), "system": ("
 
 def reference_lines(report, lang):
     en = int(lang == "en")
+    case = (report.get("observations") or {}).get("case") or {}
+    if case.get("codes"):
+        from scripts.error_guidance import GUIDES
+        from scripts.collect_tier_map import load_official_links
+        links = load_official_links()
+        for key in dict.fromkeys(GUIDES[c][0] for c in case["codes"] if c in GUIDES):
+            if key in links:
+                yield ("Reference for the reported error · " if en else "玩家报错对应的参考资料 · ") + links[key]["url"]
     review = report.get("reference_review", {})
     refresh = (report.get("knowledge") or {}).get("refresh") or []
     if any(reason in ("drivers_stale", "drivers_unavailable", "versions_stale", "versions_unavailable")
@@ -64,6 +72,18 @@ def knowledge_sections(report, lang):
     def citation(row):
         return " · ".join((row["en" if en else "zh"], t("页面日期 ", "Page date ") + row["published_at"],
                            t("核验于 ", "Checked ") + row["reviewed_on"], row["url"]))
+
+    if "case_outcomes" in data:
+        stats = []
+        for row in data["case_outcomes"]:
+            label = CHANGES[row["change"]][en]
+            stats.append(label + t(
+                f' · {row["samples"]} 轮单项复测，共 {row["runs"]} 次、{row["minutes"]} 分钟。仍复现 {row["recurred"]} 轮，暂未复现 {row["no_recurrence"]} 轮。',
+                f' · {row["samples"]} single-change tests, {row["runs"]} runs, {row["minutes"]} min. Recurred in {row["recurred"]}, no recurrence so far in {row["no_recurrence"]}.'))
+        yield (t("个人复测统计", "Personal retest counts"),
+               t("只统计所选摘要中同问题、同版本、同场景的有效复测。不能据此推算普遍修复率。",
+                 "Selected tests of the same issue, version and scene only. These counts cannot predict general success rates."),
+               stats or [t("暂无符合条件的单项复测。", "No qualifying single-change tests yet.")])
 
     for key, title, note in (
         ("drivers", t("驱动厂商资料", "Driver vendor notes"),

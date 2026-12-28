@@ -13,7 +13,11 @@ from scripts.scene_guidance import SCENES
 from scripts.triage_symptom_branches import BRANCHES, branch_label
 from scripts.validate import ValidationError
 
-SCHEMA = "diagnosis_summary.v2"
+SCHEMA = "diagnosis_summary.v3"
+V2_SCHEMA = "diagnosis_summary.v2"
+REPAIR_STATES = {"blocked": ("前提变化，未执行", "Preconditions changed. Not run."), "verified": ("操作已核验", "Operation verified"), "restored": ("已恢复原设置", "Restored"),
+                 "reboot_pending": ("待重启核验", "Verify after restart"), "unverified": ("结果待核实", "Unverified"),
+                 "failed": ("操作失败", "Failed"), "cancelled": ("操作取消", "Cancelled")}
 LEGACY_SCHEMA = "diagnosis_summary.v1"
 MAX_PRIOR = 9
 CHANGES = {"rt_off": ("关闭光追", "Ray tracing off"), "texture_down": ("降低贴图质量", "Lower textures"),
@@ -21,6 +25,10 @@ CHANGES = {"rt_off": ("关闭光追", "Ray tracing off"), "texture_down": ("降�
            "driver": ("更换驱动", "Driver changed"), "verify_files": ("验证游戏文件", "Game files verified"),
            "overlay_off": ("关闭悬浮窗", "Overlay off"), "recording_off": ("停止录制", "Recording off"),
            "close_app": ("退出后台程序", "Background app closed"), "runtime": ("更改运行库", "Runtime changed"),
+           "power_plan": ("临时切换电源计划", "Power plan trial"), "gpu_preference": ("更改游戏显卡偏好", "Changed GPU preference"),
+           "graphics_reset": ("重置画面配置", "Reset display settings"), "pagefile_auto": ("自动管理虚拟内存", "Automatic paging"),
+           "dism": ("修复组件存储", "Component store repair"), "sfc": ("修复系统文件", "System file repair"),
+           "restore": ("恢复原设置", "Restored settings"),
            "shadow_down": ("降低阴影质量", "Lower shadows"), "other": ("其他改动", "Other change")}
 OUTCOMES = {"not_tested": ("尚未复测", "Not retested"), "recurred": ("仍然复现", "Recurred"),
             "no_recurrence": ("暂未复现", "No recurrence so far"), "inconclusive": ("结果不明", "Inconclusive")}
@@ -33,7 +41,7 @@ _CPU = re.compile(r"(?:I[3579]-\d{4,5}[A-Z]{0,3}|RYZEN[3579]-\d{4,5}(?:X3D|[A-Z]
 _RULES = {r["rule_id"] for r in RULES}
 _TEST_KEYS = {"scenario", "game_version", "test_at", "minutes", "runs", "outcome", "changes", "same_scene"}
 _KEYS = {"diagnosed_at", "incident_at", "branch", "device", "signals", "performance",
-         "budget", "monitor", "checks", "test", "system_stop"}
+         "budget", "monitor", "checks", "test", "system_stop", "repair"}
 _DEVICE = {"cpu", "gpu", "ram_gb", "driver_version", "os_build"}
 
 
@@ -80,6 +88,18 @@ def test_info(*, scenario="unknown", game_version=None, test_at=None, minutes=No
 
 def _validate_round(data):
     _require(isinstance(data, dict) and data.keys() == _KEYS)
+    from scripts.actions_approval import REPAIRS
+    repair = data["repair"]
+    _require(isinstance(repair, dict) and (not repair or (
+        repair.keys() == {"action", "state", "undo"} and isinstance(repair["action"], str)
+        and repair["action"] in REPAIRS and isinstance(repair["state"], str)
+        and repair["state"] in REPAIR_STATES and type(repair["undo"]) is bool)))
+    if repair:
+        from scripts.repair_actions import REVERSIBLE
+        _require((not repair["undo"] or repair["action"] in REVERSIBLE)
+                 and (repair["state"] != "restored" or repair["undo"] or repair["action"] == "power_plan")
+                 and (repair["state"] != "reboot_pending" or repair["action"] in
+                      ("pagefile_auto", "vc_setup", "gpu_setup", "dism_repair", "sfc_repair")))
     perf = data["performance"]
     _require(isinstance(perf, dict) and perf.keys() <= {"target_fps", "resolution", "display_fps", "low_1", "p99_ms",
                                                         "sample_fps", "game_ping_ms", "vram_mb"})
@@ -123,12 +143,16 @@ def validate_summary(data):
     current = dict(data)
     schema = current.pop("schema_version", None)
     if schema == LEGACY_SCHEMA:
-        _require(current.keys() == _KEYS - {"performance"})
+        _require(current.keys() == _KEYS - {"performance", "repair"})
         current["performance"], history = {}, []
     else:
-        _require(schema == SCHEMA)
+        _require(schema in (V2_SCHEMA, SCHEMA))
         history = current.pop("history", None)
     _require(isinstance(history, list) and len(history) <= MAX_PRIOR)
+    if schema != SCHEMA:
+        _require(all(isinstance(row, dict) and "repair" not in row for row in [*history, current]))
+        history = [dict(row, repair={}) for row in history]
+        current["repair"] = {}
     earlier = [_validate_round(entry) for entry in history]
     latest = _validate_round(current)
     dates = [timestamp(row["diagnosed_at"]) for row in [*earlier, latest]]
@@ -198,20 +222,27 @@ def build_summary(report):
     """Build from an allowlist rather than deleting known secrets from an entire report."""
     if ((report.get("redaction") or {}).get("applied") is not True or report.get("schema_version") != "m2.v1"
             or "incident_choices" in (report.get("analysis") or {})
-            or (report.get("repair_plan") or {}).get("purpose") != "diagnosis"):
+            or (report.get("repair_plan") or {}).get("purpose") not in ("diagnosis", "windows_repair")):
         raise ValidationError("仅支持为本次已脱敏的故障诊断生成摘要")
     analysis = report["analysis"]
     scope = analysis.get("scope") or {}
     test = _validate_test(report.get("test_info", test_info()))
     if test["scenario"] == "unknown":
         test["scenario"] = (report.get("triage") or {}).get("scenario", "unknown")
-    checks = []
+    checks, repair = [], {}
     for item in report["repair_plan"].get("agent", []):
+        if item.get("repair_state") in REPAIR_STATES:
+            repair = {"action": item["id"], "state": item["repair_state"], "undo": item.get("undo", False)}
         if item.get("status") != "succeeded":
             continue
         key = item.get("id")
         if key in CHECKS:
             checks.append(key)
+        elif item.get("repair_state") in ("verified", "restored"):
+            from scripts.repair_actions import CHANGES as REPAIR_CHANGES
+            change = "restore" if item.get("undo") else REPAIR_CHANGES.get(key)
+            if change and change not in test["changes"]:
+                test["changes"].append(change)
         elif key == "cache_clean":
             if item.get("files_changed") is True:
                 if key not in test["changes"]:
@@ -230,7 +261,7 @@ def build_summary(report):
     signals = [k for k in analysis.get("rule_ids", []) if k in _RULES]
     if scope.get("corrected_hardware_error") and "whea_corrected_hardware_error" not in signals:
         signals.append("whea_corrected_hardware_error")
-    return validate_summary({"schema_version": SCHEMA, "diagnosed_at": report.get("generated_at_utc"),
+    return validate_summary({"schema_version": SCHEMA, "repair": repair, "diagnosed_at": report.get("generated_at_utc"),
         "history": report.get("prior_rounds", []), "performance": _performance(report),
         "incident_at": analysis.get("incident_at"), "branch": (report.get("triage") or {}).get("branch", "unknown"),
         "device": _device(report), "signals": signals, "checks": checks, "budget": measure, "monitor": monitor,
@@ -483,6 +514,10 @@ def compare_summaries(previous, current, lang="zh-CN"):
             limitations.append(t(f"{label}信息不全。", f"Incomplete {label} information."))
     for name, summary, prefix in (("old", old, t("上次", "Previous")), ("new", new, t("本次", "Current"))):
         details.append(prefix + " · " + _test_line(summary, en))
+        if summary["repair"]:
+            from scripts.repair_actions import CARDS
+            repair = summary["repair"]
+            details.append(" · ".join((prefix, CARDS[repair["action"]][0][int(en)], REPAIR_STATES[repair["state"]][int(en)])))
         if name in outside or (name == "new" and repeated):
             details.append(prefix + t("沿用了其他时段或重复的记录，未计入复测。", " incident excluded from the test (duplicate or outside the test window)."))
             continue
@@ -520,6 +555,8 @@ def compare_summaries(previous, current, lang="zh-CN"):
         if test["runs"]:
             meta.append(str(test["runs"]) + t(" 次", " runs"))
         meta.append(_performance_line(record["performance"], en))
+        if record["repair"]:
+            meta.append(REPAIR_STATES[record["repair"]["state"]][int(en)])
         changes = (", " if en else "、").join(CHANGES[k][int(en)] for k in test["changes"])
         rounds.append({"when": _stamp(test["test_at"] or record["diagnosed_at"], en),
                        "context": " · ".join(filter(None, meta)),

@@ -7,7 +7,7 @@
   "env.python_old": "找到的 Python 版本较旧，需要 Python 3.10 或更高版本。",
   "env.python_unavailable": "Python 未能启动或缺少标准库。请检查现有安装和运行权限。",
   "env.cim_unavailable": "无法通过 CIM 读取设备信息，请保留系统策略并核对访问权限。",
-  "env.install_guide": "查看安装指引　可自行从 https://www.python.org/downloads/windows/ 获取适合系统的 Python 3 稳定版安装程序，按向导安装后重新打开助手。",
+  "env.install_guide": "准备 Python　先检查助手已有环境。确实缺少时，经你同意可从 https://www.python.org/downloads/windows/ 获取稳定版，装到当前用户目录后重新检测。",
   "env.retry": "重新检测　请告诉助手“重新检测暖暖诊所环境”。",
   "env.continue": "继续　请告诉助手你遇到的问题。",
   "report.title": "《无限暖暖》PC 端闪退诊断报告",

@@ -6,7 +6,7 @@
 
 - 维护配置基线时，逐项比对公告全文中的发布日期、适用版本及三档 PC 的 CPU、显卡、内存和系统要求。核实后同步 `assets/tier_map.json`、`assets/official_links.json` 与本页。只有摘要、跳转页或空壳页面时保留原 `baseline_reviewed_on`，标注未确认项。
 - 核对 `assets/official_known_issues.json` 的 `source_link_key`、原文、适用版本和修复状态，检查引用链接与双语报告。可用 `tests/test_official_verification.py` 和 `tests/test_references.py` 验证核验规则。测试样本不能代替官网全文复核。
-- 内置资料记录的 3.0 配置表复核日期为 **2026-12-27**。该日期仅适用于 `news/1173` 配置表。维护记录显示帮助中心当时仅返回页面外壳，无法从该次访问确认帮助全文或是否有新公告。
+- 内置资料记录的 3.0 配置表复核日期为 **2026-12-28**。配置表依据 `news/1173` 正文。版本和驱动说明分别记录复核日期，不能据此声称已查遍帮助中心或确认当前没有新公告。
 
 诊断脚本离线运行。需要核实近期变化且宿主能够访问来源时，可按[资料核验说明](official_verification.md)制作快照并通过 `--official-snapshot` 传入。未提供快照时使用内置基线，明确复核日期与局限。采用哪份配置表以 `official_verification.tier_source` 和 `effective_tiers` 为准。`reference_sources` 仅记录厂商资料，不改写游戏官方档位或修复状态。
 

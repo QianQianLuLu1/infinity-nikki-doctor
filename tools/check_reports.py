@@ -25,11 +25,15 @@ CASES = {"P1": 2, "P3": 2, "cache": 2, "english": 2, "still": 1, "improved": 1,
          "thermal": 0, "overlap-en": 0, "cases": 1, "sensors": 1, "maintenance": 0,
          "disconnect": 1, "latency-en": 0, "driver": 0, "power-loss": 0, "cache-targeted": 1, "cache-verify": 0}
 CASES.update(dict.fromkeys(("notebook", "ping-fps", "ping-fps-en", "incidents", "versions", "share"), 0))
+NEW_STANDALONE = {"repair-gpu", "repair-restored", "repair-restart-en", "quality-photo", "quality-wardrobe",
+                  "quality-home", "quality-world", "quality-stable"}
+CASES.update(dict.fromkeys(NEW_STANDALONE | {"screenshot"}, 0))
+CASES["repair-gpu"] = 1
 PERFORMANCE = {"performance", "frames-en", "monitor", "thermal", "overlap-en", "cases", "sensors", "notebook"}
 NETWORK = {"maintenance", "disconnect", "latency-en", "ping-fps", "ping-fps-en"}
-ENGLISH = {"english", "frames-en", "overlap-en", "latency-en", "ping-fps-en"}
-STANDALONE = {"cache-only", "cache-targeted", "cache-verify", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
-PRINT = ("P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system",
+ENGLISH = {"repair-restart-en", "english", "frames-en", "overlap-en", "latency-en", "ping-fps-en"}
+STANDALONE = NEW_STANDALONE | {"cache-only", "cache-targeted", "cache-verify", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
+PRINT = ("screenshot", "repair-gpu", "repair-restart-en", "quality-stable", "P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system",
          "performance", "frames-en", "retests", "disconnect", "thermal", "cases", "cache-targeted", "latency-en",
          "versions", "incidents", "ping-fps", "notebook", "share")
 
@@ -122,6 +126,23 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     page.locator("#datetime").fill("2025-11-21T08:30")
     press()
     select("later")
+    for rejected in ("UID: 123456789", r"C:\Users\Example", "执行 A1", "mail@example.com"):
+        page.locator("#errorText").fill(rejected)
+        press()
+        assert page.locator("#errorText").is_visible() and page.locator("#status").inner_text()
+    page.locator("#errorText").fill("0x887A0005")
+    page.locator("#frequency").select_option("often")
+    page.locator("#region").select_option("cn")
+    page.locator("#fps").fill("5001")
+    press()
+    assert page.locator("#fps").is_visible() and page.locator("#status").inner_text()
+    page.locator("#fps").fill("42.5")
+    page.locator("#ping").fill("75")
+    select("verify_files")
+    press("lang")
+    assert page.locator("#fps").input_value() == "42.5"
+    assert page.locator("#frequency").input_value() == "often"
+    press("lang")
     press()
     press("back")
     assert page.locator("input[value=later]").is_checked()
@@ -129,6 +150,7 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     press()
     msg = page.locator("#preview").text_content()
     assert all(word in msg for word in ("间歇性卡顿", "家园", "2025-11-21T08:30:00"))
+    assert all(word in msg for word in ("0x887A0005", "经常", "国服", "42.5 FPS", "75 ms", "校验游戏文件"))
     assert "越玩越卡。" not in msg
     press()
     assert page.evaluate("window.copied") == [msg]
@@ -139,9 +161,12 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     press("skip")
     press("skip")
     assert not page.locator("input:checked").count()
+    assert not page.locator("#errorText").input_value()
+    page.locator("#errorText").fill("0xC0000005")
+    select("restart")
     press("skip")
     updated = page.locator("#preview").text_content()
-    assert all(old not in updated for old in ("间歇性卡顿", "家园", "2025-11-21"))
+    assert all(old not in updated for old in ("间歇性卡顿", "家园", "2025-11-21", "0xC0000005", "重启电脑", "0x887A0005"))
     press("reset")
     assert not page.locator("input:checked").count()
     press("lang")
@@ -201,6 +226,17 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     for selector in first_screen:
         box = page.locator(selector).first.bounding_box()
         assert box and 0 <= box["y"] < box["y"] + box["height"] <= height, (selector, box)
+    if case == "repair-gpu":
+        assert "X6Game-Win64-Shipping.exe" in page.locator("#analysis").inner_text()
+        assert "执行全部 A 项" not in page.locator("#player").inner_text()
+    if case == "repair-restored":
+        assert "恢复" in page.locator("#analysis").inner_text()
+    if case == "repair-restart-en":
+        assert "restart" in page.locator("#analysis").inner_text().lower()
+        assert "Action succeeded" not in page.locator("#player").inner_text()
+        assert "Verify after restart" in page.locator("#agent-plan").inner_text()
+    if case == "screenshot":
+        assert "玩家截图" in page.locator("#player").text_content()
     if case == "result":
         assert "仅批准了 A1" in page.locator("#analysis").inner_text()
         assert "操作成功 1 · 已跳过 1" in page.locator(".result-note").inner_text()
@@ -222,7 +258,7 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     if screenshot and case in ("P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability",
                                 "performance", "frames-en", "retests", "monitor", "wardrobe", "disconnect", "thermal",
                                 "cache-targeted", "cache-verify", "sensors", "cases", "power-loss", "latency-en",
-                                "ping-fps", "ping-fps-en", "share", "notebook"):
+                                "ping-fps", "ping-fps-en", "share", "notebook", "repair-gpu", "repair-restart-en", "screenshot", "quality-photo"):
         page.screenshot(path=ROOT / ".screenshots" / f"decision-{case}-{width}x{height}.png")
 
     if case in ("thermal", "sensors", "disconnect", "latency-en", "cache-targeted", "power-loss", "restore", "P3"):
@@ -232,7 +268,7 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     if case in ("disconnect", "sensors"):
         assert page.locator(".phrase").all_text_contents() == ["执行 A1"]
     if case in ("cases", "maintenance", "driver"):
-        wanted = {"cases": ["个人案例"], "maintenance": ["相关版本公告"], "driver": ["驱动厂商资料"]}
+        wanted = {"cases": ["个人案例", "个人复测统计"], "maintenance": ["相关版本公告"], "driver": ["驱动厂商资料"]}
         for label in wanted[case]:
             summary = page.locator("#player .source-review summary", has_text=label)
             summary.click()
@@ -331,10 +367,17 @@ def main() -> None:
                         except Exception as exc:
                             raise RuntimeError(f"{engine.name} JS={js} {case} {width}x{height}") from exc
                 print(f"{engine.name} JS={js} passed {len(CASES) * len(SIZES)} views", flush=True)
+                page.close()
                 if engine.name == "chromium" and js:
+                    # Print on a fresh desktop viewport after the mobile/clipboard tests.
+                    page = browser.new_page(offline=True, viewport={"width":1366, "height":768}, reduced_motion="reduce")
+                    page.set_default_timeout(15000)
+                    page.on("pageerror", lambda error: errors.append(str(error)))
+                    page.on("request", lambda req: None if req.resource_type == "document" and
+                            req.url.startswith("file:") else errors.append(req.url))
                     check_print(page)
                     assert not errors, errors
-                page.close()
+                    page.close()
             browser.close()
 
 

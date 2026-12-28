@@ -1,5 +1,13 @@
 # Nikki Doctor · 暖暖诊所更新日志
 
+## v0.10.0 · 未发布
+
+- **按项修复**　Windows 诊断默认只读。新增 6 个固定脚本动作，覆盖临时电源计划、游戏显卡偏好、明文画面设置备份重置、系统管理页面文件、DISM 和 SFC。另有 4 个宿主协助流程，覆盖官方客户端校验、微软 VC++、官方驱动及正常退出已确认冲突的应用。详见 [单项修复](infinity-nikki-doctor/references/windows_repairs.md)。
+- **确认与恢复**　每张修复卡只确认一次，不接受批量授权。可恢复的设置先写本机恢复记录，执行前后核对状态。区分已核验、已恢复、待重启、未执行、取消、失败和结果未知。缓存写入保留两次确认。UAC、安装器关键确认、登录与重启由玩家决定。
+- **报错与画质**　宿主可解读玩家提供的截图，内置 23 个报错标签及官方出处。离线向导增加频率、区服、已做尝试和同一时刻的帧率与游戏内延迟。画质咨询增加拍照、换装、大世界、家园和稳定性优先建议。
+- **复测与资料**　按问题、版本和场景汇总玩家选定的单项复测，去除重复或结果不明的轮次。新写 `diagnosis_summary.v3`，兼容读取 v1、v2。`repair_plan.v3` 不沿用旧授权。复核配置表、游戏公告与驱动说明，新增离线复核清单和 9 份 [模拟报告](evidence/quality-review/README.md)。
+- **运行环境**　优先复用宿主或系统已有的可用 Python。缺失时可经同意协助当前用户安装，再次验证。ZIP 不包含运行环境或独立程序。
+
 ## [v0.9.0](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · 正式发布
 
 [通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip) · [平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip) · [SHA-256 校验清单](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt)

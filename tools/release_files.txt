@@ -24,6 +24,7 @@ references/performance.md
 references/player_guidance.md
 references/schema.md
 references/ue5_gpu_crash.md
+references/windows_repairs.md
 scripts/__init__.py
 scripts/actions_approval.py
 scripts/actions_catalog.py
@@ -39,6 +40,7 @@ scripts/clean_cleaner.py
 scripts/clean_report_clean.py
 scripts/clean_restore.py
 scripts/clean_safety.py
+scripts/error_guidance.py
 scripts/scene_guidance.py
 scripts/collect_cpu_info.py
 scripts/collect_deep_sampler.py
@@ -98,6 +100,10 @@ scripts/report_support_bundle.py
 scripts/report_step_map.py
 scripts/report_telemetry.py
 scripts/report_writer.py
+scripts/repair_actions.py
+scripts/repair_local.py
+scripts/repair_session.py
+scripts/repair_windows.ps1
 scripts/run_diagnosis.py
 scripts/triage_evidence.py
 scripts/triage_hypothesis.py

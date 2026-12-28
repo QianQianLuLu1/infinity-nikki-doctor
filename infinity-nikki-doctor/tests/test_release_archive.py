@@ -102,8 +102,8 @@ class ReleaseArchiveTests(unittest.TestCase):
             "description_zh": next(line.partition(":")[2].strip() for line in source_lines
                                    if line.startswith("  display_description:")),
             "description_en": "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
-                              "Review measurements, driver notes and illustrated steps offline. Website checks, "
-                              "local sensors and verified shader cache changes require separate consent.",
+                              "Read error screenshots and tune graphics by scene. Review each Windows repair before approval. "
+                              "Offline diagnosis, website checks, sensors and shader cache controls stay separate.",
         }
         added = {}
         preserved = []
@@ -233,6 +233,14 @@ assert all(_catalog(key)[1] for key in ("driver_issues", "version_notes"))
 assert not (root / "assets" / "public_cases.json").exists()
 assert (root / "scripts" / "check_network.ps1").is_file()
 assert (root / "scripts" / "check_environment.ps1").is_file()
+from scripts.repair_session import RepairSession
+from scripts.error_guidance import read_popup
+assert (root / "scripts" / "repair_windows.ps1").is_file()
+assert (root / "references" / "windows_repairs.md").is_file()
+assert read_popup("DXGI_ERROR_DEVICE_REMOVED") == ["0x887A0005"]
+trial = RepairSession.requested("verify_client", facts={"verify_requested":True, "space_checked":True, "channel":"steam"})
+assert trial.report["repair_plan"]["approval_prompt"] == "执行 A1"
+assert trial.report["repair_plan"]["purpose"] == "windows_repair"
 guide = (root / "assets" / "guide.html").read_text(encoding="utf-8")
 assert 'id="catalog"' in guide and 'id="app"' in guide
 for lang in ("zh-CN", "en"):
@@ -282,7 +290,7 @@ for lang in ("zh-CN", "en"):
     assert 'class="laptop"' in render_html_report(checked)
     markdown = invoke(diag.main, "--lang", lang, "--format", "markdown")
     assert catalog["ov.title"] in markdown and brand in markdown
-    assert report["repair_plan"]["schema_version"] == "repair_plan.v2"
+    assert report["repair_plan"]["schema_version"] == "repair_plan.v3"
     network = json.loads(invoke(diag.main, "--lang", lang, "--format", "json",
                                 "--symptom", "disconnect", "--region", "cn"))
     assert not network["repair_plan"]["agent"] and network["network"]["region"] == "cn"
@@ -297,7 +305,7 @@ for lang in ("zh-CN", "en"):
     assert "LibreHardwareMonitor" in str(sensors["repair_plan"]["agent"])
     assert cache_delivery("offline-verify", lang=lang, verify=True)["repair_plan"]["agent"][0]["id"] == "cache_verify"
     summary = build_summary(reviewed)
-    assert "repair_plan" not in summary and summary["schema_version"] == "diagnosis_summary.v2"
+    assert "repair_plan" not in summary and summary["schema_version"] == "diagnosis_summary.v3"
     compared = prepare_delivery(report, observations={"stability":["bsod"]}, previous=summary)
     assert not compared["comparison"]["comparable"]
     assert not compared["repair_plan"]["agent"]
@@ -313,7 +321,7 @@ for lang in ("zh-CN", "en"):
     assert performance["analysis"]["scope"]["trace_offsets"] == [1]
     assert performance["monitoring"][0]["frames"]["display"]["low_1"] == 50
     exported = json.loads(target.read_text(encoding="utf-8"))
-    assert exported["schema_version"] == "diagnosis_summary.v2" and exported["performance"]["display_fps"] == 50
+    assert exported["schema_version"] == "diagnosis_summary.v3" and exported["performance"]["display_fps"] == 50
     assert exported["history"] == [] and "points" not in str(exported) and "private-" not in str(performance)
     imported = json.loads(invoke(diag.main, *args, "--format", "json", "--case-summary", str(target)))
     assert len(imported["knowledge"]["personal"]) == 1 and "prior_rounds" not in imported

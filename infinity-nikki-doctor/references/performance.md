@@ -8,10 +8,24 @@
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1"
 ```
 
-- 宿主读取默认 JSON 中的 `mode`、`issues` 和 `choices`，只在本机使用 `executable`。玩家自己运行时可在命令末尾加 `-Player`，英文加 `-Player -Language en`，查看不含路径的说明。需要安装指导时提供 https://www.python.org/downloads/windows/ ，请玩家按系统架构选择稳定的 Python 3.10+，自行完成安装后重新打开助手并选择“重新检测”。只有 CIM 失败时无需重装 Python。任何时候都能选择“免安装对话排查”或直接打开[离线向导](../assets/guide.html)。
+- 宿主读取默认 JSON 中的 `mode`、`issues` 和 `choices`，只在本机使用 `executable`。玩家自己运行时可在命令末尾加 `-Player`，英文加 `-Player -Language en`，查看不含路径的说明。若宿主已经提供 Python 的绝对路径，用下方方法验证并优先复用。只有 CIM 失败时无需重装 Python。任何时候都能选择“免安装对话排查”或直接打开[离线向导](../assets/guide.html)。
 - `mode=local` 时使用 `executable` 返回的完整路径，配合 `-X utf8 -B` 运行脚本。先检查 PATH 上的 Python，再检查启动器列出的已安装解释器，逐个运行隔离的标准库检查。跳过商店别名、缺失的路径、过旧版本及无法启动的解释器。路径只在本机使用，避免复制到报告或对话。
-- 若预检结果为空或超时，先核对已有的环境信息。缺少 PowerShell、执行权限、Python 3.10+ 或 CIM，无法运行本机检查时，基于玩家自愿提供的脱敏截图和文字继续排查。说明本轮哪些检查未运行，按需确认场景、时间、报错或目标帧率，给出可验证的手动步骤和恢复方法。需要 Python 时可指引玩家自行从 python.org 获取，不自动安装或绕过执行策略。
+- 若预检结果为空或超时，先核对已有的环境信息。缺少 PowerShell、执行权限、Python 3.10+ 或 CIM，无法运行本机检查时，基于玩家自愿提供的脱敏截图和文字继续排查。说明本轮哪些检查未运行，按需确认场景、时间、报错或目标帧率，给出可验证的手动步骤和恢复方法。需要 Python 时按下方步骤准备，保持执行策略不变。
 - 玩家只看缓存时保持只读，缺少脚本支持时不指导手工删文件。有蓝屏、意外重启、断电或严重 WHEA 时暂停监测和复测，先保存工作、联系设备技术支持。
+
+### 找到可用解释器，缺失时再协助准备
+
+1. 先用宿主自带的 Python 或当前项目已配置的可信解释器。使用其实际绝对路径，不能依靠版本标签、过期的启动器条目或商店别名。已有解释器时直接传 `-PythonPath`，无需更改环境变量。无明确路径时运行上方预检，让它核对 PATH 和 `py -0p` 实际列出的解释器。它会跳过失效记录和 WindowsApps 占位项。
+2. 在可信的已解压 Skill 目录，给 `$pythonExe` 赋实际路径，运行下方两条检查。隔离参数避免加载第三方启动脚本或写入字节码。检查输出必须为可用的 Python 3.10 及以上的 3.x，后续按同一绝对路径调用。仅缺少 CIM、权限不足或脚本策略受限时，不重复安装 Python。
+
+```powershell
+& $pythonExe -I -S -B -X utf8 -c "import sys,json,csv,statistics; print(sys.version.split()[0]); sys.exit(not ((3,10) <= sys.version_info < (4,)))"
+& "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1" -PythonPath $pythonExe
+```
+
+3. 只有确实缺失或版本过旧且本次需要本机功能，才展示安装预览。说明来源 https://www.python.org/downloads/windows/ 、适用架构、具体稳定版、当前用户目录、联网下载及占用、如何卸载和免安装选项。让玩家选“同意为当前用户准备 Python”或“只对话”。已明确同意该范围则不重复询问。拒绝、离线或受管设备禁止安装时继续对话排查。
+4. 经同意后优先用系统已有的[官方 Python Install Manager](https://docs.python.org/3/using/windows.html)。先确认 `py help install` 确实列出 `--target`，旧版 Launcher 不支持此操作。在空的新目录定向安装已选版本，例如 `py install --target="$env:LOCALAPPDATA\NikkiDoctor\Python314" 3.14`。核对实际路径，避免使现有环境失效。若该入口不可用，宿主可从上述官方页面获取兼容的 Windows 安装程序，核实 HTTPS 来源、Python Software Foundation 发布者与有效签名，按界面仅安装给当前用户，保留已有版本。安装器许可和 UAC 由玩家完成。不要从第三方镜像下载、修改全局 PATH、改执行策略或强制提权。
+5. 用上方两条命令复检新路径并说明结果。失败时区分下载、签名、系统支持、解释器启动和 CIM 权限，不循环安装。按原安装渠道说明卸载方式。Skill 包只含脚本、资料和离线页面，不包含解释器、独立程序或第三方依赖。
 
 ## 场景和结果分别记录
 
@@ -68,7 +82,7 @@ at,game_ping_ms,fps
 
 利用已有只读系统检查中的机型和机箱类别识别便携设备，单有电池不足以认定笔记本。分别说明检查时的外接供电和节能状态、Windows 显卡偏好、故障日志中能对应到本机的显卡。缺失或设备不唯一时写明未知。不能将当前供电或偏好当成故障当时的事实。只看游戏程序本身的偏好，忽略同一目录下的启动器。核对故障记录中的 RHI 显卡，或时间覆盖该次异常且能唯一匹配的 D3D12 选用记录。只有显卡枚举顺序时，游戏实际使用的显卡仍未知。
 
-结合已有温度、频率、功耗与帧率记录，只对照同一时段、同一设备的读数。温度升高伴随频率下降，或功耗和帧率同步下降时，请玩家核对通风、适配器、负载和厂商说明，不单凭读数判定过热或限功耗。玩家自行核对“设置 → 系统 → 电源和电池”及“屏幕 → 图形”。先记录原值，必要时只改变一项，并能恢复。脚本不更改设置。
+结合已有温度、频率、功耗与帧率记录，只对照同一时段、同一设备的读数。温度升高伴随频率下降，或功耗和帧率同步下降时，请玩家核对通风、适配器、负载和厂商说明，不单凭读数判定过热或限功耗。核对“设置 → 系统 → 电源和电池”及“屏幕 → 图形”。有接电后的性能问题或确实用错显卡时，按 [Windows 单项修复](windows_repairs.md) 协助临时切换计划或调整单个游戏偏好。只读采集不更改设置。
 
 ## 如何解释数值
 

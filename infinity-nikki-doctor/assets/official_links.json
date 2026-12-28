@@ -191,5 +191,50 @@
     "label": "Infinity Nikki Version 2.5 Update Notice（官方英文版，含移动端存储优化与修复项）",
     "url": "https://infinitynikki.infoldgames.com/en/m/news/499",
     "evidence_level": "官方资料"
+  },
+  "ms_winhttp_codes": {
+    "label": "Microsoft Learn · WinHTTP 错误码",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/winhttp/error-messages",
+    "evidence_level": "官方资料"
+  },
+  "ms_win32_codes": {
+    "label": "Microsoft Learn · Windows 系统错误码 0–499",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-",
+    "evidence_level": "官方资料"
+  },
+  "ms_winsock_codes": {
+    "label": "Microsoft Learn · Windows 套接字错误码",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2",
+    "evidence_level": "官方资料"
+  },
+  "ms_powercfg": {
+    "label": "Microsoft Learn · 电源计划命令",
+    "url": "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options",
+    "evidence_level": "官方资料"
+  },
+  "ms_paging": {
+    "label": "Microsoft Learn · 系统管理页面文件",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-computersystem",
+    "evidence_level": "官方资料"
+  },
+  "ms_sfc_repair": {
+    "label": "Microsoft 支持 · 修复 Windows 系统文件",
+    "url": "https://support.microsoft.com/en-us/windows/experience/backup-recovery/use-the-system-file-checker-tool-to-repair-missing-or-corrupted-system-files",
+    "evidence_level": "官方资料"
+  },
+  "ms_gpu_pref": {
+    "label": "Microsoft 支持 · Windows 游戏图形偏好",
+    "url": "https://support.microsoft.com/en-us/windows/hardware/display-graphics/optimizations-for-windowed-games-in-windows-11",
+    "evidence_level": "官方资料"
+  },
+  "game_3_0_december_cn": {
+    "label": "《无限暖暖》12 月 16 日更新预告",
+    "url": "https://infinitynikki.nuanpaper.com/news/1199",
+    "evidence_level": "官方资料"
+  },
+  "game_3_0_december_global": {
+    "label": "Infinity Nikki · December 15 (UTC-7) Server Maintenance",
+    "url": "https://infinitynikki.infoldgames.com/en/news/673",
+    "evidence_level": "官方资料"
   }
 }

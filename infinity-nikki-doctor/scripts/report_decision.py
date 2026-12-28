@@ -271,25 +271,30 @@ def monitor_delivery(report, running, *, current_plan_id):
 def prioritize_retest(report, previous=None):
     """Filter only a newly proposed plan. Never edit an approved plan or replay any action."""
     data = attach_comparison(report, previous) if previous is not None else report
-    if not data.get("prior_rounds") or not data.get("comparison"):
-        return data
     plan = data["repair_plan"]
     if plan["status"] not in ("pending", "unavailable") or plan["purpose"] != "diagnosis":
         return data
-    skipped, observe = retest_priorities(data)
-    if not (skipped or observe):
+    skipped, observe = (retest_priorities(data) if data.get("prior_rounds") and data.get("comparison")
+                        else (set(), False))
+    tried = set(((data.get("observations") or {}).get("case") or {}).get("tried", ()))
+    if not (tried or skipped or observe):
         return data
     en = plan["lang"] == "en"
     mapping = {"cache_clean": "cache_clean", "prepare_cache": "cache_clean", "launcher_repair": "verify_files",
                "driver_install": "driver", "runtime_install": "runtime"}
     def keep(row):
-        return not observe and (row.get("change") or mapping.get(row["id"])) not in skipped
+        return not observe and (row.get("change") or mapping.get(row["id"])) not in (tried | set(skipped))
     actions = [row for row in plan["agent"] if keep(row)]
     tasks = [row for row in plan["manual"] if keep(row)]
+    if not skipped and not observe and len(actions) == len(plan["agent"]) and len(tasks) == len(plan["manual"]):
+        return data
     names = (", " if en else "、").join(CHANGES[k][int(en)] for k in sorted(skipped))
     if observe:
         direction = ("No recurrence so far. Keep the settings unchanged and note any new symptoms."
                      if en else "本次暂未复现。保持当前设置，正常游玩时留意是否再次出现。")
+    elif not skipped:
+        direction = ("Skip the steps you already tried. Check what changed and whether the same issue returned."
+                     if en else "先跳过已经试过的步骤，核对当时改了什么、同一问题是否再出现。")
     else:
         direction = (f"The problem recurred after these trials ({names}). Skip repeating them and check new evidence."
                      if en else f"尝试过的改动包括{names}，之后问题仍出现。先跳过这些步骤，核对新记录。")
@@ -399,6 +404,8 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
     data = filter_legacy_references(report)
     if data.get("mode") == "quality" or (data.get("repair_plan") or {}).get("purpose") == "quality":
         raise ValueError("请用 quality_delivery 更新画质建议，独立咨询不提供故障操作授权")
+    if (data.get("repair_plan") or {}).get("purpose") == "windows_repair":
+        raise ValueError("修复卡不能转回诊断或恢复授权，请用本次诊断原件")
     if (data.get("repair_plan") or {}).get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         raise ValueError("请用 cache_delivery 创建本轮缓存清单，不能从旧报告恢复授权")
     if incident_choice is not None:
@@ -471,6 +478,8 @@ def result_delivery(report: dict, finished_plan: dict, *, follow_up: dict | None
         status = outcome["status"]
         if status not in ("succeeded", "skipped", "blocked", "cancelled", "failed"):
             raise ValueError("仍有未结束的操作")
+        if "repair_state" in outcome:
+            original = dict(original, repair_state=outcome["repair_state"])
         if outcome.get("files_changed") is True:
             original = dict(original, files_changed=True)
         items.append(dict(original, status=status,

@@ -8,6 +8,7 @@ import sys
 SKILL = Path(__file__).resolve().parents[1] / "infinity-nikki-doctor"
 sys.path.insert(0, str(SKILL))
 from scripts import SKILL_VERSION
+from scripts.error_guidance import ATTEMPTS, FREQUENCY, REGIONS
 from scripts.scene_guidance import SCENES
 from scripts.triage_questionnaire import pick_questions
 from scripts.triage_symptom_branches import BRANCHES, branch_label
@@ -45,7 +46,8 @@ def catalog():
             options = {o["value"]: [o["label"], labels[o["value"]]] for o in question["options"]}
             questions.append({"key": key, "prompt": [question["text"], text], "options": options})
         issues[branch] = {"name": [branch_label(branch), branch_label(branch, True)], "questions": questions}
-    return {"version": SKILL_VERSION, "scenes": SCENES, "issues": issues}
+    return {"version": SKILL_VERSION, "scenes": SCENES, "issues": issues,
+            "attempts": ATTEMPTS, "frequency": FREQUENCY, "regions": REGIONS}
 
 
 def main():

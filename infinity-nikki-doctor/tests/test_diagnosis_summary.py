@@ -268,13 +268,13 @@ class SummaryTests(unittest.TestCase):
 
     def test_v1_read_and_bounded_v2_history(self):
         first = build_summary(case(10))
-        legacy = {k: v for k, v in first.items() if k not in ("performance", "history")}
+        legacy = {k: v for k, v in first.items() if k not in ("performance", "history", "repair")}
         legacy["schema_version"] = "diagnosis_summary.v1"
         current = validate_summary(legacy)
         for day in range(11, 24):
             result = attach_comparison(case(day, ["overlay_off"]), current)
             current = build_summary(result)
-        self.assertEqual(current["schema_version"], "diagnosis_summary.v2")
+        self.assertEqual(current["schema_version"], "diagnosis_summary.v3")
         self.assertEqual(len(current["history"]), 9)
         self.assertEqual(current["history"][0]["diagnosed_at"], first["diagnosed_at"])
         self.assertEqual(current["history"][1]["diagnosed_at"][:10], "2026-12-15")

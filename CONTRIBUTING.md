@@ -45,6 +45,10 @@ Browser checks cover desktop and mobile widths, both report views with JavaScrip
 
 ## 复核资料 · Review sources
 
+从仓库根目录运行 `python -X utf8 -B tools\review_sources.py --game-version 3.0`。按实际目标游戏版本替换示例值。该工具只读本地资料，列出待核对的原文链接，发现超期、日期异常、新版本或资料缺失时返回 1。退出 0 也要人工核对正文，工具不自动联网或刷新日期。它属于维护工具，不进入运行包。
+
+Run `tools/review_sources.py` with the target game version before a release. The offline checklist flags dates and missing coverage. Review each original source before editing its review date.
+
 发布前按[维护说明](infinity-nikki-doctor/references/official_facts.md)核对配置、历史修复状态及引用来源。只有读到原始配置表全文并逐项比对后才能更新 `baseline_reviewed_on`。用模拟记录测试，不提交玩家日志、监测文件或复测摘要。
 
 Before a release, check the source text, supported game versions and issue status. Update `baseline_reviewed_on` only after comparing all three PC tiers with the original announcement. Use synthetic test data. Keep player logs, sensor exports and summaries private.
@@ -115,6 +119,8 @@ Import the build into a local Skill host such as Qoder. Start a new chat for eac
 | 个人记录与复测 · Personal history | 只读指定的脱敏摘要，区分过去记录和本次复测。Verify that selected summaries cannot authorize a fix or enter the exported retest history. |
 | 证据不足 · Missing evidence | 仅有缓存非空和后台程序运行时，说明还缺什么，不建议清理或关程序。Verify that routine cache and process observations alone never trigger changes. |
 | 玩家询问网上的办法 · Online workaround | 核对官方资料和本机记录，说明风险和证据缺口，不写入操作方案。Check the risks and evidence gaps without adding the workaround to the repair plan. |
+| Windows 单项修复 · Individual repair | 用临时模拟文件验证预览、原值变化时停止、一次性确认、备份和恢复。Mock Windows commands, installer results and UI interactions. Do not run live repairs during tests. |
+| 截图与报错 · Error screenshot | 验证标签与既往尝试，确认弹窗文字不能成为授权或本机签名。Test that a screenshot cannot authorize a change or raise confidence. |
 | 仅查看 DirectX 着色器缓存 · DirectX cache size only | 只批准本轮查看项，核对 `plan --groups DirectX --format json` 返回 `dry_run=true`、`write_performed=false`。Approve only the preview. Verify that no backup, cleanup or restore runs. |
 
 无本机执行权限时，核对助手是否说明未完成的检查并继续对话排查。自动化测试通过不能代替宿主导入、权限或真实游戏验证。

@@ -1,6 +1,6 @@
 {
   "schema_version": "v1",
-  "reviewed_on": "2026-12-27",
+  "reviewed_on": "2026-12-28",
   "items": [
     {
       "id": "official_1_0_raytracing_crash",
@@ -59,6 +59,38 @@
       "end": "2026-11-27T11:00:00+08:00",
       "zh": "国服 3.0 预告的计划维护时段为 11 月 27 日 01:30 至 11:00（UTC+8）。实际开服时间需另核对。",
       "en": "The CN 3.0 notice scheduled maintenance on Nov 27, 01:30–11:00 UTC+8. Check when service actually resumed."
+    },
+    {
+      "id": "maintenance_30_december_cn",
+      "published_at": "2026-12-15",
+      "game_version": "3.0",
+      "branches": [
+        "login_fail",
+        "disconnect"
+      ],
+      "status": "maintenance",
+      "source_link_key": "game_3_0_december_cn",
+      "region": "cn",
+      "start": "2026-12-16T10:00:00+08:00",
+      "end": "2026-12-16T11:00:00+08:00",
+      "zh": "国服计划于 12 月 16 日 10:00 至 11:00（UTC+8）停服维护，公告说明实际开服时间可能调整。",
+      "en": "CN maintenance was scheduled for Dec 16, 10:00–11:00 UTC+8. The notice allows for changes to reopening time."
+    },
+    {
+      "id": "maintenance_30_december_global",
+      "published_at": "2026-12-15",
+      "game_version": "3.0",
+      "branches": [
+        "login_fail",
+        "disconnect"
+      ],
+      "status": "maintenance",
+      "source_link_key": "game_3_0_december_global",
+      "region": "global",
+      "start": "2026-12-15T19:00:00-07:00",
+      "end": "2026-12-15T20:00:00-07:00",
+      "zh": "国际服计划于 12 月 15 日 19:00 至 20:00（UTC−7）停服维护，实际时间可能调整。",
+      "en": "Global maintenance was scheduled for Dec 15, 19:00–20:00 UTC−7. The actual window may differ."
     }
   ],
   "through_version": "3.0"

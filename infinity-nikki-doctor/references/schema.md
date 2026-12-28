@@ -1,6 +1,6 @@
 # Nikki Doctor · 暖暖诊所｜诊断、缓存与复测数据格式
 
-0.9.0 保留 `m2.v1` 与 `m1.clean.v1`。对比文件升级为 `diagnosis_summary.v2`，读取 v1 时在内存中补上空历史和空性能指标。旧报告、历史摘要及快照均不能授权。
+0.10.0 保留 `m2.v1` 与 `m1.clean.v1`。新摘要使用 `diagnosis_summary.v3`。读取 v1 时在内存中补上空历史和空性能指标，v1 和 v2 均补空 `repair`。旧报告、历史摘要及快照均不能授权。
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
@@ -14,7 +14,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `schema_version` | string | 固定 `"m2.v1"`（保留历史字段，向后兼容） |
-| `skill_version` | string | 固定 `"0.9.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
+| `skill_version` | string | 固定 `"0.10.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
 | `analysis` | object | 本次判断，字段见下文 |
 | `repair_plan` | object | 默认提供两类清单，与是否传入 `--emit-actions` 无关 |
 | `mode` | string | 固定 `"M2_READ_ONLY"` |
@@ -67,7 +67,7 @@
 
 - `analysis` 含 `cause`、`confidence`（high / medium / low）、`basis[]`、`factors[]`、`limitations[]`、`direction`、`incident_at`、`status`（likely / historical / insufficient / observed / reported）、`dimension`、`rule_ids[]` 和 `scope`。后两项限定能用于本次处理的实际报错、适配器和显存样本。`reported` 表示根据玩家反馈暂未复现，不能由此判定问题已修复。用户提供的时间存于 `input.incident_at`。
 - `crash_evidence.incident_records[]` 保留各来源事件的时间与对应规则。专业模式全窗口分类和单次故障可能不同。直接签名优先于全局评分。
-- `repair_plan.v2` 含 `purpose`（`diagnosis`、`cache_clean`、`cache_restore`、`cache_verify`、`quality`）、`plan_id`、`status`、`agent[]`、`manual[]`、`approval_prompt`、`approval_example`。条目包括 `code`、`id`、`title`、`kind`、`why`、`steps[]`、`impact`、`risk`、`verify[]`、`rollback[]`、`manual_reason`、`status`、`result`。无支持证据时可为空。A/U 编号仅在所示清单内有效。`context_id`、`state_id` 只能辅助校验本轮状态，不能从报告中恢复授权。旧版仅供查阅。真实改变缓存文件时在结果项标记 `files_changed=true`。
+- `repair_plan.v3` 含 `purpose`（`diagnosis`、`cache_clean`、`cache_restore`、`cache_verify`、`quality`、`windows_repair`）、`plan_id`、`status`、`agent[]`、`manual[]`、`approval_prompt`、`approval_example`。条目包括 `code`、`id`、`title`、`kind`、`why`、`steps[]`、`impact`、`risk`、`verify[]`、`rollback[]`、`manual_reason`、`status`、`result`。无支持证据时可为空。A/U 编号仅在所示清单内有效。`context_id`、`state_id` 只能辅助校验本轮状态，不能从报告中恢复授权。旧版仅供查阅。真实改变缓存文件时在结果项标记 `files_changed=true`。
 - 复核或结果版可附 `follow_up`（`summary`、`next_step`）。初始诊断的 `write_policy` 始终描述采集阶段。执行进度由当前对话管理，仅把实际结论写到相应 A 编号下。不能从导入文件恢复授权。
 
 #### 2.1 `pagefile` 与 `adapters[]`
@@ -184,6 +184,18 @@
 | `2` | 参数、路径安全或快照文件结构校验失败（导出路径需用已发现的游戏目录复核） | 空 | `参数校验失败：...` |
 | `3` | 未预期的致命内部错误或文件写入异常 | 空（不输出半截内容） | 经脱敏的错误摘要 |
 
+### 0.10.0 玩家报错与单项修复
+
+| 入口或字段 | 约束 |
+|---|---|
+| `--error-code`、`--frequency`、`--tried` | 每个码单独传入，最多 3 个不同的已知标签。频率为 `once/sometimes/often/always`，已尝试项目可重复指定。仅限已脱敏分诊。见 [报错录入](player_guidance.md) |
+| `observations.case` | `source` 为 `screenshot` 或 `text`，有 `codes[]` 时必填。可选 `frequency`、`region` 和 `tried[]`。枚举见 `scripts/error_guidance.py`，不含图片、原文和命令。只用于解释与去除重复建议 |
+| `knowledge.case_outcomes[]` | 点选个人摘要时才有，每条仅含 `change`、`samples`、`runs`、`minutes`、`recurred` 和 `no_recurrence`。过滤和去重规则见 [个人记录](network_and_cases.md) |
+| `mode=windows_repair` | 由本轮 `m2.v1` 或独立 `repair_request.v1` 生成。`repair_plan.v3` 的 `purpose=windows_repair` 仅有一个单独确认的 `A1`，`kind=repair`。增加 `target_summary`、`binding`、`individual`、`requires_admin`、`may_connect`、`undo`、`change`。预览只包含脱敏目标，不能从文件恢复授权 |
+| `repair_outcome` | 仅结果版含 `action`、`state`、`retest=not_tested`、`recovery_available`。动作项 `repair_state` 与 `state` 相同。`verified`、`restored`、`reboot_pending`、`blocked`、`cancelled`、`failed`、`unverified` 有独立含义。`succeeded` 仅表示流程操作成功，待重启仍需确认生效 |
+| `diagnosis_summary.v3` | 仅真实诊断及其修复结果可转摘要。每轮 `repair` 为空对象或仅含 `action`、`state`、`undo`。不携带恢复编号、路径、原值、授权或安装包信息。复测结果要单独记录 |
+| `nikki.recovery.v1` | 为可恢复动作在本机专用目录保存，包含本机目标及原值。严禁当作可分享摘要、命令或授权。详见 [单项修复](windows_repairs.md) |
+
 ### 0.9.0 交互与对照
 
 | 字段或入口 | 读取规则 |
@@ -210,7 +222,7 @@
 
 ## 二、缓存清理命令 `scripts/clean_cache.py`（M1 独立 CLI）
 
-清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.9.0"`。
+清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.10.0"`。
 
 ### 1. 子命令与参数契约
 - `plan` 与 `apply` 可使用 `--targets` 精确选择允许的目录编号，不能同时使用 `--groups`。恢复范围来自清单，不接受上述参数。
@@ -256,14 +268,14 @@
 
 | 入口 | 数据与边界 |
 |---|---|
-| `scripts.quality_advice.quality_delivery` | `quality.v1`，`mode=quality`。`input` 含目标、分辨率、帧率、显存，`quality_advice` 含 `goal`、`settings` 和 `ray_tracing`。只有手动项。默认对话回复，按需导出 HTML |
+| `scripts.quality_advice.quality_delivery` | `quality.v1`，`mode=quality`。`input` 含目标、场景、分辨率、帧率、显存，`quality_advice` 含 `goal`、`settings` 和 `ray_tracing`。只有手动项。默认对话回复，按需导出 HTML |
 | `scripts.report_decision.cache_delivery` | `cache_task.v1`，`mode=cache`。只生成清理、校验或恢复清单，不探测设备或访问缓存。实际预览、清理、校验与恢复使用 `m1.clean.v1` |
-| `prepare_delivery` | `observations` 可含 `monitor`、`stability`、`software`。`monitor_samples` 接受同一来源 1–300 组带时区读数。`test` 转成规范化 `test_info`。`previous` 只接收脱敏摘要，用于对比和筛选新的建议 |
+| `prepare_delivery` | `observations` 可含 `monitor`、`stability`、`software`、`case`。`monitor_samples` 接受同一来源 1–300 组带时区读数。`test` 转成规范化 `test_info`。`previous` 只接收脱敏摘要，用于对比和筛选新的建议 |
 | `network_delivery` | 单独批准 `network_check` 后，按原区服执行一次官网检查。返回 `network.check`，含 `region`、`dns`、`tcp`、`elapsed_ms`。连接未成功时本项标为 `failed`，不重试 |
 | `monitor_delivery` | 本轮唯一的 `monitor_check` 经批准并进入运行状态后才可调用，直接返回原编号的监测结果 |
 | `retest_delivery` | `mode=feedback`，同一对话中只有新反馈时使用，传入上轮报告和实际 `test`，其中 `test_at` 须晚于上次诊断且不晚于当前时间，`outcome` 须为实际复测结果。不重新采集或继承上轮操作 |
 | `result_delivery` | 同一方案原编号下的结果，清除之前的复测结论，可重新传入 `test` 和 `previous`。`comparison` 含 `summary`、`details[]`、`limitations[]`、`rounds[]` 和 `comparable` |
-| `export_summary` / `load_summary` | `diagnosis_summary.v2` 使用 `diagnosed_at`、`incident_at`、`branch`、`device`、`signals`、`budget`、`monitor`、`performance`、`checks`、`test`、`system_stop`。`history[]` 最多 9 个严格递增的更早轮次，不嵌套。合计保留首次和最近 9 轮。只接受已知枚举、数值及规范化时间和型号。无自由文本、路径、日志、凭据或授权。每份最多 32 KB，逐次选择保存，禁止覆盖 |
+| `export_summary` / `load_summary` | `diagnosis_summary.v3` 使用 `diagnosed_at`、`incident_at`、`branch`、`device`、`signals`、`budget`、`monitor`、`performance`、`checks`、`test`、`system_stop`、`repair`。`history[]` 最多 9 个严格递增的更早轮次，不嵌套。合计保留首次和最近 9 轮。只接受已知枚举、数值及规范化时间和型号。无自由文本、路径、日志、凭据或授权。每份最多 32 KB，逐次选择保存，禁止覆盖 |
 
 常用参数和示例见 `references/player_guidance.md`。只有当前对话新展示的 v2 清单可以接受独立的“执行 A1”“执行 A1、A3”或“执行全部 A 项”。按当前有效编号核对。缓存实际写入需另行核实目标和备份，再按 `confirmation_prompt` 确认。操作规则见 `references/m4_actions.md`。
 
@@ -271,7 +283,7 @@
 
 | 参数 | 说明与约束（校验失败退出码 `2`） |
 |---|---|
-| `--quality-goal` | `visuals` / `smooth` / `balanced`。分辨率、目标帧率与独立显存容量可省略，禁止与故障排查参数混用 |
+| `--quality-goal` | `visuals` / `smooth` / `balanced` / `stable`。可配合 `--scenario` 指定画质场景。分辨率、目标帧率与独立显存容量可省略，禁止与故障排查参数混用 |
 | `--summary-out` / `--compare-with` | 前者仅在本次明确要求保存时写入新 JSON，后者仅读指定摘要。复测参数见 `references/player_guidance.md` |
 | `--scenario` / `--game-version` | 场景枚举与玩家确认的游戏版本。详见 `references/player_guidance.md` |
 | `--test-at` / `--test-minutes` / `--test-runs` | 复测开始时间（含时区）、时长 1–10080 分钟、次数 1–500 |

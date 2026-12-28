@@ -7,7 +7,7 @@
   "env.python_old": "The available interpreter is too old. Python 3.10 or later is required.",
   "env.python_unavailable": "Python could not start or load its standard library. Check your installation and permissions.",
   "env.cim_unavailable": "Windows device information (CIM) is unavailable. Keep your system policies and check access.",
-  "env.install_guide": "Installation guide  Choose a stable Python 3 Windows installer for your PC at https://www.python.org/downloads/windows/ and reopen the assistant after installation.",
+  "env.install_guide": "Python setup  Check the assistant’s runtime first. If needed and approved, use a stable installer from https://www.python.org/downloads/windows/ for this user only, then check again.",
   "env.retry": "Retry  Tell the assistant to check the Nikki Doctor environment again.",
   "env.continue": "Continue  Describe your issue to the assistant.",
   "report.title": "Infinity Nikki PC Crash Diagnosis Report",

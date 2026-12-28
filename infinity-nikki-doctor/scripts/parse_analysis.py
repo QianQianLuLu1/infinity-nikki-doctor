@@ -368,10 +368,18 @@ def _assess(report: dict, lang=None, *, incident_at=None) -> dict:
     stalled = triage.get("branch") in ("loading_stall", "app_hang")
     loading = triage.get("branch") == "loading_stall"
     if system_stop:
-        result.update(cause=t("你提到电脑出现蓝屏、意外重启或断电，需要先排查系统稳定性。",
-                              "You reported a blue screen, unexpected restart or power loss. Check system stability first."),
-                      direction=t("保存工作并暂停复测。记录系统停止代码和出错时间，联系设备技术支持。",
-                                  "Save your work and pause testing. Record the stop code and time and contact support."))
+        stops = set(_d(report.get("observations")).get("stability", [])) & {"bsod", "reboot", "power_loss"}
+        answers = _d(triage.get("answers"))
+        if answers.get("system_stop") in ("bsod", "reboot", "power_loss"):
+            stops.add(answers["system_stop"])
+        names = {"power_loss": t("突然断电", "power loss"), "bsod": t("蓝屏", "a blue screen"),
+                 "reboot": t("意外重启", "an unexpected restart")}
+        event = (", " if en else "、").join(names[key] for key in sorted(stops)) or t(
+            "蓝屏、意外重启或断电", "a blue screen, unexpected restart or power loss")
+        result.update(cause=t(f"你提到电脑出现{event}，需要先排查系统稳定性。",
+                              f"You reported {event}. Check system stability first."),
+                      direction=t("保存工作并暂停复测。记录出错时间，如曾蓝屏再记下停止代码，联系设备技术支持。",
+                                  "Save your work and pause testing. Record the time and any blue-screen stop code for device support."))
         if fatal:
             basis.append(t("Windows 还记录了严重硬件错误（WHEA）。需要核对发生时间，不能据此确定是哪个部件出了问题。",
                            "Windows also recorded a severe WHEA event. Check the time before drawing conclusions about any component."))

@@ -23,7 +23,23 @@ header{min-height:92px}
 .brand svg{width:36px;height:36px}
 small,#progressText,.eyebrow{font-size:13px;letter-spacing:.06em;color:var(--quiet)}
 .brand small{border-left:1px solid #ccb4b1;padding-left:13px;font-weight:500}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
+.extras{border-top:1px solid var(--edge);margin:20px 0 8px;padding-top:16px}
+.extras legend{padding:0 9px 0 0;color:var(--accent)}
+.field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.field-grid label{display:grid;gap:5px;min-width:0;font-weight:600;font-size:14px}
+.field-grid input,.field-grid select{width:100%;min-width:0;background:#fff;border:1px solid #beafa9;
+border-radius:9px;padding:9px 11px;min-height:44px;font-size:15px;font-weight:400}
+.field-grid input:invalid{border-color:#972c32}
+.field-grid select:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.field-grid .wide{grid-column:1/-1}
+.checklist{display:flex;flex-wrap:wrap;gap:8px}
+.checklist label{border:1px solid var(--edge);border-radius:10px;display:inline-flex;align-items:center;
+gap:7px;padding:8px 10px;min-height:42px;font-size:14px;cursor:pointer}
+.checklist label:has(:checked){background:#fff0f1;border-color:var(--accent)}
+.checklist input{accent-color:var(--accent);height:16px;width:16px;margin:0}
+.extras h2{font-size:15px;margin:14px 0 9px}
+.extras p{font-size:14px;margin:0 0 12px}
 button{cursor:pointer;min-height:44px;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 16px;
 font-size:15px;font-weight:600;transition:transform .15s,background-color .15s}
 button:hover{background:#f5eae6;transform:translateY(-1px)}
@@ -160,7 +176,7 @@ p{font-size:14px}h1{margin-top:4px}.notice{font-size:13px;padding:10px}#preview{
 </main>
 <footer><span id="privacy">离线使用，答案只保留在当前页面</span><span id="version"></span></footer>
 </div>
-<script id="catalog" type="application/json">{"version":"0.9.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}}}</script>
+<script id="catalog" type="application/json">{"version":"0.10.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}},"attempts":{"verify_files":["校验游戏文件","Verified files"],"cache_clean":["清理缓存","Cleared caches"],"driver":["更换驱动","Changed driver"],"runtime":["安装或修复运行库","Installed or repaired runtime"],"rt_off":["关闭光追","Disabled ray tracing"],"texture_down":["降低贴图质量","Reduced textures"],"shadow_down":["降低阴影","Reduced shadows"],"overlay_off":["关闭悬浮窗","Disabled overlay"],"restart":["重启电脑","Restarted PC"]},"frequency":{"once":["第一次","Once"],"sometimes":["偶尔","Occasional"],"often":["经常","Often"],"always":["每次都出现","Every time"]},"regions":{"cn":["国服","Mainland China"],"global":["国际服","Global"]}}</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -190,7 +206,7 @@ const hints=[
  ["按当时的实际情况选择。不确定的题目可以留空。","Select what you remember. Leave any uncertain answers blank."],
  ["核对下方内容，复制后粘贴到支持暖暖诊所的 AI 助手中。","Check these details, then copy them into an AI assistant with Nikki Doctor enabled."]];
 let en=0, step=0;
-const blank=()=>({symptom:null,scene:null,time:"",answers:{},stop:false});
+const blank=()=>({symptom:null,scene:null,time:"",answers:{},extra:{},stop:false});
 let state=blank();
 const t=(zh,eng)=>en?eng:zh;
 const issue=()=>data.issues[state.symptom||"unknown"];
@@ -245,6 +261,62 @@ function localTime(){
   if(date!==state.time.slice(0,16))return "";
   return date+":00"+(offset<0?"-":"+")+digits(offset/60)+":"+digits(offset%60);
 }
+function extraFields(area){
+  const box=make("fieldset",null,"extras"), grid=make("div",null,"field-grid"), x=state.extra;
+  box.append(make("legend",t("补充线索 · 选填","Optional details")),
+    make("p",t("只抄错误码或报错短句，省略账号、验证码和文件路径。也可以回到对话发打码截图。",
+      "Copy only the error code or a short message. Omit account details, verification codes and paths. You can share a redacted screenshot in chat.")));
+  function field(id,title,options,limit){
+    const label=make("label",title,id==="errorText"?"wide":"");
+    const input=make(options?"select":"input");input.id=id;input.autocomplete="off";
+    if(options){
+      input.add(new Option(t("不确定","Unsure"),""));
+      for(const [value,names] of Object.entries(options))input.add(new Option(names[en],value));
+    }else if(limit){
+      input.type="number";input.min="0";input.max=String(limit);input.step="any";input.inputMode="decimal";
+    }else{
+      input.type="text";input.maxLength=120;input.placeholder=t("例如 0x887A0005","Example: 0x887A0005");
+      input.spellcheck=false;
+    }
+    input.value=x[id]||"";
+    input.addEventListener("input",()=>{x[id]=input.value;feedback("")});
+    label.append(input);grid.append(label);
+  }
+  field("errorText",t("报错内容","Error message"));
+  field("frequency",t("出现频率","Frequency"),data.frequency);
+  field("region",t("游戏区服","Region"),data.regions);
+  const readings=["performance","high_latency"].includes(state.symptom);
+  if(readings){
+    field("fps",t("游戏帧率 (FPS)","Frame rate (FPS)"),null,5000);
+    field("ping",t("游戏内延迟 (ms)","In-game ping (ms)"),null,60000);
+  }
+  box.append(grid);
+  if(readings)box.append(make("p",t("只填同一时刻的读数。单次读数不能说明变化趋势。",
+    "Use readings from one moment. One sample cannot establish a trend.")));
+  box.append(make("h2",t("已经试过哪些办法？","What have you tried?")));
+  const list=make("div",null,"checklist");
+  for(const [key,names] of Object.entries(data.attempts)){
+    const label=make("label"), input=make("input");input.type="checkbox";input.value=key;input.checked=!!x[key];
+    input.addEventListener("change",()=>{x[key]=input.checked;feedback("")});
+    label.append(input,document.createTextNode(names[en]));list.append(label);
+  }
+  box.append(list);area.append(box);
+}
+function detailsValid(){
+  const input=$("errorText"), msg=input.value.trim();
+  if(/(?:[A-Z]:[\\/]|\\\\|https?:|@|\b(?:UID|ID)\s*[:=]?\s*\d|账号|密[码鑰]|验证码|token|password|(?<![A-Za-z0-9])\d{6,}(?![A-Za-z0-9])|[\u202a-\u202e\u2066-\u2069])/i.test(msg)
+       || /(?:执行|确认清理|确认恢复|run\s+(?:a\d|all))/i.test(msg)){
+    feedback(t("请删去个人信息、路径或操作指令，只留下报错短句。","Remove personal details, paths and instructions. Keep only the error."),true);
+    input.focus();return false;
+  }
+  for(const el of document.querySelectorAll(".extras input[type=number]")){
+    if(!el.validity.valid){
+      feedback(t("请核对读数和单位，或留空。","Check the reading and unit or leave it empty."),true);
+      el.focus();return false;
+    }
+  }
+  return true;
+}
 function note(){
   if(state.stop)return t("《无限暖暖》PC 端游玩期间，电脑出现蓝屏、意外重启或断电等系统异常。请先暂停复测，只帮我整理已有记录和联系设备支持所需的信息。",
     "My PC had a blue screen, an unexpected restart or power loss while playing Infinity Nikki. I am pausing tests. Help me organize existing records for device support.");
@@ -256,6 +328,14 @@ function note(){
     const answer=q.options[state.answers[q.key]];
     if(answer)lines.push(q.prompt[en]+" "+answer[en]);
   }
+  const x=state.extra;
+  if(x.errorText?.trim())lines.push(t("报错摘录　","Error excerpt  ")+x.errorText.trim());
+  if(x.frequency)lines.push(t("频率　","Frequency  ")+data.frequency[x.frequency][en]);
+  if(x.region)lines.push(t("区服　","Region  ")+data.regions[x.region][en]);
+  const readings=[x.fps&&x.fps+" FPS",x.ping&&x.ping+" ms"].filter(Boolean);
+  if(readings.length)lines.push(t("同一时刻游戏内读数　","In-game readings at one point  ")+readings.join(" / "));
+  const tried=Object.entries(data.attempts).filter(([k])=>x[k]).map(([,v])=>v[en]);
+  if(tried.length)lines.push(t("已尝试　","Already tried  ")+tried.join(t("、",", ")));
   lines.push(t("请先只读排查，说明依据和下一步。","Please start with read-only checks and explain the evidence and next step."));
   return lines.join("\n");
 }
@@ -304,7 +384,7 @@ function draw(){
   if(step===0){
     const opts=Object.fromEntries(Object.keys(icons).map(k=>[k,data.issues[k].name]));
     choices("symptom",opts,null,state.symptom,value=>{
-      if(state.symptom!==value)state.answers={};
+      if(state.symptom!==value){state.answers={};state.extra={}}
       state.symptom=value;
     });
     safety();
@@ -325,6 +405,7 @@ function draw(){
     for(const q of issue().questions){
       choices(q.key,q.options,q.prompt[en],state.answers[q.key],value=>state.answers[q.key]=value);
     }
+    extraFields(area);
   }else{
     const text=make("pre",note());text.id="preview";area.append(text);
     area.append(make("p",t("这段文字不会授权执行任何操作。","This text does not authorize any action.")));
@@ -337,11 +418,12 @@ $("back").onclick=()=>{const to=state.stop?0:step-1;state.stop=false;go(to)};
 $("skip").onclick=()=>{
   if(step===1)state.scene=null;
   if(step===2)state.time="";
-  if(step===3)state.answers={};
+  if(step===3){state.answers={};state.extra={}}
   go(step+1);
 };
 $("next").onclick=()=>{
   if(step===4)return copyNote();
+  if(step===3&&!detailsValid())return;
   if(step===0&&!state.symptom){
     feedback(t("请选择一种现象，也可以选“暂时无法判断出错阶段”。","Choose a symptom, or select Symptom unclear."),true);
     $("content").querySelector("input").focus();return;

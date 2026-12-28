@@ -66,7 +66,7 @@ class Release06Tests(unittest.TestCase):
                               "static_env_only", "repair_plan.v1", "CLEAN-", "RESTORE-"):
                     self.assertNotIn(stale, text)
                 plan = data["repair_plan"]
-                self.assertEqual(plan["schema_version"], "repair_plan.v2")
+                self.assertEqual(plan["schema_version"], "repair_plan.v3")
                 if data["lang"] == "en":
                     self.assertIn("Summary", text)
                     self.assertIn("Technical", text)

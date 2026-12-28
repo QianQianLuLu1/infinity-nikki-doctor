@@ -4,8 +4,8 @@ Positioning (aligned with the knowledge-base Skill contract):
 * This Skill supplies candidate reference items (`candidate_only=True`), never final orders.
 * The executing AI Agent reviews each item against local environment, logs, user feedback
   and latest online-verified official sources, and decides to adopt, adapt, reject or supplement.
-* The Skill itself never downloads, installs drivers, closes processes, edits registry, reboots
-  or touches game directories. Silent driver-install flags are deliberately NOT emitted.
+* This module only produces proposals. Interactive and system changes use a separate,
+  individually approved RepairSession. Never supply silent installation flags.
 * No irrelevant fallback actions are forced onto a clean/unknown snapshot.
 
 Pure module: takes the snapshot + triage result, returns plain dicts.

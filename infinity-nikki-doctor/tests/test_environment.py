@@ -29,6 +29,19 @@ class EnvironmentTests(unittest.TestCase):
                 self.assertIn("python_missing", info["issues"])
                 self.assertEqual(info["choices"], ["install_guide", "retry", "conversation"])
 
+    def test_host_interpreter_does_not_require_path_or_a_new_install(self):
+        entry = Path(__file__).resolve().parents[1] / "scripts" / "check_environment.ps1"
+        ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        command = ("function Get-CimInstance { throw 'denied' }\n"
+                   "& '" + str(entry).replace("'", "''") + "' -PythonPath '" + sys.executable.replace("'", "''") + "'")
+        proc = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", command],
+                              env=dict(os.environ, PATH=""), capture_output=True, timeout=25, check=True)
+        info = json.loads(proc.stdout.decode("utf-8-sig"))
+        self.assertTrue(info["python_ok"])
+        self.assertTrue(Path(info["executable"]).samefile(sys.executable))
+        self.assertEqual(info["issues"], ["cim_unavailable"])
+        self.assertNotIn("install_guide", info["choices"])
+
     def test_player_explanation_has_no_local_paths_and_does_not_require_python(self):
         entry = Path(__file__).resolve().parents[1] / "scripts" / "check_environment.ps1"
         ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"

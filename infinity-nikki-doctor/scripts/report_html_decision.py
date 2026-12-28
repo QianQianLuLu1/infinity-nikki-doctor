@@ -10,6 +10,7 @@ from scripts.report_i18n import tr
 from scripts.report_telemetry import render_monitoring
 from scripts.report_context import render_context
 from scripts.report_step_map import step_map
+from scripts.repair_actions import player_step
 from scripts.report_support_bundle import share_summaries
 
 
@@ -32,6 +33,8 @@ def report_title(report, lang):
         return "Game version comparison" if lang == "en" else "游戏版本对比"
     if "incident_choices" in as_dict(report.get("analysis")):
         return "Choose an incident" if lang == "en" else "确认故障时间"
+    if report.get("mode") == "windows_repair":
+        return "Windows repair" if lang == "en" else "Windows 修复"
     if report.get("mode") == "feedback":
         return tr(lang, "html.title.feedback")
     if as_dict(as_dict(report.get("analysis")).get("scope")).get("network"):
@@ -107,6 +110,21 @@ def _analysis(report: dict, lang: str) -> str:
                           for row in data["incident_choices"])
         return (f'<section id="analysis"><h2>{esc(data["cause"])}</h2>{bullets(data["basis"])}'
                 f'<ol class="incidents">{choices}</ol><p class="field">{esc(data["direction"])}</p></section>')
+    plan = as_dict(report.get("repair_plan"))
+    if plan.get("purpose") == "windows_repair":
+        row = plan["agent"][0]
+        en = lang == "en"
+        labels = [("Administrator" if en else "管理员权限") if row["requires_admin"] else ("Current user" if en else "当前用户"),
+                  ("May go online" if en else "可能联网") if row["may_connect"] else ("Local" if en else "本地操作")]
+        heading = ("Individual confirmation" if en else "单项确认") if plan["status"] == "pending" else ("Result" if en else "本次结果")
+        return ('<section id="analysis" class="finding repair-preview">'
+                f'<h2>{heading}<span>{esc(" · ".join(labels))}</span></h2>'
+                f'<p class="cause">{esc(row.get("result") or row["title"])}</p>'
+                + _field("Target" if en else "本次范围", row.get("target_summary", row["why"]))
+                + _field(tr(lang, "player.impact"), row["impact"])
+                + _field(tr(lang, "html.actions.rollback"), row["rollback"][0])
+                + _field(tr(lang, "player.next"), (report.get("follow_up") or {}).get("next_step"))
+                + "</section>")
     task = data.get("status") in ("task", "quality")
     title = tr(lang, "player.task" if task else "player.conclusion")
     basis = _lines(data, "basis")
@@ -137,6 +155,13 @@ def _analysis(report: dict, lang: str) -> str:
     retest = _field(tr(lang, "player.outcome" if finished else "player.follow_up"), follow_up.get("summary"))
     retest += _field(tr(lang, "history.title"), comparison.get("summary"))
     retest += _field(tr(lang, "player.next"), follow_up.get("next_step") or data.get("direction"))
+    if plan.get("purpose") == "diagnosis" and not finished:
+        from scripts.repair_actions import choices, CARDS
+        keys = choices(report)
+        if keys:
+            repair_title = "Repairs you can preview in chat" if lang == "en" else "可在对话中预览的修复"
+            retest += details(repair_title, bullets([CARDS[k][0][int(lang == "en")] + " · " +
+                                              CARDS[k][1][int(lang == "en")] for k in keys]), "analysis-details")
     return (
         '<section id="analysis" class="finding">'
         '<div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div>'
@@ -170,7 +195,15 @@ def _copy_line(prompt: str, lang: str, *, all_items: bool = False) -> str:
     )
 
 
+def _repair_status(row, lang):
+    from scripts.diagnosis_summary import REPAIR_STATES
+    labels = REPAIR_STATES.get(row.get("repair_state"))
+    return labels[int(lang == "en")] if labels else ""
+
+
 def _counts(items: list[dict], lang: str) -> str:
+    if len(items) == 1 and _repair_status(items[0], lang):
+        return _repair_status(items[0], lang)
     return " · ".join(
         tr(lang, "player.status." + state) + " " + str(count)
         for state in ("succeeded", "skipped", "failed", "blocked", "cancelled")
@@ -184,6 +217,8 @@ def _approval(plan: dict, items: list[dict], lang: str) -> str:
         return ""
     if state != "pending" or any(item.get("status", "pending") != "pending" for item in items):
         counts = _counts(items, lang)
+        if plan.get("purpose") == "windows_repair" and counts:
+            return f'<p class="result-note"><strong>{esc(counts)}</strong></p>'
         extra = f'<br><strong>{esc(counts)}</strong>' if counts else ""
         return f'<p class="result-note">{_enum(lang, "plan", state)}{extra}</p>'
     if plan.get("schema_version") != PLAN_SCHEMA:
@@ -204,7 +239,7 @@ def _approval(plan: dict, items: list[dict], lang: str) -> str:
 
 def _step_card(item: dict, lang: str, owner: str, prompt: str = "", *, current: bool = True) -> str:
     status = item.get("status", "pending")
-    progress = _enum(lang, "status", status)
+    progress = esc(_repair_status(item, lang)) or _enum(lang, "status", status)
     if owner == "manual" and status == "pending":
         progress = esc(tr(lang, "player.user_pending"))
     risk = str(item.get("risk") or "")
@@ -265,6 +300,8 @@ def _group(report: dict, owner: str, items: list[dict], lang: str) -> str:
         if as_dict(report.get("support_bundle")).get("available"):
             support = '<div class="support-draft">' + _support_bundle(report, lang) + "</div>"
     empty = tr(lang, "quality.agent" if owner == "agent" and plan.get("purpose") == "quality" else f"player.empty.{owner}")
+    if plan.get("purpose") == "windows_repair" and owner == "manual":
+        empty = player_step(report, lang)
     current = plan.get("schema_version") == PLAN_SCHEMA
     offer = (current and owner == "agent" and len(items) > 1 and plan.get("status") == "pending"
              and all(i.get("status") == "pending" for i in items))
@@ -312,6 +349,9 @@ def render_player(report: dict, lang: str) -> str:
         label = tr(lang, f"player.short.{owner}", n=len(items))
         if owner == "agent" and plan.get("status") in ("completed", "stopped"):
             label, preview = tr(lang, "player.outcome"), _counts(items, lang)
+        if plan.get("purpose") == "windows_repair" and owner == "manual":
+            label = tr(lang, "player.next")
+            preview = player_step(report, lang)
         shortcuts += f'<a href="#{owner}-plan"><strong>{esc(label)}</strong><span>{esc(preview)}</span></a>'
     return (
         '<div id="player">'

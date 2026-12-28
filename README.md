@@ -6,17 +6,19 @@
 
 暖暖诊所是一款面向《无限暖暖》Windows 玩家的非官方 AI Skill。它能帮你区分闪退、黑屏、无响应、加载停滞、掉帧、登录失败、掉线和高延迟，结合换装、拍照、家园等场景给出下一步建议。你也可以单独咨询画质、查看着色器缓存，或对比多轮复测。
 
-**[下载暖暖诊所 v0.9.0 通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip)** · [发布说明与全部附件](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [从源码构建](CONTRIBUTING.md)
+**当前源码为 v0.10.0，尚未发布。** 新功能请用本地构建的 `infinity-nikki-doctor-0.10.0.zip` 或平台包。查看 [单项修复预览](evidence/quality-review/repair-gpu.html) 和 [操作说明](infinity-nikki-doctor/references/windows_repairs.md)。
 
-[v0.9.0 变更](CHANGELOG.md) · [44 份模拟报告](evidence/quality-review/README.md) · [v0.6.1 使用说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)
+[上一正式版 v0.9.0 通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip) · [发布说明与全部附件](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [从源码构建](CONTRIBUTING.md)
+
+[v0.10.0 变更](CHANGELOG.md) · [53 份模拟报告](evidence/quality-review/README.md) · [v0.6.1 使用说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)
 
 **先试一遍**　可以直接对助手说“用暖暖诊所带我一步步排查”。支持选项的助手会让你点选，也能用文字回答。或在本地打开[离线图文向导](infinity-nikki-doctor/assets/guide.html)，选择现象、场景和时间，复制预览文字回到对话。向导本身无需 Python，不读取电脑、不上传答案。若在 GitHub 查看，请先下载 HTML。
 
 ## 安装与第一次使用
 
-在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会检查运行环境，不安装软件。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
+在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会先查找可用的 Python。确实缺少时，征得你同意后可从官方渠道装到你的用户目录并重新检测。ZIP 不附带 Python 或独立程序。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
 
-1. 通常下载上方的通用包 `infinity-nikki-doctor-0.9.0.zip`。如果上传平台要求顶层版本号和中英文展示信息，请下载[平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip)。两个包的诊断功能相同，选一个即可。
+1. 本版使用本地通用包。如果平台要求顶层版本号和中英文信息，使用同版 `-marketplace.zip`。如需上一正式版，可选上方 v0.9.0 通用包或 [v0.9.0 平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip)。两个包的诊断功能相同，选一个即可。
 2. 如果助手支持导入 Skill ZIP，直接导入。手动安装时，把解压出的 `infinity-nikki-doctor` 文件夹整体放进助手的技能目录。打开这个文件夹就应该能看到 [SKILL.md](infinity-nikki-doctor/SKILL.md)、`scripts`、`assets` 和 `references`。
 3. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
 
@@ -27,14 +29,14 @@
 <details>
 <summary>如何校验安装包，或检查 Python 是否可用？</summary>
 
-将 [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) 与下载的 ZIP 放在同一文件夹。在该文件夹打开 PowerShell，运行以下命令。若下载的是平台包，请将第二条命令中的文件名换成 `infinity-nikki-doctor-0.9.0-marketplace.zip`。确认哈希值与清单中同名文件的值一致后再安装，字母大小写不影响比较。
+v0.10.0 本地包使用随构建提供的 `SHA256SUMS-0.10.0.txt`，运行下方命令时换成对应版本号。下方以正式版 v0.9.0 为例。将 [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) 与下载的 ZIP 放在同一文件夹。在该文件夹打开 PowerShell，运行以下命令。若下载的是平台包，请将第二条命令中的文件名换成 `infinity-nikki-doctor-0.9.0-marketplace.zip`。确认哈希值与清单中同名文件的值一致后再安装，字母大小写不影响比较。
 
 ```powershell
 Get-Content -LiteralPath '.\SHA256SUMS.txt'
 (Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.9.0.zip' -Algorithm SHA256).Hash
 ```
 
-**环境预检**　助手会自动复用通过检查的 Python。自己检查时，在解压后的 `infinity-nikki-doctor` 目录运行以下命令。缺少 Python 可按提示自行安装后重新检测，也可直接选对话排查。若系统策略阻止运行，请保留当前策略。
+**环境预检**　助手会自动复用通过检查的 Python。自己检查时，在解压后的 `infinity-nikki-doctor` 目录运行以下命令。缺少 Python 时可让助手经你同意准备用户级环境并重新检测，也可直接选对话排查。若系统策略阻止运行，请保留当前策略。
 
 ```powershell
 & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File ".\scripts\check_environment.ps1" -Player
@@ -50,6 +52,9 @@ Get-Content -LiteralPath '.\SHA256SUMS.txt'
 | --- | --- | --- |
 | 记不清时间 | 昨晚退了好几次，让我选是哪一次。 | [按时间挑选故障](evidence/quality-review/incidents.html)，也可以选“都不是”。 |
 | 分辨网络卡还是画面卡 | 我有游戏里显示的延迟和帧率截图，能一起看吗？ | [按时间对齐延迟和帧率](evidence/quality-review/ping-fps.html)。一张截图只说明当时的情况。 |
+| 看报错截图 | 帮我看下这个报错，资源我已经校验过了。 | 支持看图的助手可识别 [报错线索](evidence/quality-review/screenshot.html)，保留已尝试项目，不从截图直接认定根因。请先遮住账号、路径和验证码。 |
+| 只校验游戏 | 我用的是 Steam 版，请帮我校验游戏完整性。 | 先核对游戏、空间和渠道，按一张卡单独确认。能控制界面的助手可协助在客户端完成校验。 |
+| 想恢复原设置 | 请帮我恢复上次更改的显卡偏好。 | 从本机恢复记录核对原目标与当前值，预览后按项撤销。 |
 | 笔记本越玩越卡 | 帮我看看有没有用错显卡。我还有温度和功耗记录。 | [只读核对供电、节能和显卡](evidence/quality-review/notebook.html)，区分检查时与故障时的状态。 |
 | 更新前后对比 | 我选了更新前后的两份脱敏摘要，只对比这两个文件。 | [对照版本与复测条件](evidence/quality-review/versions.html)，不重新检查电脑。 |
 | 生成求助文字 | 我要去玩家群里问问，帮我整理简短的求助内容。 | [预览和复制](evidence/quality-review/share.html)，默认社群版，另可展开客服版。 |
@@ -62,11 +67,13 @@ Get-Content -LiteralPath '.\SHA256SUMS.txt'
 | 回顾个人记录 | 对照我选的两份脱敏摘要，看看以前在同一场景试过哪些方法。 | 展示以往改动和结果，包括没有改善的记录。[查看个人记录样例](evidence/quality-review/cases.html) |
 | 对比复测结果 | 对比我选的上次摘要。关掉悬浮窗后，同一个传送点试了三次，半小时没再闪退。 | 对照各轮的场景、版本、改动和新记录，说明问题是否再次出现，以及还需要观察什么。 |
 
+选择画质时可以指定 [拍照](evidence/quality-review/quality-photo.html)、[换装](evidence/quality-review/quality-wardrobe.html)、[大世界](evidence/quality-review/quality-world.html) 或 [家园](evidence/quality-review/quality-home.html)。如果更怕卡顿和闪退，可以先看 [稳定性优先](evidence/quality-review/quality-stable.html) 的建议。建议不会自动改写配置。
+
 ## 看一份诊断报告
 
 HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再列出 AI 可以帮你做的事和需要你操作的步骤。切换到**专业模式**，可以核对时间线、错误码、设备信息和日志摘录。
 
-[浏览 44 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟诊断数据。报告中的分步图示配合操作卡阅读，展开可查注意事项、核对方法和恢复方式。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
+[浏览 53 份样例报告](evidence/quality-review/README.md)。所有样例都使用模拟诊断数据。报告中的分步图示配合操作卡阅读，展开可查注意事项、核对方法和恢复方式。从索引里选择感兴趣的场景，在 GitHub 文件页点击 **Download raw file** 下载 HTML，再用浏览器离线打开。
 
 ### 看懂运行趋势
 
@@ -78,8 +85,11 @@ HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再�
 
 初次诊断只读取记录，不启动限时监测或清理缓存。只有本轮清单列出可执行的 A 项，才需要选择是否让助手执行。
 
-- **A 项由 AI 协助。** 核对清单后，在当前对话单独发送 `执行 A1`、`执行 A1、A3` 或 `执行全部 A 项`，以本轮实际编号为准。报告里的确认按钮只复制文字。你可以随时叫停，旧报告里的授权不会沿用。
-- **U 项由你操作。** 游戏内调整画质、退出程序、校验资源和进游戏复测等都由你完成。暖暖诊所不会改写游戏文件或注册表、接触反作弊组件、代装驱动或重启电脑。
+- **普通检查的 A 项由 AI 协助。** 核对清单后，在当前对话单独发送 `执行 A1`、`执行 A1、A3` 或 `执行全部 A 项`，以本轮实际编号为准。报告里的确认按钮只复制文字。你可以随时叫停，旧报告里的授权不会沿用。
+- **每项 Windows 修复单独确认一次。** 助手会先展示目标、现值、影响、恢复方式、是否需要管理员权限和联网。可在对话卡片点选或直接回复 `执行 A1`。批量同意无效。系统弹窗和安装器的关键决定仍由你完成。
+- **可帮你直接改哪些设置？** 有依据时可临时切换已有电源计划并到时恢复，设置单个游戏的显卡偏好，备份重置明文用户画面设置，或改为系统管理虚拟内存。恢复记录留在本机 `%LOCALAPPDATA%\NikkiDoctor\Recovery`，请勿外发。[查看原计划恢复结果](evidence/quality-review/repair-restored.html)
+- **需要哪些额外能力？** 已确认 Windows 文件损坏时，可在管理员环境分开运行 DISM 和 SFC。能控制界面的助手还可通过官方客户端校验资源、协助安装微软 VC++ 或匹配的官方驱动，以及正常退出已确认冲突的一个应用。没有控制权限时会给出具体操作和复查方法。系统和安装操作不保证可一键撤销。
+- **U 项由你操作。** 你决定如何保存工作、是否接受 UAC、是否重启、何时进游戏复测。助手不会强行结束进程、改核心游戏资源、解码私有配置或接触反作弊。操作完成和故障消失分别核实。
 - **官网连接检查默认关闭。** 先按区服核对本机记录。指定区服后，单独批准才会对国服或国际服官网进行 DNS 解析并尝试一次 TCP 443 连接。不会打开网页，不能据此判断游戏内延迟。[查看范围](infinity-nikki-doctor/references/network_and_cases.md)
 - **官网连接和读取本机传感器只接受单项确认。** 请先核对具体官网或数据源，再单独发送本轮的 `执行 A1`。这两项不能用批量确认。
 - **限时监测默认关闭。** 在对话中单独批准[本轮监测](evidence/quality-review/monitor.html)后，助手会观察约 120 秒系统负载。直接用命令行时，指定 `--monitor-seconds` 即主动开始采样。
@@ -92,7 +102,7 @@ HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再�
 
 **诊断会上传我的日志吗？**
 
-诊断默认离线，HTML 始终离线。只有你单独批准的官网连接检查会从本机尝试主动联网，解析和连接服务可以看到正常连接信息。工具不会上传诊断内容或自动提交工单。AI 助手可能联网查阅官方公告，对话内容和工具输出如何处理取决于你使用的助手及其隐私设置。分享前请检查报告的两种模式，遮盖账号、用户名、路径等个人信息，避免公开原始日志和转储文件。
+诊断默认离线，HTML 始终离线。单独批准的官网连接检查、客户端校验、获取安装包、签名核验和系统组件修复可能联网，相关服务能看到正常连接信息。工具不会上传诊断内容或自动提交工单。AI 助手可能联网查阅官方公告，对话内容和工具输出如何处理取决于你使用的助手及其隐私设置。分享前请检查报告的两种模式，遮盖账号、用户名、路径等个人信息，避免公开原始日志和转储文件。
 
 **怎么复制求助内容？**
 
@@ -113,7 +123,7 @@ HTML 报告的**普通模式**先讲原因、依据和不确定的地方，再�
 **如何分辨资料的可信度？**
 
 - **官方资料**　核对[版本公告](evidence/quality-review/maintenance.html)、[驱动厂商说明](evidence/quality-review/driver.html)或微软、Epic 的文档，确认适用的版本、设备和触发条件。遇到新版本或资料超过 30 天未核验时，助手按需查官网。
-- **本机证据**　说明故障当时有什么报错、读数和复测结果。仅凭缓存很大或后台有录屏程序，不能判断闪退原因。可另选最多 8 份[个人脱敏摘要](evidence/quality-review/cases.html)回顾以往尝试，不自动扫描或上传，也不计入本轮复测。
+- **本机证据**　说明故障当时有什么报错、读数和复测结果。仅凭缓存很大或后台有录屏程序，不能判断闪退原因。可另选最多 8 份[个人脱敏摘要](evidence/quality-review/cases.html)回顾以往尝试。只统计问题、确切版本和场景一致的单项复测，列出观察时长和结果，不自动扫描或上传，也不计入本轮复测。
 - **技术推断**　说明哪些解释还需验证。优先采用适用的官方方案。缺少官方结论但有本次故障线索时，可先做一项低风险、可恢复的对照测试，了解目的、风险、恢复方法和判断标准。证据不足时会告诉你缺什么、怎么查。
 
 助手不搜集或引用玩家帖。若你主动询问网上的某个方法，助手会对照官方资料和本机情况解释风险与证据缺口，不把偏方写进处理方案。
@@ -132,6 +142,13 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom app_hang --format html --
 
 ```powershell
 python -X utf8 -B .\scripts\run_diagnosis.py --quality-goal balanced --resolution 2560x1440 --target-fps 60
+```
+
+也可以只选一行试试拍照建议或录入已核对的错误码。报错输入只接受已知标签，别填完整日志。
+
+```powershell
+python -X utf8 -B .\scripts\run_diagnosis.py --quality-goal balanced --scenario photo --resolution 2560x1440 --target-fps 60
+python -X utf8 -B .\scripts\run_diagnosis.py --symptom crash_in_play --error-code 0x887A0005 --frequency sometimes --tried verify_files
 ```
 
 **3. 记录传送时的闪退，另存这一次的脱敏摘要**

@@ -18,6 +18,8 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 
 普通诊断在本机检查已有记录。只统计故障前后各 10 分钟内的 WLAN 8003 事件及对应官网 DNS 1014 超时，每类最多检查最近 40 条。缺少可信时间时不关联，区服未知时不匹配域名。`events_available` 和 `incomplete` 提示读取限制。没有相关事件也可能发生过短时波动。有无线断开事件时，还需确认当时是否使用 Wi-Fi。
 
+3.0 期间 [国服 12 月 16 日预告](https://infinitynikki.nuanpaper.com/news/1199) 和 [国际服 12 月 15 日预告](https://infinitynikki.infoldgames.com/en/news/673) 写法不同，换算到 UTC 都是 2026 年 12 月 16 日 02:00 至 03:00。只按玩家确认的区服和带时区的故障时间引用对应一条。[国服完成公告](https://infinitynikki.nuanpaper.com/news/1200) 只说明更新已结束，未写精确开服时间。计划维护不能直接证明当时的网络故障由停服导致。
+
 ## 单独批准的官网连接检查
 
 1. 优先离线排查。有必要且宿主具备该能力时，用 `prepare_delivery(report, capabilities={"network_check": True})` 生成新方案，交付前展示域名、端口、一次连接、隐私影响和局限。不能随意替换域名或选择其他端口。
@@ -36,6 +38,7 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 | `drivers` | `assets/driver_issues.json`。核对唯一独显、型号系列、版本、故障类型和触发条件。排除设备冲突、已有历史标记或已换驱动的故障。`conditional` 为待核对条件，`listed_fixed` 为该版列为已修复，`caution` 为兼容性提醒。厂商通用说明不能归为游戏特有缺陷 |
 | `versions` | `assets/version_notes.json` 和 `assets/official_links.json`。匹配玩家版本或有效快照记录，以及对应症状、特定场景。计划维护还要求相同区服和带时区的故障时间，含开始、不含结束。实际开服时间另查 |
 | `personal` | 只读本轮指定的本机摘要。按分支、已知场景及已知主次版本筛选，跳过系统异常和未来记录，每份保留最近一条适用结果，相同内容去重。只列场景、版本、改动、时长、次数、是否同场景及结果 |
+| `case_outcomes` | 仅在点选个人摘要后出现，按单项改动分别列出有效轮次、次数、分钟数、仍然复现及暂未复现轮次。没有合格样本时为空，不提供百分比 |
 | `refresh` | 新游戏版本、驱动未收录或对应不明、文件缺失或超过 30 天未复核时给出提示。只核对与当前问题有关的官网全文，离线时说明局限。发布或页面日期不代表玩家安装日期 |
 
 对照驱动版本时优先采用同一编号体系。NVIDIA 例如 `32.0.15.7602` 对应 `576.02`。AMD 仅使用已核实的商用版号和 Windows 驱动对应表。Intel 核对完整版本。矛盾或不能对应时保留未知。`reviewed_on` 为资料维护日期，`published_at` 为来源页面日期。`AMD_2421` 采用页面元数据日期，不能作为该驱动的上市日期。
@@ -46,6 +49,8 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario world --game-version 3.0 --case-summary "D:\Docs\case1.json" --case-summary "D:\Docs\case2.json" --format html --output "D:\Docs\cases.html"
 ```
 
-只接受玩家主动选择的 1 至 8 份不同的 `diagnosis_summary.v1` 或 `diagnosis_summary.v2`，每份至多 32 KiB。拒绝完整报告、未知字段、链接和不合规路径。不能与 `--no-redact`、`--no-triage` 或 `--quality-goal` 合用。不会扫描目录、创建资料库或带入下一份摘要。导出报告会包含展示的个人记录，分享前需核对。本轮与上次对比时用 `--compare-with`。只比较两份已有摘要时用 `--compare-summaries OLD NEW`，不重新采集。历史记录均不携带权限。
+只接受玩家主动选择的 1 至 8 份不同的 `diagnosis_summary.v1`、`diagnosis_summary.v2` 或 `diagnosis_summary.v3`，每份至多 32 KiB。拒绝完整报告、未知字段、链接和不合规路径。不能与 `--no-redact`、`--no-triage` 或 `--quality-goal` 合用。不会扫描目录、创建资料库或带入下一份摘要。导出报告会包含展示的个人记录，分享前需核对。本轮与上次对比时用 `--compare-with`。只比较两份已有摘要时用 `--compare-summaries OLD NEW`，不重新采集。历史记录均不携带权限。
+
+个人复测统计要求问题分支一致、已知场景一致、玩家确认同场景、游戏版本字符串完全一致。必须有开始时间、覆盖完整时长的诊断时间、正数次数和明确结果，并早于本次报告。相同开始时间的重复记录只计一次，有冲突的整轮排除。排除系统异常、未知或同时多项改动、恢复操作及结果尚未核实的修复。普通回顾可以包含不可比记录，保留其条件和局限。只有这些点选的样本，不能推算总体修复率，也不影响优先级和授权。
 
 维护驱动和游戏版本资料时，核对官方全文、原文地址、发布日期、适用版本及触发条件，记录核验日期并复核双语摘要。资料随包维护，运行时不下载或覆盖。

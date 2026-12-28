@@ -7,6 +7,7 @@ from math import isfinite
 import re
 
 from scripts.collect_processes import OVERLAY_RULES
+from scripts.error_guidance import describe_case, normalize_case
 
 
 # Code -> display names, unit, upper bound for an input sanity check (never a fault threshold).
@@ -62,9 +63,11 @@ def readings(values):
 
 
 def normalize_observations(data):
-    if not isinstance(data, dict) or not data.keys() <= {"monitor", "stability", "software"}:
-        raise ValueError("只接受监测读数、稳定性反馈和已知软件的使用情况")
+    if not isinstance(data, dict) or not data.keys() <= {"monitor", "stability", "software", "case"}:
+        raise ValueError("只接受已核实的报错、监测读数、稳定性和软件反馈")
     out = {}
+    if "case" in data:
+        out["case"] = normalize_case(data["case"])
     if "monitor" in data:
         m = data["monitor"]
         if (not isinstance(m, dict) or not m.keys() <= {"at", "source", "readings"}
@@ -167,6 +170,7 @@ def add_observations(assessment, report, en):
     if answers.get("overclock") == "yes":
         flags.add("tuning")
     _hardware_notes(report, assessment, flags, t)
+    describe_case(assessment, info.get("case"), en)
     monitor = info.get("monitor")
     if monitor:
         data = monitor["readings"]

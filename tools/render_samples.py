@@ -21,6 +21,7 @@ from scripts import run_diagnosis as diag
 from scripts.actions_approval import approve_plan, record_cache_result, record_result, start_next
 from scripts.report_decision import cache_delivery, network_delivery, prepare_delivery, result_delivery
 from scripts.quality_advice import quality_delivery
+from scripts.repair_session import RepairSession
 from scripts.diagnosis_summary import build_summary, compare_saved
 from scripts.report_html_report import render_html_report
 from scripts.report_redact import Redactor
@@ -31,7 +32,7 @@ class SampleClock(datetime):
 
     @classmethod
     def now(cls, tz=None):
-        instant = cls(2026, 12, 27, 8, tzinfo=timezone.utc)
+        instant = cls(2026, 12, 28, 8, tzinfo=timezone.utc)
         return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
 
 
@@ -140,12 +141,44 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
     return Redactor(game_root=install).redact_data(result)
 
 
+def repair_examples():
+    """In-memory adapters only. Never prepare a live Windows change or a real recovery file."""
+    from scripts import repair_local
+    from copy import deepcopy
+    data = deepcopy(diagnose("notebook"))
+    data["gpu"].update(has_discrete_gpu=True, has_integrated_gpu=True)
+    data["analysis"]["scope"]["game_gpu_kind"] = "integrated"
+    change = dict(action="gpu_preference", before="GpuPreference=1;", after="GpuPreference=2;",
+                  guard={}, target="X6Game-Win64-Shipping.exe", undo=False)
+    with patch.object(repair_local, "inspect", return_value=change), patch.object(repair_local, "commit",
+            side_effect=AssertionError("Never use the local adapter in samples")):
+        yield "repair-gpu", RepairSession(data, "gpu_preference", target=change["target"]).report
+    data = diagnose("cases")
+    power = dict(action="power_plan", before=repair_local.SAVER, after=repair_local.BALANCED,
+                 guard={"minutes": 10}, target=None, undo=False)
+    with patch.object(repair_local, "inspect", return_value=power), patch.object(repair_local, "commit", return_value="restored"), \
+            patch.object(repair_local, "_load", return_value=power):
+        session = RepairSession(data, "power_plan", facts={"on_ac": True})
+        yield "repair-restored", session.execute("执行 A1", current_plan_id=session.report["repair_plan"]["plan_id"])
+    data = diagnose("empty", "en")
+    data["runtime_libs"] = {"vc_runtime": {"x64": {"status": "not_installed", "installed": False}}}
+    session = RepairSession(data, "vc_setup", facts={"arch":"x64", "module_matched":True})
+    pid = session.report["repair_plan"]["plan_id"]
+    session.begin_assisted("Run A1", current_plan_id=pid)
+    yield "repair-restart-en", session.finish_assisted(current_plan_id=pid, observed={
+        "target_checked":True, "publisher_verified":True, "official_source":True, "exit_code":3010})
+
+
 def examples():
     gpu = diagnose("P1")
     oom = diagnose("P3")
     yield "P1", gpu
     yield "P3", oom
     yield "empty", diagnose("empty")
+    yield "screenshot", prepare_delivery(diagnose("empty"), capabilities={}, observations={"case":{
+        "source":"screenshot", "codes":["0x887A0005", "0x887A0006"], "frequency":"sometimes",
+        "tried":["verify_files", "restart"]}})
+    yield from repair_examples()
     yield "cache", diagnose("cache")
     yield "english", diagnose("P3", "en")
     yield "monitor", diagnose("monitor")
@@ -230,6 +263,10 @@ def examples():
     hardware = {"gpus": [{"Name": "NVIDIA GeForce RTX 3060"}], "cpu": [{"Name": "AMD Ryzen 5 5600", "NumberOfCores": 6}],
                 "computer_system": [{"TotalPhysicalMemory": 16 * 1024**3}],
                 "os": [{"Caption": "Microsoft Windows 11", "BuildNumber": "26100"}]}
+    for scene in ("photo", "wardrobe", "world", "home", "stable"):
+        yield "quality-" + scene, quality_delivery("stable" if scene == "stable" else "balanced",
+            scenario="world" if scene == "stable" else scene, hardware=hardware, resolution="2560x1440",
+            target_fps=60, vram_mb=12288)
     for goal in ("visuals", "balanced", "smooth"):
         yield "quality-" + goal, quality_delivery(goal, hardware=hardware, resolution="2560x1440", target_fps=60,
             vram_mb=12288, settings={"values": {"sg.TextureQuality": 2, "sg.ShadowQuality": 3,
@@ -289,6 +326,7 @@ def reader_examples():
 
 @patch.object(diag, "datetime", SampleClock)
 @patch("scripts.quality_advice.datetime", SampleClock)
+@patch("scripts.repair_session.datetime", SampleClock)
 @patch("scripts.report_decision.datetime", SampleClock)
 @patch("scripts.report_html_report._dt", SimpleNamespace(datetime=SampleClock, timezone=timezone))
 def main():
