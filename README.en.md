@@ -6,7 +6,7 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS, stutter, sign-in failures, disconnections and high latency. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
-**This guide covers the v0.9.0 source and local builds.** [Build a ZIP from source](CONTRIBUTING.md) or check [GitHub Releases](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases) for published versions.
+**[Download Nikki Doctor v0.9.0 for Windows](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip)** · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [Build from source](CONTRIBUTING.md)
 
 [Changes in v0.9.0](CHANGELOG.md) · [44 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
 
@@ -16,7 +16,7 @@ Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It dis
 
 Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library and installs nothing. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
 
-1. After building, choose `infinity-nikki-doctor-0.9.0.zip` in `dist`. Platforms that require bilingual metadata can use the separate `-marketplace.zip` build. Both packages include the same diagnostic tools.
+1. Choose the standard download above, `infinity-nikki-doctor-0.9.0.zip`. If your platform requires a top-level version and bilingual display information, use the [marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one.
 2. Import the ZIP if your assistant supports it. For manual installation, extract the entire `infinity-nikki-doctor` folder into your assistant’s Skills directory. You should see [SKILL.md](infinity-nikki-doctor/SKILL.md), `scripts`, `assets`, and `references` directly inside that folder.
 3. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
 
@@ -27,11 +27,11 @@ Nikki Doctor matches game logs to Windows events around that time. The initial c
 <details>
 <summary>Check Python and verify the download</summary>
 
-The local build script produces only a ZIP. If a trusted source provides a checksum file for the same version, compare the ZIP’s SHA-256 with the entry for its exact filename. For example, download the ZIP and `SHA256SUMS.txt` from the [v0.6.1 release](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1) and open PowerShell in the folder containing both files.
+Save [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) alongside the downloaded ZIP and run these commands in PowerShell from that folder. For the marketplace package, use `infinity-nikki-doctor-0.9.0-marketplace.zip` in the second command. Before installing, check that the hash matches the entry for that filename. Letter case does not matter.
 
 ```powershell
 Get-Content -LiteralPath '.\SHA256SUMS.txt'
-Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
+(Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.9.0.zip' -Algorithm SHA256).Hash
 ```
 
 The assistant reuses a working interpreter automatically. To check the runtime yourself, run the following from the extracted `infinity-nikki-doctor` folder. If Python is missing, follow the optional installation instructions and retry, or continue in chat.

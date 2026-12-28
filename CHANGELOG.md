@@ -1,6 +1,10 @@
 # Nikki Doctor · 暖暖诊所更新日志
 
-## v0.9.0 · 本地构建，尚未发布
+## [v0.9.0](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · 正式发布
+
+[通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip) · [平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip) · [SHA-256 校验清单](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt)
+
+从 v0.6.1 升级时，也会获得下方 v0.7.0 和 v0.8.0 中列出的功能，无需逐版安装。
 
 - **环境准备**　自动查找并复用可用的 Python。缺少时提供安装指引、重新检测和免安装对话入口，保留系统策略。
 - **分诊向导**　对话中可点选问题或按编号回答。[离线图文向导](infinity-nikki-doctor/assets/guide.html)支持中英文切换、返回修改、跳过和复制描述。
@@ -8,6 +12,7 @@
 - **延迟和帧率**　对齐玩家提供的游戏内延迟与帧率读数，区分两者的变化。支持截图或文字在对话中核对，以及 CSV 和 JSON 导入。
 - **笔记本**　只读核对供电、节能和游戏使用的显卡，结合同期温度、频率和功耗记录说明判断依据。设置由玩家调整。
 - **版本对比**　可用 `--compare-summaries` 直接比较两份自选脱敏摘要。逐次选择保存，不自动记录历史。
+- **资料更正**　移除“PC 教学界面卡住已在 2.5 修复”的记录。[官方更新说明](https://infinitynikki.infoldgames.com/zh-TW/news/115)未列出这项修复。
 - **求助**　普通报告可预览并复制社群版或客服版，默认只展开信息较少的社群版。新增 6 份样例，现有 [44 份模拟报告](evidence/quality-review/README.md)。
 
 ## v0.8.0 · 本地构建，尚未发布

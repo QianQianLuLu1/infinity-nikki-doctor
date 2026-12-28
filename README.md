@@ -6,7 +6,7 @@
 
 暖暖诊所是一款面向《无限暖暖》Windows 玩家的非官方 AI Skill。它能帮你区分闪退、黑屏、无响应、加载停滞、掉帧、登录失败、掉线和高延迟，结合换装、拍照、家园等场景给出下一步建议。你也可以单独咨询画质、查看着色器缓存，或对比多轮复测。
 
-**本页对应 v0.9.0 源码和本地构建包。** 可按[贡献指南](CONTRIBUTING.md)从源码构建。公开发布情况请查看 [GitHub Releases](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases)。
+**[下载暖暖诊所 v0.9.0 通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip)** · [发布说明与全部附件](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [从源码构建](CONTRIBUTING.md)
 
 [v0.9.0 变更](CHANGELOG.md) · [44 份模拟报告](evidence/quality-review/README.md) · [v0.6.1 使用说明](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.md)
 
@@ -16,7 +16,7 @@
 
 在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会检查运行环境，不安装软件。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
 
-1. 构建后，在 `dist` 中选择 `infinity-nikki-doctor-0.9.0.zip`。若上传平台要求双语信息，改用单独构建的 `-marketplace.zip` 包。两个包的诊断能力相同。
+1. 通常下载上方的通用包 `infinity-nikki-doctor-0.9.0.zip`。如果上传平台要求顶层版本号和中英文展示信息，请下载[平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip)。两个包的诊断功能相同，选一个即可。
 2. 如果助手支持导入 Skill ZIP，直接导入。手动安装时，把解压出的 `infinity-nikki-doctor` 文件夹整体放进助手的技能目录。打开这个文件夹就应该能看到 [SKILL.md](infinity-nikki-doctor/SKILL.md)、`scripts`、`assets` 和 `references`。
 3. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
 
@@ -27,11 +27,11 @@
 <details>
 <summary>如何校验安装包，或检查 Python 是否可用？</summary>
 
-本地打包脚本只生成 ZIP。若有可信来源提供的同版本校验清单，可对照其中同名文件的 SHA-256。以 [v0.6.1 发布页](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.6.1)为例，下载 ZIP 和 `SHA256SUMS.txt` 后，在这两个文件所在的文件夹打开 PowerShell。
+将 [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) 与下载的 ZIP 放在同一文件夹。在该文件夹打开 PowerShell，运行以下命令。若下载的是平台包，请将第二条命令中的文件名换成 `infinity-nikki-doctor-0.9.0-marketplace.zip`。确认哈希值与清单中同名文件的值一致后再安装，字母大小写不影响比较。
 
 ```powershell
 Get-Content -LiteralPath '.\SHA256SUMS.txt'
-Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.6.1.zip' -Algorithm SHA256
+(Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.9.0.zip' -Algorithm SHA256).Hash
 ```
 
 **环境预检**　助手会自动复用通过检查的 Python。自己检查时，在解压后的 `infinity-nikki-doctor` 目录运行以下命令。缺少 Python 可按提示自行安装后重新检测，也可直接选对话排查。若系统策略阻止运行，请保留当前策略。
