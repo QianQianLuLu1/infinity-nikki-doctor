@@ -68,10 +68,14 @@ class KnowledgeTests(unittest.TestCase):
     def test_server_window_does_not_explain_unrelated_login_events(self):
         args = ["--symptom", "login_fail", "--game-version", "3.0"]
         for region, when, expected in (("cn", "2026-11-27T02:00:00+08:00", 1),
-                                       ("global", "2026-11-27T02:00:00+08:00", 0),
+                                       ("global", "2026-11-27T02:00:00+08:00", 1),
                                        ("cn", "2026-11-27T11:00:00+08:00", 0)):
             data = json.loads(run_cli(*args, "--region", region, "--incident-at", when)[1])
             self.assertEqual(len(data["knowledge"]["versions"]), expected)
+            if expected:
+                self.assertEqual(data["knowledge"]["versions"][0]["region"], region)
+        # A regional match uses that region's own source. No automatic fallback.
+        self.assertFalse(json.loads(run_cli(*args, "--incident-at", "2026-11-27T02:00:00+08:00")[1])["knowledge"]["versions"])
         data = json.loads(run_cli("--symptom", "crash_rt", "--game-version", "4.0")[1])
         self.assertTrue(data["knowledge"]["refresh"])
         self.assertFalse(data["knowledge"]["versions"])
@@ -274,7 +278,9 @@ class KnowledgeTests(unittest.TestCase):
         updated = prepare_delivery(data, test={"scenario": "photo", "game_version": "2.5.1"})
         self.assertFalse(updated["knowledge"]["versions"])
         changed = prepare_delivery(data, test={"scenario": "wardrobe", "game_version": "3.0"})
-        self.assertFalse(changed["knowledge"]["versions"])
+        self.assertEqual([(r["game_version"], r["status"]) for r in changed["knowledge"]["versions"]],
+                         [("3.0", "guidance")])
+        self.assertNotIn("fixed_in_version", changed["knowledge"]["versions"][0])
         fixed = json.loads(run_cli("--symptom", "crash_rt",
                         collect_raw_cim=hw("NVIDIA RTX 5080", "32.0.15.7628"))[1])
         self.assertEqual(fixed["knowledge"]["drivers"][0]["state"], "listed_fixed")

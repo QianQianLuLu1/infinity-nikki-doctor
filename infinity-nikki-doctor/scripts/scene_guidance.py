@@ -9,7 +9,7 @@ _SCENES = {
                  "Distinguish opening the wardrobe, loading an outfit and applying a dye. Check textures and VRAM at that time."),
     "photo": ("拍照", "Photo mode", r"拍照|摄影|相机|拍摄|photo mode",
               "区分进入相机、开启景深和按下快门，核对光追与特效设置。", "Note whether it happened on entry, with depth of field or at the shutter. Check ray tracing and effects."),
-    "teleport": ("传送", "Teleport", r"传送|切图|切换地图|teleport",
+    "teleport": ("传送", "Teleport", r"传送|傳送|切图|切换地图|teleport",
                  "区分开始传送、读条和落地，核对目的地资源下载、读盘与着色器编译记录。",
                  "Distinguish departure, loading and arrival. Check area downloads, disk activity and shader compilation."),
     "home": ("家园", "Home", r"家园|家具|建造模式|housing|home build",
@@ -35,6 +35,35 @@ _SCENES = {
 }
 SCENES = {"unknown": ("场景未说明", "Scene unknown"), **{k: v[:2] for k, v in _SCENES.items()}}
 
+# Only canonical interaction IDs leave the input layer. An interaction describes
+# what the player did, not a diagnosis. Multiple required details must co-occur.
+INTERACTIONS = {
+    "recommend": ("wardrobe", (r"推荐搭配|推薦搭配|recommended outfit",)),
+    "whimstar": ("world", (r"奇想星|whimstar", r"拾取|拿到|获得|获取|收集|collect|pick(?:ed)? up")),
+    "blackout": ("dungeon", (r"停电大抢救|停電大搶救|power outage rescue",)),
+    "camera_model": ("photo", (r"定格瞬[间間]|大喵相[机機]|momo camera|snapshot",
+                               r"模型|显示异常|顯示異常|model|visual glitch")),
+    "ride_catch": ("world", (r"金鬃逐[晓曉]|独角誓约|獨角誓約", r"捕[虫蟲]|bug catch")),
+    "furniture_save": ("home", (r"家[园園]|家具|傢俱|furniture", r"染色|dy(?:e|ing)", r"保存|存档|sav(?:e|ing)")),
+    "customize": ("wardrobe", (r"[定订訂][制製]工坊|customization workshop",)),
+    "bird_gift": ("event", (r"[赠贈][礼禮]候[鸟鳥]", r"互[动動]|交互|收集|距[离離]")),
+}
+
+_NEGATION = r"(?:并非|並非|不是|没(?:有)?(?:在|用|点|开|使用)?|未(?:使用|点击|进入)|不在|\bnot |\bwithout )[^，。！？,.;\n]{0,6}"
+
+
+def denied_interactions(hint):
+    """Keep an explicit denial distinct from an unanswered trigger question."""
+    return [key for key, (_, rules) in INTERACTIONS.items()
+            if re.search(_NEGATION + "(?:" + rules[0] + ")", hint or "", re.I)]
+
+
+def interaction_codes(hint):
+    text = corrected_hint(hint)
+    return [key for key, (_, rules) in INTERACTIONS.items()
+            if all(re.search(pattern, text, re.I) for pattern in rules)
+            and not any(re.search(_NEGATION + "(?:" + rule + ")", text, re.I) for rule in rules)]
+
 # Discard only the retracted part of an explicit correction, preserving any
 # preceding context. Safety checks always inspect the original player message.
 _CORRECTION = re.compile(r"(?:并非|不是|没(?:有)?在|不在)[^，,。！？!?；;]{1,36}?"
@@ -48,9 +77,14 @@ def corrected_hint(hint):
 
 def infer_scene(hint):
     text = corrected_hint(hint)
+    interactions = interaction_codes(text)
+    if len(interactions) == 1 and not re.search(r"传送|傳送|teleport", text, re.I):
+        return INTERACTIONS[interactions[0]][0]
     for code, row in _SCENES.items():
         if any(not _UNAFFECTED.match(text, match.end()) for match in re.finditer(row[2], text, re.I)):
             return code
+    if re.search(r"花愿镇|花願鎮|祈愿树林|祈願樹林|西西亚|西西亞|伊赞之土|心愿原野|Florawish|Wishfield|Itzaland|Cicia", text, re.I):
+        return "map"
     return "unknown"
 
 

@@ -25,17 +25,19 @@ CASES = {"P1": 2, "P3": 2, "cache": 2, "english": 2, "still": 1, "improved": 1,
          "thermal": 0, "overlap-en": 0, "cases": 1, "sensors": 1, "maintenance": 0,
          "disconnect": 1, "latency-en": 0, "driver": 0, "power-loss": 0, "cache-targeted": 1, "cache-verify": 0}
 CASES.update(dict.fromkeys(("notebook", "ping-fps", "ping-fps-en", "incidents", "versions", "share"), 0))
+M9_CASES = {"packet-loss", "packet-loss-en", "quality-profiles", "scene-resources", "scene-studio", "feedback"}
+CASES.update(dict.fromkeys(sorted(M9_CASES), 0))
 NEW_STANDALONE = {"repair-gpu", "repair-restored", "repair-restart-en", "quality-photo", "quality-wardrobe",
                   "quality-home", "quality-world", "quality-stable"}
 CASES.update(dict.fromkeys(NEW_STANDALONE | {"screenshot"}, 0))
 CASES["repair-gpu"] = 1
 PERFORMANCE = {"performance", "frames-en", "monitor", "thermal", "overlap-en", "cases", "sensors", "notebook"}
-NETWORK = {"maintenance", "disconnect", "latency-en", "ping-fps", "ping-fps-en"}
-ENGLISH = {"repair-restart-en", "english", "frames-en", "overlap-en", "latency-en", "ping-fps-en"}
+NETWORK = {"maintenance", "disconnect", "latency-en", "ping-fps", "ping-fps-en", "packet-loss", "packet-loss-en"}
+ENGLISH = {"repair-restart-en", "english", "frames-en", "overlap-en", "latency-en", "ping-fps-en", "packet-loss-en"}
 STANDALONE = NEW_STANDALONE | {"cache-only", "cache-targeted", "cache-verify", "cache-readonly", "restore", "quality-visuals", "quality-balanced", "quality-smooth"}
 PRINT = ("screenshot", "repair-gpu", "repair-restart-en", "quality-stable", "P1", "P3", "cache-only", "quality-balanced", "result", "comparison", "system",
          "performance", "frames-en", "retests", "disconnect", "thermal", "cases", "cache-targeted", "latency-en",
-         "versions", "incidents", "ping-fps", "notebook", "share")
+         "versions", "incidents", "ping-fps", "notebook", "share", *sorted(M9_CASES))
 
 # Record the actual writeText argument in the page and leave the OS clipboard untouched.
 CAPTURE = """() => {
@@ -102,18 +104,144 @@ def check_share(page: Page, js: bool) -> None:
         assert selected_text(page) == text
 
 
+def fill_retest(page: Page, review) -> None:
+    page.locator(".rt-options input[value=rt_off]").check()
+    page.locator(".rt-more summary").click()
+    page.locator(".rt-options input[value=driver]").check()
+    page.locator("#rt-scene").select_option("teleport")
+    page.locator("#rt-same").select_option("yes")
+    page.locator("#rt-result").select_option("recurred")
+    page.locator("#rt-version").fill("UID:123456789")
+    review()
+    assert page.locator(".rt-warning").inner_text()
+    page.locator("#rt-version").fill("3.0.1")
+    page.locator("#rt-start").fill("2099-12-21T18:15")
+    review()
+    assert page.locator(".rt-warning").inner_text()
+    page.locator("#rt-start").fill("2025-12-21T18:15")
+    page.locator("#rt-minutes").fill("0")
+    page.locator("#rt-runs").fill("2")
+    review()
+    assert page.locator(".rt-warning").inner_text()
+    page.locator("#rt-minutes").fill("30")
+    review()
+
+
+def check_retest(page: Page, js: bool, en: bool) -> None:
+    page.locator(".retest-card>summary").click()
+    if not js:
+        assert ("Copy into chat" if en else "可复制到对话") in page.locator("#retest-editor").inner_text()
+        return
+    review = page.locator(".rt-review").click
+    fill_retest(page, review)
+    preview = page.locator(".rt-preview")
+    message = preview.inner_text()
+    for piece in ("3.0.1", "2025-12-21T18:15:00+08:00", "Multiple changes" if en else "多项改动"):
+        assert piece in message
+    page.locator(".rt-copy").click()
+    assert page.evaluate("window.copied") == [message]
+    page.locator("#rt-runs").fill("3")
+    assert not preview.is_visible() and not page.locator(".rt-copy").is_visible()
+    review()
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined}); true")
+    page.locator(".rt-copy").click()
+    assert selected_text(page) == preview.text_content() and preview.text_content() != message
+    page.locator(".rt-clear").click()
+    assert not page.locator(".rt-form :checked[type=checkbox]").count() and not preview.is_visible()
+    assert not page.locator("#rt-version").input_value()
+    page.locator("#rt-result").select_option("not_tested")
+    assert not page.locator("#rt-start").is_visible()
+    review()
+    assert ("progress note" if en else "只记录当前进度") in preview.inner_text()
+    page.locator(".retest-card>summary").click()
+
+
 def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     page.set_viewport_size({"width": width, "height": height})
     page.goto((ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     if not js:
         assert page.locator("noscript h1").is_visible() and not page.locator("#app").is_visible()
+        assert all(token in page.locator("noscript").inner_text() for token in ("画质", "缓存", "复测", "Retest"))
         return
     def select(value):
         page.locator(f"label:has(input[value='{value}'])").first.click()
     def press(key="next"):
         page.locator("#" + key).click()
         assert page.evaluate("document.documentElement.scrollWidth") <= width
+    assert page.locator(".entry:visible").count() == 4
+    press("start-quality")
+    page.locator("#q-scene").select_option("photo")
+    page.locator("#q-goal").select_option("visuals")
+    page.locator("#q-resolution").fill("1920x25")
+    press()
+    assert page.locator("#status").inner_text()
+    page.locator("#q-resolution").fill("2560 × 1440")
+    page.locator("#q-fps").fill("60")
+    press()
+    assert all(piece in page.locator("#preview").inner_text() for piece in ("2560×1440", "60 FPS", "拍照"))
+    press("back")
+    select("compare")
+    page.locator("#q-first").fill("UID12345678")
+    page.locator("#q-second").fill("晨间拍照")
+    press()
+    assert page.locator("#status").inner_text()
+    page.locator("#q-first").fill("晨间拍照")
+    press()
+    assert page.locator("#status").inner_text()
+    page.locator("#q-first").fill("周末跑图")
+    press("lang")
+    press()
+    msg = page.locator("#preview").text_content()
+    assert all(word in msg for word in ("compare", "晨间拍照", "周末跑图")) and "1440" not in msg
+    press()
+    assert page.evaluate("window.copied") == [msg]
+    if width == SIZES[0][0]:
+        for action, expected in (("list", "list my locally saved"), ("show", "show my graphics"),
+                                 ("save", "confirmation before saving"), ("delete", "separate confirmation")):
+            press("back")
+            select(action)
+            press()
+            preview = page.locator("#preview").text_content()
+            assert expected in preview and "晨间拍照" not in preview
+            assert ("周末跑图" in preview) == (action != "list")
+    press("reset")
+    press("start-cache")
+    if width == SIZES[0][0]:
+        for action, expected in (("view", "Leave all files unchanged"), ("clean", "backup and risks")):
+            select(action)
+            press()
+            assert expected in page.locator("#preview").text_content()
+            press("back")
+    select("restore")
+    press()
+    msg = page.locator("#preview").text_content()
+    assert "restoration" in msg and "confirmation" in msg and "晨间拍照" not in msg
+    press("back")
+    select("verify")
+    press("lang")
+    press()
+    assert "不恢复文件" in page.locator("#preview").inner_text()
+    press("reset")
+    press("start-retest")
+    fill_retest(page, press)
+    note = page.locator("#preview").text_content()
+    assert all(token in note for token in ("多项改动", "2025-12-21T18:15:00+08:00", "仍然复现"))
+    press("back")
+    press("lang")
+    assert page.locator(".rt-options input[value=driver]").is_visible()
+    page.locator("#rt-result").select_option("not_tested")
+    press()
+    note = page.locator("#preview").text_content()
+    assert "Not retested" in note and "2025-" not in note
+    press("reset")
+    press("lang")
+    press("start-retest")
+    assert not page.locator("#rt-start").input_value()
+    press("back")
+    assert page.locator(".entry:visible").count() == 4
+    page.evaluate("window.copied = []")
+    press("start-diagnosis")
     press()
     assert page.locator("#status").inner_text()
     select("performance")
@@ -131,6 +259,10 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
         press()
         assert page.locator("#errorText").is_visible() and page.locator("#status").inner_text()
     page.locator("#errorText").fill("0x887A0005")
+    page.locator("#gameVersion").fill("3.0 UID 123")
+    press()
+    assert page.locator("#gameVersion").is_visible() and page.locator("#status").inner_text()
+    page.locator("#gameVersion").fill("3.0.1")
     page.locator("#frequency").select_option("often")
     page.locator("#region").select_option("cn")
     page.locator("#fps").fill("5001")
@@ -138,9 +270,14 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     assert page.locator("#fps").is_visible() and page.locator("#status").inner_text()
     page.locator("#fps").fill("42.5")
     page.locator("#ping").fill("75")
+    page.locator("#loss").fill("100.01")
+    press()
+    assert page.locator("#loss").is_visible() and page.locator("#status").inner_text()
+    page.locator("#loss").fill("0")
     select("verify_files")
     press("lang")
     assert page.locator("#fps").input_value() == "42.5"
+    assert page.locator("#gameVersion").input_value() == "3.0.1"
     assert page.locator("#frequency").input_value() == "often"
     press("lang")
     press()
@@ -149,8 +286,8 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     select("spikes")
     press()
     msg = page.locator("#preview").text_content()
-    assert all(word in msg for word in ("间歇性卡顿", "家园", "2025-11-21T08:30:00"))
-    assert all(word in msg for word in ("0x887A0005", "经常", "国服", "42.5 FPS", "75 ms", "校验游戏文件"))
+    assert all(word in msg for word in ("间歇性卡顿", "家园", "2025-11-21T08:30:00", "游戏版本　3.0.1"))
+    assert all(word in msg for word in ("0x887A0005", "经常", "国服", "42.5 FPS", "75 ms", "丢包率 0%", "校验游戏文件"))
     assert "越玩越卡。" not in msg
     press()
     assert page.evaluate("window.copied") == [msg]
@@ -162,6 +299,7 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     press("skip")
     assert not page.locator("input:checked").count()
     assert not page.locator("#errorText").input_value()
+    assert not page.locator("#gameVersion").input_value()
     page.locator("#errorText").fill("0xC0000005")
     select("restart")
     press("skip")
@@ -171,6 +309,7 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     assert not page.locator("input:checked").count()
     press("lang")
     assert page.locator("html").get_attribute("lang") == "en"
+    press("start-diagnosis")
     select("high_latency")
     press()
     press("skip")
@@ -181,6 +320,7 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     press()
     assert selected_text(page) == page.locator("#preview").text_content()
     press("reset")
+    press("start-diagnosis")
     press("stop")
     assert "pause" in page.locator("#title").inner_text().lower()
     press("back")
@@ -191,7 +331,12 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     page.set_viewport_size({"width": width, "height": height})
     page.goto((SAMPLES / f"{case}.html").as_uri())
     assert page.locator("#player").is_visible() and not page.locator("#professional").is_visible()
-    if case in ("incidents", "versions"):
+    if case in STANDALONE | {"incidents", "versions", "quality-profiles", "power-loss", "system"}:
+        assert not page.locator("#retest-editor").count()
+    if case in ("incidents", "versions", "quality-profiles"):
+        if case == "quality-profiles":
+            assert all(v in page.locator("#player").inner_text() for v in ("周末拍照", "日常跑图", "1920", "90 FPS", "逐项调整"))
+            assert page.locator("#player .profile-diff").count() >= 4
         if screenshot:
             page.screenshot(path=ROOT / ".screenshots" / f"decision-{case}-{width}x{height}.png")
         assert not page.locator(".copy-phrase,.copy-summary,.plan-item").count()
@@ -202,9 +347,13 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         assert page.locator("#professional").is_visible()
         assert page.evaluate("document.documentElement.scrollWidth") <= width
         return
-    if case in ("ping-fps", "ping-fps-en"):
+    if case in ("ping-fps", "ping-fps-en", "packet-loss", "packet-loss-en"):
         assert page.locator("#player .paired-chart .trace-line").count() == 2
         assert page.locator("#player .paired-chart .trace-event").count() == 1
+    if case.startswith("packet-loss"):
+        assert ("loss" if case in ENGLISH else "丢包") in page.locator("#player").text_content().lower()
+    if case.startswith("scene-"):
+        assert ("资源管理" if case == "scene-resources" else "订制工坊") in page.locator("#player .source-review").first.text_content()
     if case == "notebook":
         assert "电池供电" in page.locator("#player .laptop").inner_text()
     assert page.locator("#player section").count() == 3
@@ -253,9 +402,9 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     if case in ("performance", "frames-en"):
         assert page.locator("#player .trace-line").count() >= 2
         assert page.locator("#player .trace-event").count() >= 2
-    if case == "retests":
+    if case in ("retests", "feedback"):
         assert page.locator("#player .rounds li").count() == 3
-    if screenshot and case in ("P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability",
+    if screenshot and case in (*M9_CASES, "P1", "P3", "result", "cache", "cache-only", "quality-balanced", "comparison", "stability",
                                 "performance", "frames-en", "retests", "monitor", "wardrobe", "disconnect", "thermal",
                                 "cache-targeted", "cache-verify", "sensors", "cases", "power-loss", "latency-en",
                                 "ping-fps", "ping-fps-en", "share", "notebook", "repair-gpu", "repair-restart-en", "screenshot", "quality-photo"):
@@ -277,6 +426,8 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     check_copy(page, case, js)
     if case == "share":
         check_share(page, js)
+    if case in ("retests", "packet-loss-en"):
+        check_retest(page, js, case in ENGLISH)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     details = page.locator(".step-details").first
     if details.count():
@@ -289,7 +440,7 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         assert not page.locator("#professional #top3, #professional #classification").count()
         if case not in ("monitor", "cases", "sensors"):
             assert page.locator("#professional .trace-line").count() >= 2
-    if js and case not in STANDALONE | PERFORMANCE | NETWORK:
+    if js and case not in STANDALONE | PERFORMANCE | NETWORK | {"feedback"}:
         page.locator("button[data-dim=gpu_crash]").click()
         page.locator("button[data-dim=all]").click()
         if case == "P1":
@@ -319,7 +470,7 @@ def check_print(page: Page) -> None:
             before = page.locator("details[open]").count()
             page.emulate_media(media="print")
             assert page.locator(f"#{mode}").is_visible()
-            assert not page.locator(".copy-phrase:visible,.copy-summary:visible").count()
+            assert not page.locator(".copy-phrase:visible,.copy-summary:visible,.retest-card:visible").count()
             payload = page.pdf(format="A4", print_background=True)
             assert payload.startswith(b"%PDF-") and len(payload) > 15000
             assert page.locator("details[open]").count() == before
@@ -347,7 +498,7 @@ def main() -> None:
             browser = engine.launch()
             for js in (True, False):
                 errors = []
-                page = browser.new_page(offline=True, java_script_enabled=js, reduced_motion="reduce")
+                page = browser.new_page(offline=True, java_script_enabled=js, reduced_motion="reduce", timezone_id="Asia/Shanghai")
                 page.set_default_timeout(5000)
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("request", lambda req: None if req.resource_type == "document" and

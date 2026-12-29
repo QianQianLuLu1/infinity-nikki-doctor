@@ -252,6 +252,8 @@ for _metric, (_zh, _en, _unit, _) in COUNTERS.items():
 _ALIASES.update({"fps": ("fps", 1), "帧率": ("fps", 1), "frametimems": ("frame_ms", 1)})
 for _label in ("游戏内延迟(ms)", "游戏网络延迟(ms)", "In-game ping (ms)", "Game ping (ms)"):
     _ALIASES[_key(_label)] = ("game_ping_ms", 1)
+for _label in ("游戏丢包率(%)", "游戏内丢包率(%)", "Packet loss rate (%)", "Packet loss (%)"):
+    _ALIASES[_key(_label)] = ("packet_loss_pct", 1)
 for _code, _names in {
     "cpu_c": ("CPU Package [°C]", "CPU (Tctl/Tdie) [°C]", "CPU Die (average) [°C]", "CPU 封装 [°C]"),
     "cpu_mhz": ("Core Clocks (avg) [MHz]", "Core Effective Clocks (avg) [MHz]", "核心频率 (平均) [MHz]"),
@@ -327,6 +329,10 @@ def _tabular(header, rows, *, start=None, zone=None, gpu_index=None, incident_at
     hw = names[:2] in (["date", "time"], ["日期", "时间"])
     trace = Trace("hwinfo" if hw else "table")
     aliases = [_ALIASES.get(_key(h)) for h in header]
+    # A count or fraction without an explicit unit is not a percentage.
+    for i, pair in enumerate(aliases):
+        if pair and pair[0] == "packet_loss_pct" and "%" not in names[i] and not names[i].endswith("pct"):
+            aliases[i] = None
     by_key = {}
     for i, pair in enumerate(aliases):
         if pair:
@@ -377,8 +383,15 @@ def _tabular(header, rows, *, start=None, zone=None, gpu_index=None, incident_at
             elapsed = (at - first).total_seconds()
         if trace.count and elapsed == trace.duration:
             raise ValidationError("监测时间重复，请保留同一次记录并核对时间精度")
-        values = {key: v for i, key, scale in columns if i < len(row)
-                  and (v := measured(key, row[i], scale)) is not None}
+        values = {}
+        for i, key, scale in columns:
+            if i >= len(row) or row[i] is None:
+                continue
+            number = measured(key, row[i], scale)
+            if number is not None:
+                values[key] = number
+            elif key == "packet_loss_pct" and str(row[i]).strip().lower() not in ("", "na", "n/a", "-"):
+                raise ValidationError("丢包率应为 0 到 100 的百分数，请核对记录和单位")
         trace.append(elapsed, values)
     return _finish_import(trace, incident_at, streams)
 

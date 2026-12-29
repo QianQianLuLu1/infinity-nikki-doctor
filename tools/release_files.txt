@@ -22,6 +22,7 @@ references/official_facts.md
 references/official_verification.md
 references/performance.md
 references/player_guidance.md
+references/quality_profiles.md
 references/schema.md
 references/ue5_gpu_crash.md
 references/windows_repairs.md
@@ -83,8 +84,10 @@ scripts/parse_ue_log_parser.py
 scripts/parse_wer_parser.py
 scripts/player_context.py
 scripts/quality_advice.py
+scripts/quality_profiles.py
 scripts/report_decision.py
 scripts/report_context.py
+scripts/retest_ui.py
 scripts/report_device_card.py
 scripts/report_guide_cards.py
 scripts/report_html_decision.py

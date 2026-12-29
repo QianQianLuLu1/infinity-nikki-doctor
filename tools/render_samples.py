@@ -19,8 +19,9 @@ sys.path.insert(0, str(SKILL))
 
 from scripts import run_diagnosis as diag
 from scripts.actions_approval import approve_plan, record_cache_result, record_result, start_next
-from scripts.report_decision import cache_delivery, network_delivery, prepare_delivery, result_delivery
+from scripts.report_decision import cache_delivery, network_delivery, prepare_delivery, result_delivery, retest_from_summary
 from scripts.quality_advice import quality_delivery
+from scripts.quality_profiles import comparison_report, profile_from_report
 from scripts.repair_session import RepairSession
 from scripts.diagnosis_summary import build_summary, compare_saved
 from scripts.report_html_report import render_html_report
@@ -32,7 +33,7 @@ class SampleClock(datetime):
 
     @classmethod
     def now(cls, tz=None):
-        instant = cls(2026, 12, 28, 8, tzinfo=timezone.utc)
+        instant = cls(2026, 12, 29, 8, tzinfo=timezone.utc)
         return instant.astimezone(tz) if tz is not None else instant.replace(tzinfo=None)
 
 
@@ -72,6 +73,10 @@ def diagnose(case, lang="zh-CN", *, extra_args=()):
                  "--incident-at", "2026-11-27T02:00:00+08:00" if case == "maintenance" else "2026-12-25T20:31:00+08:00"]
         if case == "disconnect":
             net = [{"kind": "wifi", "at": "2026-12-25T12:30:51Z"}]
+    elif case == "scene-resources":
+        args += ["--symptom", "loading_stall", "--scenario", "teleport", "--game-version", "3.0"]
+    elif case == "scene-studio":
+        args += ["--symptom", "app_hang", "--symptom-hint", "订制工坊界面无响应", "--game-version", "2.11"]
     elif case == "driver":
         blocks["gpus"] = [{"Name": "NVIDIA GeForce RTX 5070", "DriverVersion": "32.0.15.7602"}]
         args += ["--symptom", "crash_in_play", "--game-version", "3.0"]
@@ -183,18 +188,23 @@ def examples():
     yield "english", diagnose("P3", "en")
     yield "monitor", diagnose("monitor")
     yield "wardrobe", diagnose("wardrobe")
+    for case in ("scene-resources", "scene-studio"):
+        yield case, prepare_delivery(diagnose(case), capabilities={})
     yield "share", prepare_delivery(gpu, test={"game_version": "3.0", "scenario": "teleport", "runs": 2,
         "minutes": 25, "outcome": "recurred", "changes": ["overlay_off"]}, capabilities={})
     yield "notebook", prepare_delivery(diagnose("notebook"), monitor_samples=[
         {"source": "other", "at": f"2026-12-25T20:30:{2*i:02}+08:00", "readings": {
             "gpu_c": 65+i, "gpu_mhz": 2100-i*26, "gpu_w": 92-i*2, "fps": 60-i}}
         for i in range(20)])
-    for name, lang in (("ping-fps", "zh-CN"), ("ping-fps-en", "en")):
+    for name, lang in (("ping-fps", "zh-CN"), ("ping-fps-en", "en"),
+                       ("packet-loss", "zh-CN"), ("packet-loss-en", "en")):
         source = diagnose("latency-en", lang)
         yield name, prepare_delivery(source, monitor_samples=[
             {"source": "game", "at": f"2026-12-25T20:{30+i//15}:{30+2*i if i<15 else 2*i-30:02}+08:00",
              "readings": {"game_ping_ms": 36+(i*5)%9+(103 if 9 <= i <= 16 else 0),
-                          "fps": (39 if name.endswith("-en") and 9 <= i <= 16 else 60)-(i%3)}}
+                          "fps": (39 if name.endswith("-en") and 9 <= i <= 16 else 60)-(i%3),
+                          **({"packet_loss_pct": {8: 1, 9: 2.5, 10: 4, 13: 3, 14: 1.5, 19: 7}.get(i, 0)}
+                             if name.startswith("packet-loss") else {})}}
             for i in range(25)])
     with tempfile.TemporaryDirectory() as folder:
         csv = Path(folder) / "simulated.csv"
@@ -263,6 +273,11 @@ def examples():
     hardware = {"gpus": [{"Name": "NVIDIA GeForce RTX 3060"}], "cpu": [{"Name": "AMD Ryzen 5 5600", "NumberOfCores": 6}],
                 "computer_system": [{"TotalPhysicalMemory": 16 * 1024**3}],
                 "os": [{"Caption": "Microsoft Windows 11", "BuildNumber": "26100"}]}
+    photo = quality_delivery("visuals", scenario="photo", hardware=hardware, resolution="2560x1440",
+                             target_fps=60, vram_mb=12288)
+    world = quality_delivery("smooth", scenario="world", hardware=hardware, resolution="1920x1080",
+                             target_fps=90, vram_mb=12288)
+    yield "quality-profiles", comparison_report(profile_from_report("周末拍照", photo), profile_from_report("日常跑图", world))
     for scene in ("photo", "wardrobe", "world", "home", "stable"):
         yield "quality-" + scene, quality_delivery("stable" if scene == "stable" else "balanced",
             scenario="world" if scene == "stable" else scene, hardware=hardware, resolution="2560x1440",
@@ -282,6 +297,9 @@ def examples():
               "test_at": "2026-12-25T12:05:00Z", "outcome": "recurred", "changes": ["overlay_off"]},
         previous=build_summary(earlier))
     yield "comparison", middle
+    yield "feedback", retest_from_summary(build_summary(middle), test={
+        "scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1, "same_scene": True,
+        "test_at": "2026-12-26T20:05:00+08:00", "outcome": "no_recurrence", "changes": ["texture_down"]})
     yield "retests", prepare_delivery(dict(gpu, generated_at_utc="2026-12-26T13:00:00Z",
         input=dict(gpu["input"], incident_at=None), crash_evidence={"incident_records": []}),
         test={"scenario": "teleport", "game_version": "3.0", "minutes": 30, "runs": 1, "same_scene": True,
@@ -309,7 +327,7 @@ def examples():
 
 
 def reader_examples():
-    yield "incidents", diagnose("P1", extra_args=("--choose-incident",))
+    yield "incidents", diagnose("P1", extra_args=("--choose-incident", "--crash-days", "14"))
     records = []
     for day, version, fps, vram in ((24, "2.9", 60, 7200), (25, "3.0", 45, 9100)):
         base = diagnose("cases", extra_args=("--target-fps", "60", "--resolution", "2560x1440"))
@@ -326,6 +344,7 @@ def reader_examples():
 
 @patch.object(diag, "datetime", SampleClock)
 @patch("scripts.quality_advice.datetime", SampleClock)
+@patch("scripts.quality_profiles.datetime", SampleClock)
 @patch("scripts.repair_session.datetime", SampleClock)
 @patch("scripts.report_decision.datetime", SampleClock)
 @patch("scripts.report_html_report._dt", SimpleNamespace(datetime=SampleClock, timezone=timezone))

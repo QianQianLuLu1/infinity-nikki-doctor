@@ -6,7 +6,7 @@
 <meta name="page-type" content="software">
 <meta name="site-kind" content="software">
 <meta name="theme-color" content="#fbf6f1">
-<meta name="description" content="暖暖诊所离线向导。记录《无限暖暖》PC 端的故障现象和时间，复制给 AI 助手。">
+<meta name="description" content="暖暖诊所离线向导。排查《无限暖暖》PC 故障、优化画质、管理缓存或记录复测结果，复制给 AI 助手。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>暖暖诊所 · 离线排查向导</title>
 <style>
@@ -120,6 +120,66 @@ p{font-size:14px}h1{margin-top:4px}.notice{font-size:13px;padding:10px}#preview{
 @media(max-width:730px){.panel{padding-inline:14px}.option{font-size:14px;padding:9px 7px}.actions{margin-top:0;padding-top:12px}}
 @media(max-width:365px){.panel{padding-inline:13px}.choices,.choices.many{grid-template-columns:1fr}#lang{padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){*,#content.enter{transition:none;animation:none;transform:none!important}}
+/* retest-css */
+.retest-card{background:#fff;border:1px solid #e7d9d9;border-radius:16px;padding:16px 20px;margin:16px 0}
+.retest-card>summary{cursor:pointer;font-size:16px;color:#893950;font-weight:650}
+.retest-card[open]>summary{margin-bottom:14px}
+.rt-form{font-size:15px;color:#382e34;max-width:100%;min-width:0}
+.rt-form p{font-size:14px;line-height:1.65;color:#685961;margin:6px 0 12px}
+.rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.rt-fields .rt-start{grid-column:1/-1}
+.rt-fields label[hidden],.rt-form [hidden]{display:none!important}
+.rt-more{margin-top:10px}
+.rt-more>summary{cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
+.rt-more[open]>summary{margin-bottom:6px}
+@media(max-width:540px){.rt-fields{grid-template-columns:1fr}}
+.rt-fields label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
+.rt-fields input,.rt-fields select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;
+border:1px solid #bfaeb4;background:#fff;border-radius:9px;padding:8px 10px;color:#362f32;font:inherit;font-weight:400}
+.rt-form fieldset{border:none;margin:14px 0;padding:0;min-width:0}
+.rt-form legend{font-weight:600;padding:0;margin-bottom:9px}
+.rt-options{display:flex;flex-wrap:wrap;gap:6px}
+.rt-options label{display:flex;align-items:center;gap:7px;cursor:pointer;border:1px solid #e7d9d9;
+border-radius:9px;padding:7px 10px;font-size:14px;min-height:38px}
+.rt-options label:has(:checked){background:#faeaee;border-color:#973753}
+.rt-options input{margin:0;width:16px;height:16px;accent-color:#973753}
+.rt-form :focus-visible{outline:3px solid #187663;outline-offset:3px}
+.rt-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 0}
+.rt-actions button{background:#933754;border:1px solid #933754;color:white;min-height:42px;
+font:inherit;padding:8px 16px;border-radius:10px;cursor:pointer}
+.rt-actions .rt-clear{background:none;color:#82364e}
+.rt-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:14px;border-radius:12px;
+background:#fbf5f4;user-select:all;margin-bottom:0}
+.rt-form .rt-warning{color:#982f35;margin:9px 0 0}
+.rt-form .rt-warning:empty{display:none}
+@media print{.retest-card{display:none!important}}
+/* end-retest-css */
+.entry-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:24px 0}
+.entry{position:relative;display:grid;align-content:start;gap:8px;min-height:166px;text-align:left;
+background:#fff;border:1px solid #e4d6d1;border-radius:16px;padding:17px 20px;line-height:1.55}
+.entry:after{content:"→";font:22px/1.4 system-ui;position:absolute;top:17px;right:18px;color:var(--tone)}
+.entry:hover{border-color:var(--tone);background:var(--wash);box-shadow:0 4px 15px #72495509}
+.entry svg{width:38px;height:38px;background:var(--wash);color:var(--tone);border-radius:12px;
+padding:7px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.entry strong{font-size:19px;color:#402e35}.entry span{font-weight:400;font-size:14px;color:#69595e}
+#start-diagnosis{--tone:#973753;--wash:#fcecf0}#start-quality{--tone:#57669a;--wash:#edf0fc}
+#start-cache{--tone:#277066;--wash:#e8f6f0}#start-retest{--tone:#935c20;--wash:#fff3de}
+#intro{font-size:15px;padding-top:28px;line-height:1.9;color:#70565e}
+#intro strong{display:block;color:#5d3443;font-size:20px;margin-bottom:10px;line-height:1.45}
+#app.home aside{background:linear-gradient(160deg,#fae9e6,#f8f1ea)}
+.home .actions,.home #reset,.home ol{display:none}
+.home .panel{min-height:565px}.home #content>p{font-size:13px;margin-top:16px}
+.home .entry span{overflow-wrap:anywhere}.home h1{margin-top:14px}
+#content .route-help{padding:12px 14px;border-radius:10px;background:#f5f1eb;color:#5b4941;margin-top:16px}
+.quality-fields:empty{display:none}
+@media(min-width:541px){.quality-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:730px){#intro,.home aside{display:none}.home .panel{padding-top:20px;min-height:0}
+.entry-grid{gap:10px;margin:16px 0}.entry{min-height:158px;padding:14px;gap:6px}
+.entry strong{font-size:17px}.entry span{font-size:13px}}
+@media(max-width:480px){.entry-grid{grid-template-columns:1fr}
+.entry{display:grid;grid-template-columns:40px 1fr;align-items:center;gap:2px 12px;min-height:90px;padding:12px 32px 12px 12px}
+.entry svg{grid-row:1/3}.entry:after{right:12px;top:calc(50% - 16px)}}
+@media print{.home .entry:after{display:none}}
 </style>
 </head>
 <body>
@@ -138,16 +198,24 @@ p{font-size:14px}h1{margin-top:4px}.notice{font-size:13px;padding:10px}#preview{
 <noscript>
 <h1>离线排查向导 · Offline guide</h1>
 <p>浏览器未启用脚本。你可以把下面的模板复制到 AI 对话，记不清的地方填“不确定”。</p>
-<p>请用暖暖诊所排查《无限暖暖》PC 端问题。我在［场景］遇到［现象］，大约发生于［日期、时间和时区］。后来［结果］。请先说明可能原因和下一步。</p>
+<p>请用暖暖诊所排查《无限暖暖》PC 端问题。版本［ ］，区服［ ］。我在［场景与操作］遇到［现象］，大约发生于［日期、时间和时区］。后来［结果］。请先说明可能原因和下一步。</p>
+<p>可选读数　游戏内延迟［ ］ms，帧率［ ］FPS，丢包率［ ］%。没测的项目请留空。</p>
+<p>优化画质　我主要在［场景］游玩，分辨率［ ］，目标［ ］帧，希望优先［画面／流畅／稳定］。</p>
+<p>管理缓存　请先预览着色器缓存占用，不改动文件。</p>
+<p>修复复测　本次调整［ ］，场景［ ］，是否同一场景［ ］，版本［ ］，开始时间与时区［ ］，时长［ ］分钟，次数［ ］，结果［ ］。</p>
 <p>如有蓝屏、整机意外重启或断电，请保存工作、暂停复测并联系设备技术支持。</p>
 <p>Scripts are off. Copy this template into chat. Use “unsure” for unknown details.</p>
-<p>Please use Nikki Doctor to check Infinity Nikki on PC. In [scene], I noticed [symptom] around [date, time and time zone]. Afterwards [outcome]. What should I check first?</p>
+<p>Please use Nikki Doctor to check Infinity Nikki on PC. Version [ ], region [ ]. During [scene and action], I noticed [symptom] around [date, time and time zone]. Afterwards [outcome]. What should I check first?</p>
+<p>Optional readings · In-game ping [ ] ms, frame rate [ ] FPS, packet loss [ ]%. Leave unmeasured values blank.</p>
+<p>Graphics · Please suggest settings for [scene], [resolution], [target FPS] and [priority].</p>
+<p>Cache · Please show shader cache usage only. Keep the files unchanged.</p>
+<p>Retest · Changed [ ], scene [ ], same scene [ ], version [ ], local start and offset [ ], minutes [ ], runs [ ], result [ ].</p>
 <p>If Windows crashed or the PC lost power or restarted unexpectedly, save work, pause testing and contact device support.</p>
 </noscript>
 <main id="app" hidden>
 <aside>
 <div class="eyebrow" id="guide"></div>
-<ol id="steps"></ol>
+<div id="intro" hidden></div><ol id="steps"></ol>
 <svg class="art" viewBox="0 0 192 160" aria-hidden="true">
 <g stroke="#b27172" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path d="M41 31Q21 40 30 72Q41 103 61 96Q83 91 76 53Q74 30 61 29M55 97C54 147 130 153 137 98" stroke-width="5" stroke="#c7938e"/>
@@ -176,9 +244,159 @@ p{font-size:14px}h1{margin-top:4px}.notice{font-size:13px;padding:10px}#preview{
 </main>
 <footer><span id="privacy">离线使用，答案只保留在当前页面</span><span id="version"></span></footer>
 </div>
-<script id="catalog" type="application/json">{"version":"0.10.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}},"attempts":{"verify_files":["校验游戏文件","Verified files"],"cache_clean":["清理缓存","Cleared caches"],"driver":["更换驱动","Changed driver"],"runtime":["安装或修复运行库","Installed or repaired runtime"],"rt_off":["关闭光追","Disabled ray tracing"],"texture_down":["降低贴图质量","Reduced textures"],"shadow_down":["降低阴影","Reduced shadows"],"overlay_off":["关闭悬浮窗","Disabled overlay"],"restart":["重启电脑","Restarted PC"]},"frequency":{"once":["第一次","Once"],"sometimes":["偶尔","Occasional"],"often":["经常","Often"],"always":["每次都出现","Every time"]},"regions":{"cn":["国服","Mainland China"],"global":["国际服","Global"]}}</script>
+<script id="catalog" type="application/json">{"goals":{"visuals":["画面优先","Visual quality"],"smooth":["流畅优先","Smoothness"],"balanced":["兼顾两者","Balanced"],"stable":["稳定性优先","Stability"]},"version":"0.11.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}},"attempts":{"verify_files":["校验游戏文件","Verified files"],"cache_clean":["清理缓存","Cleared caches"],"driver":["更换驱动","Changed driver"],"runtime":["安装或修复运行库","Installed or repaired runtime"],"rt_off":["关闭光追","Disabled ray tracing"],"texture_down":["降低贴图质量","Reduced textures"],"shadow_down":["降低阴影","Reduced shadows"],"overlay_off":["关闭悬浮窗","Disabled overlay"],"restart":["重启电脑","Restarted PC"]},"frequency":{"once":["第一次","Once"],"sometimes":["偶尔","Occasional"],"often":["经常","Often"],"always":["每次都出现","Every time"]},"regions":{"cn":["国服","Mainland China"],"global":["国际服","Global"]}}</script>
 <script>
 "use strict";
+/* retest-js */
+const NikkiRetest = (() => {
+  const catalog = {"scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"changes":{"rt_off":["关闭光追","Ray tracing off"],"texture_down":["降低贴图质量","Lower textures"],"cache_clean":["清理缓存","Cache cleared"],"cache_restore":["恢复缓存","Cache restored"],"driver":["更换驱动","Driver changed"],"verify_files":["验证游戏文件","Game files verified"],"overlay_off":["关闭悬浮窗","Overlay off"],"recording_off":["停止录制","Recording off"],"close_app":["退出后台程序","Background app closed"],"runtime":["更改运行库","Runtime changed"],"power_plan":["临时切换电源计划","Power plan trial"],"gpu_preference":["更改游戏显卡偏好","Changed GPU preference"],"graphics_reset":["重置画面配置","Reset display settings"],"pagefile_auto":["自动管理虚拟内存","Automatic paging"],"dism":["修复组件存储","Component store repair"],"sfc":["修复系统文件","System file repair"],"restore":["恢复原设置","Restored settings"],"shadow_down":["降低阴影质量","Lower shadows"],"other":["其他改动","Other change"]},"outcomes":{"not_tested":["尚未复测","Not retested"],"recurred":["仍然复现","Recurred"],"no_recurrence":["暂未复现","No recurrence so far"],"inconclusive":["结果不明","Inconclusive"]}};
+  function el(tag, text, cls) {
+    const n = document.createElement(tag);
+    if (text) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  }
+  function localStamp(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (!Number.isFinite(date.valueOf()) || date.valueOf() > Date.now()) return "";
+    const pad = n => String(Math.abs(Math.trunc(n))).padStart(2, "0");
+    const roundtrip = date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+
+        "T"+pad(date.getHours())+":"+pad(date.getMinutes());
+    if (value !== roundtrip) return "";
+    const off = -date.getTimezoneOffset();
+    return value+":00"+(off<0?"-":"+")+pad(off/60)+":"+pad(off%60);
+  }
+  function validVersion(value){
+    return !value || /^[0-9]{1,5}(?:\.[0-9]{1,5}){1,4}$/.test(value);
+  }
+  function note(x, lang) {
+    const t = (zh, en) => lang ? en : zh;
+    const changes = Object.keys(catalog.changes).filter(k => x[k]).map(k => catalog.changes[k][lang]);
+    const parts = [t("暖暖诊所 · 复测反馈", "Nikki Doctor · Retest feedback"),
+      t("本次改动　", "Changes  ")+(changes.join(t("、",", ")) || t("未说明","Unspecified")),
+      t("游戏场景　", "Scene  ")+catalog.scenes[x.scene || "unknown"][lang],
+      t("同一场景　", "Same scene  ")+(x.same==="yes"?t("是","Yes"):x.same==="no"?t("否","No"):t("不确定","Unsure"))];
+    if (x.version) parts.push(t("游戏版本　","Game version  ")+x.version);
+    if (x.result!=="not_tested") {
+      parts.push(t("当地开始时间　","Local start  ")+localStamp(x.start),
+        x.minutes+t(" 分钟，"," min, ")+x.runs+t(" 次"," runs"));
+    }
+    parts.push(t("复测结果　","Result  ")+catalog.outcomes[x.result][lang]);
+    if(x.result==="not_tested"){
+      parts.push(t("只记录当前进度，请勿计为一次复测或另存摘要。","This is a progress note only. Do not count a retest or save a summary."));
+    }else{
+      if (changes.length>1) parts.push(t("同时做了多项改动，无法确定哪项有效。","Multiple changes prevent attributing the outcome to one step."));
+      parts.push(t("请和上次记录对比，只用本次反馈。先不要另存摘要。","Compare with the previous record using this feedback only. Do not save a new summary yet."));
+    }
+    return parts.join("\n");
+  }
+  function mount(root, lang, x) {
+    const t = (zh, en) => lang ? en : zh;
+    const box=el("div",null,"rt-form"), grid=el("div",null,"rt-fields"), fields={};
+    const warning=el("p",null,"rt-warning");
+    warning.setAttribute("role","status");
+    root.replaceChildren(box);
+    box.append(el("p",t("只记录实际做过的改动。开始时间使用本地时区，只有你明确要求时才另存摘要。",
+      "Record actual changes only. Use local time. Saving a summary requires a separate request.")));
+    const group=el("fieldset"), options=el("div",null,"rt-options");
+    const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
+    const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
+    more.append(el("summary",t("其他改动","More changes")),extra);
+    group.append(el("legend",t("这次改了什么？可多选","What changed? Select all that apply.")),options,more);
+    for (const key of new Set([...common,...Object.keys(catalog.changes)])) {
+      const control=el("input"), label=el("label");
+      control.type="checkbox";control.value=key;control.checked=!!x[key];control.autocomplete="off";
+      control.addEventListener("input",()=>x[key]=control.checked);
+      label.append(control,document.createTextNode(catalog.changes[key][lang]));
+      (common.includes(key)?options:extra).append(label);
+      if(!common.includes(key)&&x[key])more.open=true;
+    }
+    box.append(group,grid);
+    function field(key,title,type,values,limit) {
+      const row=el("label",title,"rt-"+key), field=el(values?"select":"input");
+      field.id="rt-"+key;field.autocomplete="off";
+      if(values) {
+        field.add(new Option(t("请选择","Choose…"),""));
+        for(const [k,labels] of Object.entries(values))field.add(new Option(labels[lang],k));
+      } else {
+        field.type=type;
+        if(limit){field.min="1";field.max=String(limit);field.step="1";field.inputMode="numeric";}
+      }
+      field.value=x[key]||"";
+      field.addEventListener("input",()=>{x[key]=field.value;refresh()});
+      row.append(field);grid.append(row);fields[key]=field;
+    }
+    field("scene",t("复测场景","Retest scene"),null,catalog.scenes);
+    field("same",t("和上次场景相同吗？","Same scene as before?"),null,
+          {yes:["是","Yes"],no:["否","No"],unknown:["不确定","Unsure"]});
+    field("version",t("游戏版本（选填）","Game version (optional)"),"text");
+    fields.version.placeholder=t("例如 3.0","For example, 3.0");fields.version.maxLength=29;
+    field("result",t("实际结果","Outcome"),null,catalog.outcomes);
+    field("start",t("开始时间（本地）","Local start time"),"datetime-local");
+    field("minutes",t("游玩时长（分钟）","Duration (minutes)"),"number",null,10080);
+    field("runs",t("测试次数","Number of runs"),"number",null,500);
+    const reminder=el("p",t("出现蓝屏、意外重启或断电时，请暂停复测并联系设备支持。","Pause testing after a system crash, unexpected restart or power loss. Contact device support."));
+    box.append(reminder,warning);
+    function refresh(){
+      for (const k of ["start","minutes","runs"])fields[k].parentElement.hidden=x.result==="not_tested";
+      warning.textContent="";
+    }
+    refresh();
+    box.addEventListener("input",()=>warning.textContent="");
+    function invalid(key, zh, en) {
+      warning.textContent=t(zh,en);
+      fields[key].focus();
+      return false;
+    }
+    function valid(){
+      if(!x.result)return invalid("result","请选择实际结果，尚未测试也可以说明。","Choose an outcome, including Not retested if appropriate.");
+      if(!validVersion(x.version))
+        return invalid("version","版本号请只填数字和点，或留空。","Use numbers and dots for the version, or leave it blank.");
+      if(x.result==="not_tested")return true;
+      if(!localStamp(x.start))return invalid("start","请填写实际的本地开始时间。","Enter a valid local start time in the past.");
+      for(const k of ["minutes","runs"]){
+        if(!/^[1-9]\d*$/.test(x[k]||"")||!fields[k].validity.valid)
+          return invalid(k,"请核对分钟数（1–10080）和次数（1–500）。","Check duration (1–10080 min) and runs (1–500).");
+      }
+      if(new Date(x.start).valueOf()+Number(x.minutes)*60000>Date.now())
+        return invalid("minutes","所填时段尚未结束，请核对时长。","The recorded interval has not ended yet. Check the duration.");
+      return true;
+    }
+    return {valid,box,warning};
+  }
+  function report(editor, lang) {
+    const data={}, {valid,box,warning}=mount(editor,lang,data);
+    const t=(zh,en)=>lang?en:zh;
+    const review=el("button",t("预览反馈","Review feedback"),"rt-review");
+    const clear=el("button",t("清空","Clear"),"rt-clear");
+    const copy=el("button",t("复制反馈","Copy feedback"),"rt-copy");
+    const text=el("pre",null,"rt-preview"), buttons=el("div",null,"rt-actions");
+    for(const b of [review,clear,copy])b.type="button";
+    text.hidden=copy.hidden=true;
+    box.addEventListener("input",()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    review.addEventListener("click",()=>{
+      if(!valid())return;
+      text.textContent=note(data,lang);text.hidden=copy.hidden=false;
+      warning.textContent=t("核对后复制到对话。","Check the text and copy it to chat.");
+    });
+    clear.addEventListener("click",()=>report(editor,lang));
+    copy.addEventListener("click",async()=>{
+      if(text.hidden || !valid() || text.textContent!==note(data,lang))return;
+      try {
+        await navigator.clipboard.writeText(text.textContent);
+        warning.textContent=t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.");
+      } catch {
+        const range=document.createRange();range.selectNodeContents(text);
+        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+        warning.textContent=t("文字已选中，请手动复制。","Text selected. Copy manually.");
+      }
+    });
+    buttons.append(review,copy,clear);box.append(text,buttons);
+  }
+  return {mount,report,note,localStamp,validVersion};
+})();
+/* end-retest-js */
 const $ = id => document.getElementById(id);
 const data = JSON.parse($("catalog").textContent);
 const icons={
@@ -205,8 +423,8 @@ const hints=[
  ["按这台设备的本地时间填写。记不清可以跳过。","Use this device’s local time. Skip this step if you’re unsure."],
  ["按当时的实际情况选择。不确定的题目可以留空。","Select what you remember. Leave any uncertain answers blank."],
  ["核对下方内容，复制后粘贴到支持暖暖诊所的 AI 助手中。","Check these details, then copy them into an AI assistant with Nikki Doctor enabled."]];
-let en=0, step=0;
-const blank=()=>({symptom:null,scene:null,time:"",answers:{},extra:{},stop:false});
+let en=0, step=0, route="home", retest=null;
+const blank=()=>({symptom:null,scene:null,time:"",answers:{},extra:{},stop:false,quality:{action:"suggest",goal:"balanced"},cache:"view",test:{}});
 let state=blank();
 const t=(zh,eng)=>en?eng:zh;
 const issue=()=>data.issues[state.symptom||"unknown"];
@@ -252,20 +470,12 @@ function safety(){
   const box=$("content").querySelector(".choices");
   box.insertBefore(button,box.children[3]);
 }
-function localTime(){
-  if(!state.time)return "";
-  const d=new Date(state.time),offset=-d.getTimezoneOffset();
-  if(!Number.isFinite(offset)||d.getTime()>Date.now())return "";
-  const digits=n=>String(Math.floor(Math.abs(n))).padStart(2,"0");
-  const date=[d.getFullYear(),digits(d.getMonth()+1),digits(d.getDate())].join("-")+"T"+digits(d.getHours())+":"+digits(d.getMinutes());
-  if(date!==state.time.slice(0,16))return "";
-  return date+":00"+(offset<0?"-":"+")+digits(offset/60)+":"+digits(offset%60);
-}
+function localTime(){return NikkiRetest.localStamp(state.time)}
 function extraFields(area){
   const box=make("fieldset",null,"extras"), grid=make("div",null,"field-grid"), x=state.extra;
   box.append(make("legend",t("补充线索 · 选填","Optional details")),
-    make("p",t("只抄错误码或报错短句，省略账号、验证码和文件路径。也可以回到对话发打码截图。",
-      "Copy only the error code or a short message. Omit account details, verification codes and paths. You can share a redacted screenshot in chat.")));
+    make("p",t("可填写出错时做了什么，或只抄报错短句。省略账号、验证码和文件路径。也可以回到对话发打码截图。",
+      "Describe the triggering action or copy a short error message. Omit account details, verification codes and paths. You can share a redacted screenshot in chat.")));
   function field(id,title,options,limit){
     const label=make("label",title,id==="errorText"?"wide":"");
     const input=make(options?"select":"input");input.id=id;input.autocomplete="off";
@@ -275,19 +485,22 @@ function extraFields(area){
     }else if(limit){
       input.type="number";input.min="0";input.max=String(limit);input.step="any";input.inputMode="decimal";
     }else{
-      input.type="text";input.maxLength=120;input.placeholder=t("例如 0x887A0005","Example: 0x887A0005");
+      input.type="text";input.maxLength=id==="gameVersion"?29:120;
+      input.placeholder=id==="gameVersion"?t("例如 3.0","For example, 3.0"):t("例如 打开订制工坊时无响应，或 0x887A0005","For example, workshop froze or 0x887A0005");
       input.spellcheck=false;
     }
     input.value=x[id]||"";
     input.addEventListener("input",()=>{x[id]=input.value;feedback("")});
     label.append(input);grid.append(label);
   }
-  field("errorText",t("报错内容","Error message"));
+  field("errorText",t("报错或触发操作","Error or triggering action"));
+  field("gameVersion",t("游戏版本","Game version"));
   field("frequency",t("出现频率","Frequency"),data.frequency);
   field("region",t("游戏区服","Region"),data.regions);
-  const readings=["performance","high_latency"].includes(state.symptom);
+  const readings=["performance","high_latency","disconnect","login_fail"].includes(state.symptom);
   if(readings){
     field("fps",t("游戏帧率 (FPS)","Frame rate (FPS)"),null,5000);
+    field("loss",t("实测丢包率 (%)","Reported packet loss (%)"),null,100);
     field("ping",t("游戏内延迟 (ms)","In-game ping (ms)"),null,60000);
   }
   box.append(grid);
@@ -309,6 +522,11 @@ function detailsValid(){
     feedback(t("请删去个人信息、路径或操作指令，只留下报错短句。","Remove personal details, paths and instructions. Keep only the error."),true);
     input.focus();return false;
   }
+  const version=$("gameVersion");
+  if(!NikkiRetest.validVersion(version.value)){
+    feedback(t("游戏版本请填数字和点，例如 3.0，或留空。","Use numbers and dots, such as 3.0, or leave the game version blank."),true);
+    version.focus();return false;
+  }
   for(const el of document.querySelectorAll(".extras input[type=number]")){
     if(!el.validity.valid){
       feedback(t("请核对读数和单位，或留空。","Check the reading and unit or leave it empty."),true);
@@ -318,6 +536,9 @@ function detailsValid(){
   return true;
 }
 function note(){
+  if(route==="quality")return qualityNote();
+  if(route==="cache")return cacheNote();
+  if(route==="retest")return NikkiRetest.note(state.test,en);
   if(state.stop)return t("《无限暖暖》PC 端游玩期间，电脑出现蓝屏、意外重启或断电等系统异常。请先暂停复测，只帮我整理已有记录和联系设备支持所需的信息。",
     "My PC had a blue screen, an unexpected restart or power loss while playing Infinity Nikki. I am pausing tests. Help me organize existing records for device support.");
   const lines=[t("请用暖暖诊所帮我排查《无限暖暖》PC 端问题。","Please use Nikki Doctor to check an Infinity Nikki PC issue."),
@@ -329,10 +550,11 @@ function note(){
     if(answer)lines.push(q.prompt[en]+" "+answer[en]);
   }
   const x=state.extra;
-  if(x.errorText?.trim())lines.push(t("报错摘录　","Error excerpt  ")+x.errorText.trim());
+  if(x.errorText?.trim())lines.push(t("报错或触发操作　","Error or triggering action  ")+x.errorText.trim());
+  if(x.gameVersion)lines.push(t("游戏版本　","Game version  ")+x.gameVersion);
   if(x.frequency)lines.push(t("频率　","Frequency  ")+data.frequency[x.frequency][en]);
   if(x.region)lines.push(t("区服　","Region  ")+data.regions[x.region][en]);
-  const readings=[x.fps&&x.fps+" FPS",x.ping&&x.ping+" ms"].filter(Boolean);
+  const readings=[x.fps&&x.fps+" FPS",x.ping&&x.ping+" ms",x.loss&&t("丢包率 ","Packet loss ")+x.loss+"%"].filter(Boolean);
   if(readings.length)lines.push(t("同一时刻游戏内读数　","In-game readings at one point  ")+readings.join(" / "));
   const tried=Object.entries(data.attempts).filter(([k])=>x[k]).map(([,v])=>v[en]);
   if(tried.length)lines.push(t("已尝试　","Already tried  ")+tried.join(t("、",", ")));
@@ -351,6 +573,115 @@ async function copyNote(){
     feedback(t("已选中文字，请按 Ctrl+C 或长按复制。","Text selected. Press Ctrl+C or long-press to copy."));
   }
 }
+const routes={
+  diagnosis:[["排查故障","Troubleshoot"],["闪退、黑屏、卡顿或掉线","Crashes, blank screens, stutters or disconnects"],icons.performance],
+  quality:[["优化画质","Graphics settings"],["按场景推荐，查看或比较本机方案","Get scene recommendations or compare saved profiles"],"M3 4h18v15H3zM3 15l5-5 5 5 3-3 5 5M16 8h.01M9 22h6"],
+  cache:[["管理缓存","Shader cache"],["查占用，预览清理或恢复范围","Check storage or preview cleanup and recovery"],"M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4"],
+  retest:[["修复复测","Retest"],["记录这次调整，和上次结果对比","Record a change and compare results"],"M8 5H4v16h16V5h-4M8 3h8v4H8zM8 14l3 3 5-6"]
+};
+const cacheActions={
+  view:["只查看占用","Check usage only"],clean:["预览清理范围","Preview cleanup"],
+  verify:["检查已有备份","Verify a backup"],restore:["预览恢复范围","Preview recovery"]
+};
+const qualityActions={
+  suggest:["获取画质建议","Get suggestions"],list:["查看方案列表","List profiles"],
+  show:["调出已有方案","View a profile"],compare:["比较两套方案","Compare two"],
+  save:["保存上一套建议","Save last suggestion"],delete:["预览删除方案","Preview deletion"]
+};
+function home(area){
+  $("intro").replaceChildren(make("strong",t("第一次使用？","New here?")),
+    document.createTextNode(t("先选最想解决的一件事。记不清的细节可以留空，别填账号或密码。","Choose one task to start. Leave unknown details blank and keep account information private.")));
+  $("progressText").textContent=t("无限暖暖  /  Windows","Infinity Nikki  /  Windows");
+  $("title").textContent=t("今天想解决什么问题？","How can we help?");
+  $("hint").textContent=t("填好后，把生成的文字复制到 AI 对话里。随时可以返回修改。","Copy your note to your AI chat when ready. You can go back and change your answers.");
+  const grid=make("div",null,"entry-grid");
+  for(const [key,[title,subtitle,icon]] of Object.entries(routes)){
+    const b=make("button",null,"entry");b.type="button";b.id="start-"+key;
+    const art=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    art.setAttribute("aria-hidden","true");art.setAttribute("viewBox","0 0 24 24");
+    const path=document.createElementNS(art.namespaceURI,"path");
+    path.setAttribute("d",icon);art.append(path);
+    b.append(art,make("strong",title[en]),make("span",subtitle[en]));
+    b.onclick=()=>{route=key;go(0)};grid.append(b);
+  }
+  area.append(grid,make("p",t("向导不会读取电脑、修改设置或上传信息。","The guide never reads your computer, changes settings or uploads answers.")));
+}
+function cacheNote(){
+  return t("请用暖暖诊所","Please use Nikki Doctor to ")+({
+    view:["只查看着色器缓存占用，不清理。","show shader cache usage only. Leave all files unchanged."],
+    clean:["帮我核对可以清理的着色器缓存。先展示范围、备份和风险，等我确认。","review shader cache cleanup. Show scope, backup and risks first and wait for confirmation."],
+    verify:["只检查我指定的缓存备份能否使用，不恢复文件。","verify my selected shader backup without restoring any files."],
+    restore:["先预览从我指定的备份恢复哪些缓存，说明冲突项和风险，等我确认。","preview restoration of my selected backup. Explain conflicts and risks and wait for confirmation."]
+  })[state.cache][en];
+}
+function qualityFields(area){
+  const q=state.quality;
+  choices("qualityTask",qualityActions,t("选择一项需求","Choose a task"),q.action,value=>{
+    q.action=value;draw();$("content").querySelector("input:checked").focus();
+  });
+  const grid=make("div",null,"field-grid quality-fields");
+  function field(key,title,opts,placeholder){
+    const label=make("label",title), el=make(opts?"select":"input");
+    el.autocomplete="off";el.id="q-"+key;
+    if(opts){
+      for(const [k,names] of Object.entries(opts))el.add(new Option(names[en],k));
+    }else{
+      el.type="text";el.placeholder=placeholder;el.maxLength=32;el.spellcheck=false;
+      if(key==="fps"){el.inputMode="numeric";el.maxLength=4;}
+    }
+    el.value=q[key]||"";
+    el.addEventListener("input",()=>{q[key]=el.value;feedback("")});
+    label.append(el);grid.append(label);
+  }
+  if(q.action==="suggest"){
+    field("scene",t("常用场景","Usual scene"),{"":[t("不限场景","Any scene"),"Any scene"],...Object.fromEntries(["photo","wardrobe","world","home"].map(k=>[k,data.scenes[k]]))});
+    field("goal",t("最在意什么？","Main priority"),data.goals);
+    field("resolution",t("分辨率（选填）","Resolution (optional)"),null,"2560 × 1440");
+    field("fps",t("目标帧率（选填）","Target FPS (optional)"),null,"60");
+  }else if(q.action!=="list"){
+    field("first",t("方案名称","Profile name"),null,t("例如 周末拍照","Weekend photos"));
+    if(q.action==="compare")field("second",t("另一套方案","Other profile"),null,t("例如 日常跑图","Exploration"));
+  }
+  area.append(grid,make("p",t("方案仅供对照，游戏内的设置由你调整。命名时请避开账号和个人信息。","Adjust settings yourself in the game. Keep personal information out of profile names."),"route-help"));
+}
+function qualityValid(){
+  const q=state.quality;
+  function fail(key,zh,eng){feedback(t(zh,eng),true);$("q-"+key).focus();return false}
+  if(q.action==="suggest"){
+    const size=(q.resolution||"").trim().replace(/\s/g,"").split(/[xX×]/);
+    if(q.resolution&&(size.length!==2||size.some(v=>!/^\d{3,5}$/.test(v)||+v<320||+v>16384)))
+      return fail("resolution","请按 2560×1440 的格式填写，或留空。","Use 2560×1440 or leave this blank.");
+    if(q.fps&&(!/^\d+$/.test(q.fps)||+q.fps<15||+q.fps>1000))
+      return fail("fps","请填写 15 至 1000 的整数帧率，或留空。","Use a whole number from 15 to 1000, or leave it blank.");
+  }else if(q.action!=="list"){
+    for(const key of (q.action==="compare"?["first","second"]:["first"])){
+      const n=(q[key]||"").normalize("NFKC").trim();
+      if(!/^[一-鿿A-Za-z0-9][一-鿿A-Za-z0-9 _·()\-]{0,31}$/.test(n)||/uid|账号|验证码|执行\s*[a-z]\d|run\s*[a-z]\d|\d{6}|(?:clean|restore)-/i.test(n))
+        return fail(key,"请填入简短的方案名，避开个人信息和指令。","Use a short profile name without personal details or commands.");
+      q[key]=n;
+    }
+    if(q.action==="compare"&&q.first.toLowerCase()===q.second.toLowerCase())return fail("second","请选择两套不同的方案。","Choose two different profiles.");
+  }
+  return true;
+}
+function qualityNote(){
+  const q=state.quality, a="「"+q.first+"」", b="「"+q.second+"」";
+  const intro=t("请用暖暖诊所","Please use Nikki Doctor to ");
+  if(q.action!=="suggest")return intro+({
+    list:["列出我保存在本机的画质方案。","list my locally saved graphics profiles."],
+    show:["调出我的画质方案"+a+"，让我照着调。","show my graphics profile "+a+"."],
+    compare:["逐项比较画质方案"+a+"和"+b+"。","compare graphics profiles "+a+" and "+b+"."],
+    save:["帮我核对上一套画质建议，我想命名为"+a+"。请先预览并等我确认保存。","review the last suggestion as "+a+". Wait for my confirmation before saving."],
+    delete:["预览删除画质方案"+a+"，等我另行确认。","preview deleting "+a+". Wait for separate confirmation."]
+  })[q.action][en];
+  const lines=[intro+t("帮我推荐一套《无限暖暖》画质设置。","suggest graphics settings for Infinity Nikki."),
+    t("偏好　","Priority  ")+data.goals[q.goal][en]];
+  if(q.scene)lines.push(t("场景　","Scene  ")+data.scenes[q.scene][en]);
+  if(q.resolution)lines.push(t("分辨率　","Resolution  ")+q.resolution.replace(/\s/g,""));
+  if(q.fps)lines.push(t("目标帧率　","Target  ")+q.fps+" FPS");
+  lines.push(t("请说明先调哪一项，我会在游戏内自己设置。","Tell me what to adjust first. I will set it in the game."));
+  return lines.join("\n");
+}
 function draw(){
   document.documentElement.lang=en?"en":"zh-CN";
   document.title=t("暖暖诊所 · 离线排查向导","Nikki Doctor · Offline guide");
@@ -361,26 +692,50 @@ function draw(){
   $("reset").textContent=t("重新开始","Start over");
   $("guide").textContent=t("离线排查向导","OFFLINE GUIDE");
   $("steps").replaceChildren();
-  stepNames.forEach((pair,i)=>{
-    const item=make("li");const done=i<step&&!state.stop;
-    if(i===step)item.setAttribute("aria-current","step");
+  const landing=route==="home", quick=route!=="diagnosis"&&!landing;
+  $("app").classList.toggle("home",landing);
+  $("intro").hidden=!landing;
+  const names=landing?[]:quick?[routes[route][0],stepNames[4]]:stepNames;
+  const pos=quick&&step===4?1:step;
+  names.forEach((pair,i)=>{
+    const item=make("li");const done=i<pos&&!state.stop;
+    if(i===pos)item.setAttribute("aria-current","step");
     if(done)item.className="done";
     item.append(make("span",done?"✓":String(i+1)),document.createTextNode(pair[en]));
     $("steps").append(item);
   });
-  $("progressText").textContent=state.stop?t("系统异常","System alert"):("0"+(step+1)+" / 05   ·   "+stepNames[step][en]);
+  $("progressText").textContent=state.stop?t("系统异常","System alert"):(landing?"":"0"+(pos+1)+" / 0"+names.length+"   ·   "+names[pos][en]);
   $("title").textContent=state.stop?t("请先保存工作，暂停复测","Save work and pause tests"):titles[step][en];
   $("hint").textContent=state.stop?t("不要为收集记录再次启动游戏或运行压力测试。请联系设备技术支持。","Avoid reopening the game or stress testing. Contact device support."):hints[step][en];
   $("privacy").textContent=t("离线使用，答案只保留在当前页面","Offline. Your answers stay on this page.");
   $("version").textContent=t("玩家社区工具","Community tool")+" · v"+data.version;
   $("back").textContent=t("上一步","Back");
-  $("back").hidden=step===0;
+  $("back").hidden=landing;
+  if(step===0)$("back").textContent=t("返回首页","Home");
   $("skip").textContent=t("跳过","Skip");
   $("skip").hidden=step===0||step===4;
   $("next").textContent=step===4?t("复制描述","Copy note"):step===3?t("生成描述","Review note"):t("下一步","Next");
   feedback("");
   const area=$("content");
   area.replaceChildren();area.classList.remove("enter");void area.offsetWidth;area.classList.add("enter");
+  if(landing)return home(area);
+  if(quick && step===0){
+    $("title").textContent=routes[route][0][en];
+    $("next").textContent=t("预览描述","Review note");
+    if(route==="cache"){
+      $("hint").textContent=t("先确认你想查看的内容，向导不会操作任何文件。","Choose what to review. The guide never accesses your files.");
+      choices("cacheTask",cacheActions,null,state.cache,v=>state.cache=v);
+      area.append(make("p",t("清理前会先备份。清理或恢复需在对话中分两次确认，报告或复制的文字均不会直接操作电脑。",
+        "A backup precedes cleanup. Cleanup and restore require two separate confirmations in chat. Copied text cannot run an operation."),"route-help"));
+    }else if(route==="quality"){
+      $("hint").textContent=t("可获取新建议，也可以在对话中调出已保存的方案。","Request new suggestions or bring up your saved profiles in chat.");
+      qualityFields(area);
+    }else{
+      $("hint").textContent=t("告诉助手这次尝试后发生了什么。","Tell the assistant what happened after your last change.");
+      retest=NikkiRetest.mount(area,en,state.test);
+    }
+    return;
+  }
   if(step===0){
     const opts=Object.fromEntries(Object.keys(icons).map(k=>[k,data.issues[k].name]));
     choices("symptom",opts,null,state.symptom,value=>{
@@ -414,7 +769,11 @@ function draw(){
 function go(to){
   step=to;draw();$("title").focus({preventScroll:true});window.scrollTo(0,0);
 }
-$("back").onclick=()=>{const to=state.stop?0:step-1;state.stop=false;go(to)};
+function reset(){route="home";state=blank();retest=null;go(0)}
+$("back").onclick=()=>{
+  if(step===0)return reset();
+  const to=state.stop||route!=="diagnosis"?0:step-1;state.stop=false;go(to);
+};
 $("skip").onclick=()=>{
   if(step===1)state.scene=null;
   if(step===2)state.time="";
@@ -423,6 +782,10 @@ $("skip").onclick=()=>{
 };
 $("next").onclick=()=>{
   if(step===4)return copyNote();
+  if(route!=="diagnosis"){
+    if(route==="retest"&&!retest.valid() || route==="quality"&&!qualityValid())return;
+    return go(4);
+  }
   if(step===3&&!detailsValid())return;
   if(step===0&&!state.symptom){
     feedback(t("请选择一种现象，也可以选“暂时无法判断出错阶段”。","Choose a symptom, or select Symptom unclear."),true);
@@ -435,7 +798,7 @@ $("next").onclick=()=>{
   go(step+1);
 };
 $("lang").onclick=()=>{en=1-en;draw()};
-$("reset").onclick=()=>{state=blank();go(0)};
+$("reset").onclick=reset;
 draw();$("app").hidden=false;$("lang").hidden=false;
 </script>
 </body>

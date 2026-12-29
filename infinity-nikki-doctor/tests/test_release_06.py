@@ -50,7 +50,8 @@ class Release06Tests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.generator = samples()
-        cls.reports = dict(cls.generator.examples())
+        with patch("scripts.report_decision.datetime", cls.generator.SampleClock):
+            cls.reports = dict(cls.generator.examples())
 
     def test_both_views_describe_current_operations(self):
         self.assertGreaterEqual(len(self.reports), 38)
@@ -58,6 +59,16 @@ class Release06Tests(unittest.TestCase):
             with self.subTest(case=name):
                 page = render_html_report(data)
                 text = Text(page).value
+                if name == "quality-profiles":
+                    self.assertEqual(data["schema_version"], "quality_comparison.v1")
+                    self.assertNotIn("repair_plan", data)
+                    for tag in ('id="player"', 'id="professional"', 'class="version-table"'):
+                        self.assertIn(tag, page)
+                    for tag in ('id="agent-plan"', 'id="manual-plan"', 'class="copy-phrase"', 'id="retest-editor"'):
+                        self.assertNotIn(tag, page)
+                    self.assertIn("周末拍照", text)
+                    self.assertIn("日常跑图", text)
+                    continue
                 for tag in ('id="player"', 'id="professional"', 'id="agent-plan"', 'id="manual-plan"'):
                     self.assertIn(tag, page)
                 for stale in ("预览着色器缓存清理范围", "开始执行 Agent", "Start Agent actions",

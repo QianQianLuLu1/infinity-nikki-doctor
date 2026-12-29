@@ -216,7 +216,7 @@ class TestCleanSafetySandbox(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(manifest["schema_version"], "m1.manifest.v1")
         self.assertEqual(manifest["status"], "verified")
-        self.assertEqual(manifest["skill_version"], "0.10.0")
+        self.assertEqual(manifest["skill_version"], "0.11.0")
         self.assertEqual(manifest["total_files"], 4)
         self.assertEqual(manifest["total_bytes"], 50 + 100 + 1 + 70)
         non_empty_rels = {t["target_rel_posix"] for t in manifest["targets"] if t["files"]}
@@ -652,17 +652,26 @@ class TestCleanSafetySandbox(unittest.TestCase):
     def test_18_cleaner_static_boundaries_ast(self):
         scripts_dir = SKILL_ROOT / "scripts"
         unlink_callers = []
+        profile_removals = []
         rmdir_callers = []
         for py in sorted(scripts_dir.rglob("*.py")):
             rel = py.relative_to(scripts_dir).as_posix()
             tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
+            if rel == "quality_profiles.py":
+                mutate = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_mutate")
+                mutations = set(ast.walk(mutate))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                     if node.func.attr == "unlink":
-                        unlink_callers.append(rel)
+                        if rel == "quality_profiles.py":
+                            self.assertIn(node, mutations)
+                            profile_removals.append(ast.unparse(node))
+                        else:
+                            unlink_callers.append(rel)
                     if node.func.attr == "rmdir":
                         rmdir_callers.append(rel)
         self.assertTrue(unlink_callers and set(unlink_callers) == {"clean_cleaner.py"})
+        self.assertCountEqual(profile_removals, ["file.unlink()", "dest.unlink()"])
         self.assertTrue(rmdir_callers and set(rmdir_callers) == {"clean_cleaner.py"})
 
         cleaner_src = (scripts_dir / "clean_cleaner.py").read_text(encoding="utf-8")

@@ -21,6 +21,7 @@
     },
     {
       "issue_id": "official_1_0_wishing_orb_crash",
+      "trigger": "whimstar",
       "game_version": "1.0",
       "title": "部分设备获取奇想星后闪退",
       "status": "fixed_in_version_notes",
@@ -34,6 +35,7 @@
     },
     {
       "issue_id": "official_1_0_blackout_rescue_crash",
+      "trigger": "blackout",
       "game_version": "1.0",
       "title": "部分设备进入【停电大抢救】关卡时闪退",
       "status": "fixed_in_version_notes",
@@ -98,6 +100,7 @@
     },
     {
       "issue_id": "official_2_5_recommend_outfit_crash",
+      "trigger": "recommend",
       "game_version": "2.5",
       "title": "搭配比拼玩法中使用【推荐搭配】有几率出现闪退",
       "status": "fixed_in_version_notes",
@@ -112,6 +115,7 @@
     },
     {
       "issue_id": "official_2_5_model_display_anomaly",
+      "trigger": "camera_model",
       "game_version": "2.5",
       "title": "【定格瞬间】/【大喵相机】部分动作导致暖暖模型表现异常",
       "status": "fixed_in_version_notes",

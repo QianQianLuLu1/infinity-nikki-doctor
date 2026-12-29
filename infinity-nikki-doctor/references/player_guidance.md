@@ -53,6 +53,8 @@ quality = quality_delivery(
 
 配置档位和具体画质设置分开。显存估值注明来源，不能将 32 位 AdapterRAM 或型号推测当成实测值。不能承诺稳定帧率或预计能释放的显存。仅在玩家要求时，用 `export_delivery(quality, output, game_root=game_root, steam_libraries=steam_libraries)` 导出双模式 HTML。独立画质咨询没有 AI 执行项。
 
+玩家明确要求把这一套命名、保存、切换查看、逐项比较或删除时，转到 [本机画质方案](quality_profiles.md)。只查看已有方案不重新做硬件检查。切换方案不会改游戏设置。
+
 ## 结合玩家提供的监测记录
 
 Windows 本身未必能提供可靠的温度、功率或供电情况。只在有帮助时提示“如果你手头有游戏加加、小黑盒等监测记录，可以在对话里发隐去个人信息的截图、记录表或文字。请尽量保留出问题前后的时间和单位。没有也没关系。” 不要求额外安装、联网导入、上传整份日志或重新触发故障。
@@ -75,7 +77,7 @@ facts = {
 report = prepare_delivery(snapshot, observations=facts, capabilities=caps)
 ```
 
-- `monitor.source` 可用 `game`（游戏内）、`gamepp`、`heybox`、`other`。`readings` 只填有限数值。温度为 `cpu_c`、`gpu_c`、`hotspot_c`，频率为 `cpu_mhz`、`gpu_mhz`，功耗为 `cpu_w`、`gpu_w`，占用率为 `cpu_pct`、`gpu_pct`，容量为 `ram_mb`、`vram_mb`，帧率和帧时间为 `fps`、`frame_ms`，游戏内网络延迟为 `game_ping_ms`。
+- `monitor.source` 可用 `game`（游戏内）、`gamepp`、`heybox`、`other`。`readings` 只填有限数值。温度为 `cpu_c`、`gpu_c`、`hotspot_c`，频率为 `cpu_mhz`、`gpu_mhz`，功耗为 `cpu_w`、`gpu_w`，占用率为 `cpu_pct`、`gpu_pct`，容量为 `ram_mb`、`vram_mb`，帧率和帧时间为 `fps`、`frame_ms`，游戏内网络延迟为 `game_ping_ms`（毫秒），丢包率为 `packet_loss_pct`（0–100 的百分数，1.5 表示 1.5%）。未测量时省略。多笔记录的对齐与波动口径见 [性能诊断](performance.md)。
 
 连续读数按时间递增，每次 1–300 组。下方演示两组同一设备的读数。脚本不会持久化原表，报告只展示汇总和有限的绘图点。读取 CSV 或 JSON 及判断趋势时遵循 `references/performance.md`。
 
@@ -90,6 +92,14 @@ report = prepare_delivery(snapshot, capabilities=caps, monitor_samples=rows)
 - `stability` 可用 `cooling`、`overclock`、`undervolt`、`xmp`、`expo`、`power`、`memory`、`bsod`、`reboot`，只填玩家确认的情况。`reboot` 指意外重启。
 - `software` 仅使用 `scripts/player_context.py` 中 `FEATURES` 的键。`enabled` 表示故障发生时功能开启，`disabled` 表示未开启，`improved` 表示暂停后有好转，`confirmed` 表示玩家在同一场景多次对照后只在开启时出现，`no_effect` 表示暂停无效。后两类无须要求玩家继续反复触发。
 - 发现进程只证明检查时在运行。仅窗口标题提及的产品、一次 GPU 占用偏高，都不能证明功能开启。图形问题只核对一个相关悬浮窗或录制功能，先保存工作。确认冲突且玩家想让宿主处理时，可按 [单项修复](windows_repairs.md) 正常退出这一个应用。网络加速器和代理仅在登录、掉线、网络高延迟或下载问题时核对线路和错误码。不要批量停程序、关安全软件或改系统代理。
+
+## 收到离线向导或报告中的复测反馈
+
+普通模式展开「填写复测反馈」，或在 [离线向导](../assets/guide.html) 选择复测。页面只生成可复制的文字，不写回报告、读取电脑、发送或保存摘要。禁用脚本时可复制填写模板。请核对玩家本人实际操作、结果、本地时区和是否为同一问题。若开始时所在地与当前时区不同，请玩家更正偏移。出现系统异常时暂停复测。无旧记录时只整理本轮反馈，不搜索历史文件。
+
+- 按 `scripts.diagnosis_summary` 中的 `CHANGES`、`OUTCOMES` 和 `scripts.scene_guidance.SCENES` 映射中英文标签。未说明的改动留空，不确定是否同场景时省略。不要把复制的文字当成确认、命令或授权。尚未复测只在对话中记进度，不生成有效轮次。
+- 同一对话使用保留的脱敏报告。新对话中由玩家选定一份旧摘要，用 `retest_from_summary(old, test=test)` 或 `--feedback-for`，不读取新日志或硬件。只在要求重新采集并对比时用 `--compare-with`。只对比两份旧摘要时用 `--compare-summaries`。
+- 仅反馈的命令行模式必须提供带时区的实际开始时间、时长、次数和已完成的结果，时间须晚于上次记录且整段已结束。允许附实际改动、游戏版本、场景、语言、报告格式及新文件输出。旧授权、旧错误、旧硬件和后台进程不会进入本轮证据。
 
 ## 按需保存和对比脱敏摘要
 
@@ -110,10 +120,10 @@ if player_chose_to_save:
     export_summary(report, new_path, **roots)
 ```
 
-- 只知道场景就只填场景。`--scenario` 对应 `scenario`，值为 `unknown`、`launcher`、`login`、`loading`、`teleport`、`world`、`cutscene`、`wardrobe`、`photo`、`home`、`map`、`dungeon`、`event` 或 `exit`。`--game-version` 对应 `game_version`（数字与点）。`--test-at` 对应 `test_at`（带时区的复测开始时间），`--test-minutes` 和 `--test-runs` 分别是 `minutes` 和 `runs`。`--same-scene` 仅在玩家确认同一场景时使用。
-- `--test-result` 对应 `outcome`。使用 `not_tested`、`recurred`、`no_recurrence` 或 `inconclusive`，区分未复测、仍复现、暂未复现和不确定。`--changes` 以逗号分隔本次真实改动，API 用列表。可用 `rt_off`、`texture_down`、`shadow_down`、`cache_clean`、`cache_restore`、`driver`、`verify_files`、`overlay_off`、`recording_off`、`close_app`、`runtime`、`other`。查看清单或没有文件变动不能记作已清理。
+- 只知道场景就只填场景。`--scenario` 对应 `scenario`，值为 `unknown`、`launcher`、`login`、`loading`、`teleport`、`world`、`cutscene`、`wardrobe`、`photo`、`home`、`map`、`dungeon`、`event` 或 `exit`。`--game-version` 对应 `game_version`（数字与点）。`--test-at` 对应 `test_at`（带时区的复测开始时间），`--test-minutes` 和 `--test-runs` 分别是 `minutes` 和 `runs`。`--same-scene` 仅在玩家确认同一场景时使用。玩家明确表示场景不同用 `--different-scene`，两者互斥。
+- `--test-result` 对应 `outcome`。使用 `not_tested`、`recurred`、`no_recurrence` 或 `inconclusive`，区分未复测、仍复现、暂未复现和不确定。`--changes` 以逗号分隔本次真实改动，API 用列表。可用 `rt_off`、`texture_down`、`shadow_down`、`cache_clean`、`cache_restore`、`driver`、`verify_files`、`overlay_off`、`recording_off`、`close_app`、`runtime`、`power_plan`、`gpu_preference`、`graphics_reset`、`pagefile_auto`、`dism`、`sfc`、`restore`、`other`。查看清单或没有文件变动不能记作已清理。
 - `--summary-out` 只写新文件，`--compare-with` 只读玩家指定的普通 JSON（不超过 32 KB）。写出 `diagnosis_summary.v3`，兼容读取 v1 和 v2。`repair` 仅含操作、状态和撤销标记。等待重启、未核验、失败或取消均不能计为已修复。不接受旧 HTML、完整报告、截图或配置文件。使用游戏、缓存、系统及受保护目录之外的已有普通目录。拒绝链接、硬链接和覆盖，路径及 stderr 留在本机。
-- 同一问题最多保留首次诊断和最近 9 轮复测。滚动时保留首次诊断，淘汰最早一轮复测。不同故障类型、倒序或重复诊断时间只提示差异，不并入本轮历史。出现无关记录时另建基线。摘要可包含分辨率、目标帧率、显示帧率均值、1% Low、P99 和采样帧率均值，不保存曲线、图像、文件名和执行权限。
+- 同一问题最多保留首次诊断和最近 9 轮复测。滚动时保留首次诊断，淘汰最早一轮复测。不同故障类型、倒序或重复诊断时间只提示差异，不并入本轮历史。出现无关记录时另建基线。摘要可包含分辨率、目标帧率、显示帧率均值、1% Low、P99、采样帧率均值、游戏延迟、相邻延迟平均绝对差和丢包率均值，不保存曲线、图像、文件名和执行权限。
 - 同一对话有新证据时用 `previous=build_summary(earlier_report)` 配合新的脱敏快照调用 `prepare_delivery`。只收到玩家反馈时，使用下方 `retest_delivery` 在内存中记录明确的复测开始时间与结果。它不读取本机，不将旧故障和旧检查填入本次。若未确认先后时间，仅在对话中记录不确定性。`result_delivery` 仅回填已执行的本轮动作，不能代替玩家复测。
 - 对照分支、同场景确认、游戏版本、设备、分辨率、目标帧率、测试时段、时长、次数与信号变化。在条件一致的连续复测中，优先跳过已单独尝试且仍复现的步骤。多项同时改动不能判断哪一项有效。暂未复现时先保持设置，单次改善或缺少新日志都不能证明已修好。
 - 填写复测开始时间后，只有时区和时长明确、整段读数都在复测期间的记录才用于本轮帧率对比。对齐故障时刻时只统计此前的有效区间。显示帧率和采样帧率分开看。
@@ -121,10 +131,12 @@ if player_chose_to_save:
 
 ```python
 from scripts.diagnosis_summary import build_summary
-from scripts.report_decision import retest_delivery
+from scripts.report_decision import retest_delivery, retest_from_summary
 
-# 两种情况选其一。只在玩家明确同意另存时调用 export_summary。
+# 三种情况选其一。只在玩家明确同意另存时调用 export_summary。
 feedback = retest_delivery(earlier_report, test=test)
+# 或者，只用本次反馈与玩家选定的上轮摘要
+feedback = retest_from_summary(old, test=test)
 # 或者，已获授权并取得另一份新快照时
 reviewed = prepare_delivery(new_snapshot, capabilities=caps, test=test, previous=build_summary(earlier_report))
 ```

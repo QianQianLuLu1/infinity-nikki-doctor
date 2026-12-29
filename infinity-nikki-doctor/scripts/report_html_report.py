@@ -125,7 +125,7 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
         code = normalize_lang(lang or rep.get("lang"))
     except ValueError:
         code = DEFAULT_LANG
-    if rep.get("mode") != "summary_comparison":
+    if rep.get("mode") not in ("summary_comparison", "quality_comparison"):
         rep = ensure_decision(rep, code)
     if code == "en" and rep.get("official_verification"):
         rep["official_verification"] = _english_verification(as_dict(rep["official_verification"]))
@@ -174,7 +174,7 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
 
 
 def _professional(rep: dict, lang: str) -> str:
-    if rep.get("mode") == "summary_comparison":
+    if rep.get("mode") in ("summary_comparison", "quality_comparison"):
         return render_versions(rep["comparison"]["versions"], lang, professional=True)
     plan = rep["repair_plan"]
     if "incident_choices" in rep["analysis"]:

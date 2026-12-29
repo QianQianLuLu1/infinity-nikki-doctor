@@ -30,7 +30,7 @@ _WARNINGS = {
     "frame_type": ("记录未标明帧类型，CPU 帧间隔不代表实际显示帧。", "Unknown frame type. CPU intervals do not measure display cadence."),
     "unavailable": ("未获得有效样本，请检查系统计数器能否读取。", "No valid samples. Check counter availability."),
 }
-_ORDER = ("game_ping_ms", "fps", "frame_ms", "gpu_busy_ms", "gpu_pct", "engine_pct", "gpu_c", "hotspot_c", "gpu_mhz", "gpu_w", "vram_mb",
+_ORDER = ("game_ping_ms", "packet_loss_pct", "fps", "frame_ms", "gpu_busy_ms", "gpu_pct", "engine_pct", "gpu_c", "hotspot_c", "gpu_mhz", "gpu_w", "vram_mb",
           "cpu_pct", "cpu_c", "cpu_mhz", "cpu_w", "available_mb", "ram_mb", "pages_sec", "pagefile_pct", "disk_queue")
 
 
@@ -81,7 +81,24 @@ def monitor_sections(report, lang):
             label = english if en else zh
             desc = f"{metric['min']:g}–{metric['max']:g} {unit} · " + ("Mean " if en else "均值 ") + f"{metric['avg']:g} {unit}"
             if "delta" in metric:
-                desc += (" · Change " if en else " · 首尾变化 ") + f"{metric['delta']:+g} {unit}"
+                delta_unit = ("pp" if en else "个百分点") if key == "packet_loss_pct" else unit
+                desc += (" · Change " if en else " · 首尾变化 ") + f"{metric['delta']:+g} {delta_unit}"
+            if "peak_s" in metric:
+                desc += (" · Peak at " if en else " · 峰值位置 ") + f"{metric['peak_s']:g} s"
+            if "mean_step_ms" in metric:
+                desc += (" · Mean / max adjacent difference " if en else " · 相邻读数平均 / 最大差值 ")
+                desc += f"{metric['mean_step_ms']:g} / {metric['max_step_ms']:g} ms"
+                notes.append("Only adjacent ping samples up to 5 seconds apart are compared." if en else
+                             "延迟波动按相邻有效读数的绝对差计算，间隔超过 5 秒的两点跳过。")
+            if key == "packet_loss_pct":
+                notes.append("Loss is the mean of reported percentages. It does not give a total packet count." if en else
+                             "丢包率均值按各次报告的百分比计算，无法据此推算丢包总数。")
+                spans = metric.get("positive_spans_s") or []
+                if spans:
+                    marks = ", ".join((f"{a:g}–{b:g}" if a != b else f"{a:g}") + " s" for a, b in spans)
+                    caption = (f"Reported loss in {metric['span_count']} groups. First {len(spans)} from trace start" if en else
+                               f"共 {metric['span_count']} 组读数出现丢包，以下为从记录起点算起的前 {len(spans)} 组")
+                    notes.append(caption + " · " + marks)
             series.append((label, desc, metric["points"], unit))
         if any("delta" in x for x in trace["metrics"].values()):
             notes.append("Change compares the median in the last third with the first third." if en else
@@ -96,7 +113,7 @@ def _figure(row, duration, offset):
     if not points or not _num(duration):
         return '<figure>' + caption + '</figure>'
     low, high = min(v for _, v in points), max(v for _, v in points)
-    if unit == "FPS" or label in COUNTERS["game_ping_ms"][:2]:
+    if unit == "FPS" or label in COUNTERS["game_ping_ms"][:2] or label in COUNTERS["packet_loss_pct"][:2]:
         low = 0
 
     def x_pos(x):
@@ -183,6 +200,10 @@ def _paired_chart(pair, en):
 def render_monitoring(report, lang, *, professional=False):
     en = lang == "en"
     content = []
+    lines = report.get("analysis", {}).get("scope", {}).get("network_readings", [])
+    if lines:
+        title = "Network readings" if en else "网络读数"
+        content.append(f"<article><h3>{title}</h3>" + "".join(f"<p>{esc(line)}</p>" for line in lines) + "</article>")
     pair = report.get("analysis", {}).get("scope", {}).get("game_timing")
     if pair:
         content.append(_paired_chart(pair, en))

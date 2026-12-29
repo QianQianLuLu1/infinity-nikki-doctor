@@ -87,6 +87,8 @@ class DocsConsistencyTests(unittest.TestCase):
         index = (SAMPLES / "README.md").read_text(encoding="utf-8")
         linked = {link for link in _LINK.findall(index) if link.endswith(".html")}
         self.assertEqual({p.name for p in SAMPLES.glob("*.html")}, linked)
+        allowlist = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf8")
+        self.assertEqual(set(re.findall(r"^!/evidence/quality-review/([\w-]+\.html)$", allowlist, re.M)), linked)
 
 
 if __name__ == "__main__":

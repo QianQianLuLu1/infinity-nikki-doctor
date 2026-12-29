@@ -33,7 +33,7 @@ FORBIDDEN_OS_ATTRS = {
 FORBIDDEN_PROC_ATTRS = {"kill", "terminate", "send_signal"}
 
 # Module-specific mutator permission table (AST enforced).
-ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py", "repair_local.py"}
+ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py", "repair_local.py", "quality_profiles.py"}
 ALLOWED_UNLINK_RMDIR_MODULE = "clean_cleaner.py"
 ALLOWED_SHUTIL_CALLS_BY_MODULE = {
     "clean_backup.py": {"shutil.copyfile"},
@@ -295,11 +295,21 @@ class TestCliAndRedlines(unittest.TestCase):
                     if attr == "rename":
                         self.assertEqual(rel, "repair_local.py")
                         self.assertEqual(ast.get_source_segment(source, node), "path.rename(backup)")
-                    # Only M1 backup/restore and private recovery records can create directories.
+                    if rel == "quality_profiles.py" and attr == "replace":
+                        self.assertEqual(ast.unparse(node), "dest.replace(file)")
+                        self.assertTrue(any(isinstance(fn, ast.FunctionDef) and fn.name == "_mutate"
+                                            and node in ast.walk(fn) for fn in tree.body))
+                    # Only backup/restore, private recovery records and named profile saves create directories.
                     if attr == "mkdir" and isinstance(node.func, ast.Attribute):
                         self.assertIn(rel, ALLOWED_MKDIR_MODULES, f"{rel} 禁止调用 mkdir")
 
-                    # unlink / rmdir ONLY in clean_cleaner.py
+                    # The profile store has two unlink sites, both inside the dedicated mutation function.
+                    if rel == "quality_profiles.py" and attr == "unlink":
+                        self.assertIn(dotted, ("file.unlink", "dest.unlink"))
+                        self.assertFalse(node.args or node.keywords)
+                        self.assertTrue(any(isinstance(fn, ast.FunctionDef) and fn.name == "_mutate"
+                                            and node in ast.walk(fn) for fn in tree.body))
+                        continue
                     if attr in ("unlink", "rmdir"):
                         self.assertEqual(rel, ALLOWED_UNLINK_RMDIR_MODULE, f"{rel} 禁止调用 .{attr}()（唯一删除点为 cleaner.py）")
 
@@ -328,6 +338,9 @@ class TestCliAndRedlines(unittest.TestCase):
                             self.fail(f"{rel} 的 open mode 必须是常量字符串字面量（禁止变量动态构造写模式）")
 
                         is_write_mode = any(ch in mode_str for ch in "wax+")
+                        if rel == "quality_profiles.py":
+                            self.assertIn((dotted, mode_str), (("file.open", "rb"), ("dest.open", "xb")))
+                            continue
                         if rel == "repair_local.py":
                             self.assertEqual(mode_str, "x")
                             self.assertEqual(dotted, "path.open")

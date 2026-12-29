@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from threading import Lock
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from scripts import SKILL_VERSION
@@ -194,8 +194,9 @@ def _note(value: str) -> str:
 
 
 def _check_input(report: dict) -> None:
-    if report.get("mode") == "summary_comparison" or report.get("schema_version") == "summary_comparison.v1":
-        raise ValueError("两份摘要的对比结果仅供查看，不能作为新诊断或操作依据")
+    if (report.get("mode") in ("summary_comparison", "quality_comparison") or
+            report.get("schema_version") in ("summary_comparison.v1", "quality_comparison.v1")):
+        raise ValueError("摘要或画质方案对比仅供查看，不能作为新诊断或操作依据")
     if (report.get("redaction") or {}).get("applied") is not True:
         raise ValueError("只允许使用已脱敏的诊断结果")
 
@@ -331,10 +332,17 @@ def prioritize_retest(report, previous=None):
 def retest_delivery(report, *, test, observations=None, monitor_samples=None):
     """Summarize a later player update in this chat. Never reuse evidence or collect anything."""
     from scripts.diagnosis_summary import build_summary
-    from scripts.player_context import timestamp
-    from scripts.validate import ValidationError
+    return retest_from_summary(build_summary(report), test=test, lang=report.get("lang") or "zh-CN",
+                               observations=observations, monitor_samples=monitor_samples)
 
-    old = build_summary(report)
+
+def retest_from_summary(previous, *, test, lang="zh-CN", observations=None, monitor_samples=None):
+    """Compare feedback to a selected summary without probing or inheriting any approvals."""
+    from scripts.diagnosis_summary import validate_summary
+    from scripts.player_context import timestamp
+    from scripts.validate import ValidationError, validate_lang
+
+    old = validate_summary(previous)
     info = validated_test(**test)
     now = datetime.now(timezone.utc)
     start = timestamp(info["test_at"])
@@ -342,7 +350,9 @@ def retest_delivery(report, *, test, observations=None, monitor_samples=None):
         raise ValidationError("上次有系统异常，请暂停复测并优先检查系统稳定性")
     if not start or not timestamp(old["diagnosed_at"]) < start <= now or info["outcome"] == "not_tested":
         raise ValidationError("请核实上次诊断后实际复测的开始时间和结果")
-    en = report.get("lang") == "en"
+    if info["minutes"] and now - start < timedelta(minutes=info["minutes"]):
+        raise ValidationError("所填复测时段尚未结束，请核对开始时间和时长")
+    en = validate_lang(lang) == "en"
     data = {"schema_version": "m2.v1", "skill_version": SKILL_VERSION, "mode": "feedback",
             "redaction": {"applied": True}, "lang": "en" if en else "zh-CN",
             "generated_at_utc": now.isoformat(timespec="seconds"),

@@ -1,12 +1,23 @@
 # Nikki Doctor 暖暖诊所 · 模拟报告
 
-[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.10.0 变更](../../CHANGELOG.md)
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.11.0 变更](../../CHANGELOG.md)
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
-**53 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 28 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
+**59 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 29 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
 
-All 53 reports use simulated diagnostic data with a fixed example date of December 28, 2026. Probe durations are set to zero. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+All 59 reports use simulated diagnostic data with a fixed example date of December 29, 2026. Probe durations are set to zero. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+
+## v0.11.0 场景、丢包、画质方案和复测反馈
+
+| 样例 | 重点 |
+|---|---|
+| [两套画质方案](quality-profiles.html) | 对照「周末拍照」与「日常跑图」的分辨率、帧率和逐项画质差异。玩家在游戏内手动调整 |
+| [丢包时帧率稳定](packet-loss.html) | 读数中的丢包区间与延迟波动。故障之后的峰值单独看，不用于解释此前的问题 |
+| [丢包时也掉帧 · Packet loss and FPS](packet-loss-en.html) | Review simultaneous changes in ping, reported loss and FPS, then try the offline retest editor |
+| [传送卡加载](scene-resources.html) | 3.0 的资源管理功能提供一处核对入口，无法据此判定资源损坏 |
+| [订制工坊无响应](scene-studio.html) | 核对 2.11 公告的具体界面与触发条件。不能套用到任意版本的换装卡顿 |
+| [只按玩家反馈复测](feedback.html) | 用上次脱敏摘要接续本次反馈。展开「填写复测反馈」，预览后可复制回对话，不会自动存档 |
 
 ## v0.10.0 单项修复、报错与画质
 

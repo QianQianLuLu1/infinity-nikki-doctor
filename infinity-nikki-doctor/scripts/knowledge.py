@@ -13,6 +13,7 @@ from scripts.parse_quality_budget import gpu_model
 from scripts.parse_references import reviewed_vendor_sources, vendor_publisher
 from scripts.parse_signature_rules import EVIDENCE_OFFICIAL, get_rule
 from scripts.player_context import timestamp
+from scripts.scene_guidance import INTERACTIONS, SCENES
 from scripts.triage_evidence import driver_target
 
 _ASSETS = Path(__file__).resolve().parents[1] / "assets"
@@ -145,9 +146,14 @@ def _valid_item(key, row):
                 and (row.get("fixed_in") is None or row["fixed_in"] in versions))
     if not _season(row["game_version"]):
         return False
+    if (row.get("scenario", "unknown") not in SCENES or row.get("trigger") and row["trigger"] not in INTERACTIONS
+            or row.get("region") not in (None, "cn", "global")):
+        return False
     if row["status"] == "maintenance":
         start, end = timestamp(row["start"]), timestamp(row["end"])
         return row["region"] in ("cn", "global") and start and end and start < end
+    if row["status"] == "guidance":
+        return "fixed_in_version" not in row and "scenario" in row
     return row["status"] == "fixed_in_version_notes" and row["fixed_in_version"] == row["game_version"]
 
 
@@ -302,8 +308,15 @@ def knowledge_for(report, summaries=()):
     for row in notes:
         if not _relevant(row, scene, branch) or not _same_game(version, row["game_version"]):
             continue
+        if row.get("region") and row["region"] != (report.get("network") or {}).get("region"):
+            continue
         if row["status"] == "maintenance" and not _in_window(row, report):
             continue
+        if row.get("trigger") and row["trigger"] not in (triage.get("interactions") or []):
+            if (not row.get("ask_trigger") or triage.get("interactions")
+                    or row["trigger"] in (triage.get("denied_interactions") or [])):
+                continue
+            row = dict(row, pending_trigger=True)
         result["versions"].append(row)
 
     if scope.get("adapter_mismatch") or scope.get("historical") or scope.get("driver_changed_since_log"):

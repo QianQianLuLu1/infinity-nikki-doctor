@@ -85,6 +85,24 @@ def knowledge_sections(report, lang):
                  "Selected tests of the same issue, version and scene only. These counts cannot predict general success rates."),
                stats or [t("暂无符合条件的单项复测。", "No qualifying single-change tests yet.")])
 
+    # A keyword hit may refer to a different season. Keep the original trace for
+    # auditing, but present each issue once and never count it as a current cause.
+    known = {row["id"] for row in data.get("versions") or []}
+    scope = (report.get("analysis") or {}).get("scope") or {}
+    history = []
+    for row in (report.get("crash_evidence") or {}).get("official_issue_matches") or []:
+        if scope.get("system_stop") or scope.get("fatal_hardware_error"):
+            break
+        if not row.get("title") or row.get("issue_id") in known:
+            continue
+        known.add(row.get("issue_id"))
+        label = (t("当时已列修复", "Listed as fixed then") if row.get("status") == "fixed_in_version_notes"
+                 else t("修复版本未确认", "Fix version unconfirmed"))
+        history.append(" · ".join(str(v) for v in (row.get("game_version"), label, row["title"], row.get("source_url")) if v))
+    if history:
+        yield (t("历史关键词参考", "Historical keyword matches"),
+               t("仅有相似描述，尚未确认版本和触发条件与本次一致。", "Similar wording only. Version and trigger are unconfirmed."), history)
+
     for key, title, note in (
         ("drivers", t("驱动厂商资料", "Driver vendor notes"),
          t("这些是厂商通用说明，尚不能确定与本次问题有关。", "These general notices do not establish the cause of this incident.")),
@@ -113,8 +131,12 @@ def knowledge_sections(report, lang):
                          "conditional": t("需核对触发条件", "Check conditions")}[row["state"]]
                 tag = row["vendor"] + " " + row["driver_version"] + " · " + label
             else:
-                tag = row["game_version"] + " · " + (t("计划维护", "Scheduled maintenance")
-                    if row["status"] == "maintenance" else t("当时已列修复", "Listed as fixed in those notes"))
+                label = {"maintenance": t("计划维护", "Scheduled maintenance"),
+                         "guidance": t("功能说明，供核对", "Feature information only"),
+                         "fixed_in_version_notes": t("当时已列修复", "Listed as fixed in those notes")}[row["status"]]
+                if row.get("pending_trigger"):
+                    label += t("，触发操作待核对", ", trigger unconfirmed")
+                tag = row["game_version"] + " · " + label
             lines.append(tag + " · " + citation(row))
         if lines:
             yield title, note, lines
@@ -122,11 +144,16 @@ def knowledge_sections(report, lang):
 
 def version_markdown(versions, lang):
     en = lang == "en"
-    yield "## Game version comparison" if en else "## 游戏版本对比"
+    profiles = versions.get("kind") == "profiles"
+    yield (("## Graphics profiles" if en else "## 画质方案对比") if profiles else
+           ("## Game version comparison" if en else "## 游戏版本对比"))
     yield ""
     yield versions["summary"]
     yield ""
-    yield "| Metric | Earlier | Later |" if en else "| 对照项目 | 较早一次 | 较晚一次 |"
+    if profiles:
+        yield "| " + " | ".join(["Setting" if en else "设置", *versions["names"]]) + " |"
+    else:
+        yield "| Metric | Earlier | Later |" if en else "| 对照项目 | 较早一次 | 较晚一次 |"
     yield "| --- | --- | --- |"
     for row in versions["rows"]:
         yield "| " + " | ".join(str(value).replace("|", "\\|") for value in row) + " |"
@@ -141,15 +168,21 @@ def render_versions(versions, lang, professional=False):
     en = lang == "en"
     heading = "Game version comparison" if en else "游戏版本对比"
     names = ("Metric", "Earlier", "Later") if en else ("对照项目", "较早一次", "较晚一次")
-    header = "".join(f'<th scope="col">{label}</th>' for label in names)
-    rows = "".join(f'<tr><th scope="row">{esc(title)}</th><td>{esc(a)}</td><td>{esc(b)}</td></tr>'
-                   for title, a, b in versions["rows"])
+    profiles = versions.get("kind") == "profiles"
+    if profiles:
+        heading = "Graphics profiles" if en else "画质方案对比"
+        names = ["Setting" if en else "设置", *versions["names"]]
+    header = "".join(f'<th scope="col">{esc(label)}</th>' for label in names)
+    rows = []
+    for title, a, b in versions["rows"]:
+        marker = ' class="profile-diff"' if profiles and a != b else ""
+        rows.append(f'<tr{marker}><th scope="row">{esc(title)}</th><td>{esc(a)}</td><td>{esc(b)}</td></tr>')
     limits = "".join(f"<li>{esc(line)}</li>" for line in versions["limitations"])
     note = (("Only the most recent round in each selected summary is shown. Missing records do not establish recovery."
-             if en else "各取所选摘要的最后一轮。没有对应记录不能证明问题已解决。") if professional else "")
+             if en else "各取所选摘要的最后一轮。没有对应记录不能证明问题已解决。") if professional and not profiles else "")
     return (f'<div class="rounds versions"><h2>{heading}</h2><p>{esc(versions["summary"])}</p>'
             + (f'<ul>{limits}</ul>' if limits else "") + (f'<p>{note}</p>' if note else "")
-            + f'<table class="version-table"><thead><tr>{header}</tr></thead><tbody>{rows}</tbody></table></div>')
+            + f'<table class="version-table"><thead><tr>{header}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
 
 
 def render_context(report, lang):

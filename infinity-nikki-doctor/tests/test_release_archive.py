@@ -102,8 +102,8 @@ class ReleaseArchiveTests(unittest.TestCase):
             "description_zh": next(line.partition(":")[2].strip() for line in source_lines
                                    if line.startswith("  display_description:")),
             "description_en": "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
-                              "Read error screenshots and tune graphics by scene. Review each Windows repair before approval. "
-                              "Offline diagnosis, website checks, sensors and shader cache controls stay separate.",
+                              "Review screenshots, compare packet loss and FPS, save scene profiles, and record retests. "
+                              "Offline by default. Review each Windows repair, website check or shader cache task before approval.",
         }
         added = {}
         preserved = []
@@ -168,6 +168,7 @@ class ReleaseArchiveTests(unittest.TestCase):
             [str(extracted / "scripts" / "clean_cache.py"), "plan", "--help"],
             [str(extracted / "scripts" / "clean_cache.py"), "verify", "--help"],
             [str(extracted / "scripts" / "matrix_run.py"), "--help"],
+            [str(extracted / "scripts" / "quality_profiles.py"), "--help"],
             ["-c", OFFLINE_CHECK, str(extracted)],
         ):
             with self.subTest(entry=args[0]):
@@ -200,6 +201,8 @@ from scripts.actions_plan import build_cache_plan
 from scripts.report_decision import cache_delivery, prepare_delivery
 from scripts.diagnosis_summary import build_summary
 from scripts.quality_advice import quality_delivery
+from scripts import quality_profiles as profiles
+from scripts.retest_ui import JS as retest_script
 from scripts.report_html_report import render_html_report
 
 # Exercise the actual parsers, analysis, redaction and renderers with synthetic data.
@@ -242,7 +245,10 @@ trial = RepairSession.requested("verify_client", facts={"verify_requested":True,
 assert trial.report["repair_plan"]["approval_prompt"] == "执行 A1"
 assert trial.report["repair_plan"]["purpose"] == "windows_repair"
 guide = (root / "assets" / "guide.html").read_text(encoding="utf-8")
-assert 'id="catalog"' in guide and 'id="app"' in guide
+assert 'id="catalog"' in guide and 'id="app"' in guide and retest_script.strip() in guide
+assert (root / "references" / "quality_profiles.md").is_file()
+assert read_popup("WSAECONNREFUSED") == ["WSA 10061"]
+assert len(_catalog("version_notes")[1]) >= 20
 for lang in ("zh-CN", "en"):
     catalog = report_i18n.load_catalog(lang)
     info = report_i18n.catalog_completeness(lang)
@@ -265,8 +271,8 @@ for lang in ("zh-CN", "en"):
     assert pending["analysis"]["incident_choices"] == []
     assert not pending["repair_plan"]["agent"] and not pending["repair_plan"]["manual"]
     metrics = Path.cwd() / f"private-ping-{lang}.csv"
-    metrics.write_text("elapsed_s,game_ping_ms,fps\n" + "".join(
-        f"{i*2},{34 if i < 4 else 129},60\n" for i in range(9)), encoding="utf-8")
+    metrics.write_text("elapsed_s,game_ping_ms,fps,packet_loss_pct\n" + "".join(
+        f"{i*2},{34 if i < 4 else 129},60,{3 if i==6 else 0}\n" for i in range(9)), encoding="utf-8")
     trial = json.loads(invoke(diag.main, "--lang", lang, "--format", "json", "--symptom", "high_latency",
                               "--monitor-file", str(metrics), "--monitor-start", "2026-12-25T11:59:44Z",
                               "--incident-at", "2026-12-25T12:00:00Z", "--game-version", "3.0"))
@@ -274,6 +280,8 @@ for lang in ("zh-CN", "en"):
     assert 'class="paired-chart"' in render_html_report(trial)
     assert "private-ping" not in str(trial)
     after = build_summary(trial)
+    assert trial["analysis"]["scope"]["game_timing"]["loss_max_pct"] == 3
+    assert after["performance"]["packet_loss_pct"] > 0 and after["performance"]["ping_step_ms"] > 0
     assert after["performance"]["sample_fps"] == 60 and after["performance"]["game_ping_ms"] > 80
     after["diagnosed_at"] = "2026-12-25T12:30:00Z"
     before = dict(after, diagnosed_at="2026-12-24T12:30:00Z", incident_at="2026-12-24T12:00:00Z",
@@ -285,6 +293,17 @@ for lang in ("zh-CN", "en"):
     result = invoke(diag.main, "--lang", lang, "--compare-summaries", *map(str, docs), "--format", "html")
     assert diag.collect_raw_cim.call_count == calls and 'class="version-table"' in result
     assert 'class="copy-summary"' not in result and 'class="copy-phrase"' not in result and "private-" not in result
+    baseline = dict(before, diagnosed_at="2020-01-01T00:00:00Z", incident_at=None)
+    docs[0].write_text(json.dumps(baseline), encoding="utf-8")
+    update = json.loads(invoke(diag.main, "--lang", lang, "--feedback-for", str(docs[0]), "--format", "json",
+                               "--test-at", "2020-01-02T12:30:00Z", "--test-result", "no_recurrence",
+                               "--test-minutes", "20", "--test-runs", "1"))
+    assert update["mode"] == "feedback" and not update["repair_plan"]["agent"]
+    assert 'id="retest-editor"' in render_html_report(update)
+    assert diag.collect_raw_cim.call_count == calls
+    scene = json.loads(invoke(diag.main, "--lang", lang, "--symptom", "loading_stall", "--scenario", "teleport",
+                              "--game-version", "3.0", "--format", "json"))
+    assert scene["knowledge"]["versions"][0]["status"] == "guidance"
     notebook = dict(report, system={"portable":{"supply":"battery","saving":True}})
     checked = prepare_delivery(notebook, capabilities={})
     assert 'class="laptop"' in render_html_report(checked)
@@ -334,6 +353,16 @@ for lang in ("zh-CN", "en"):
         assert quality["skill_version"] == report["skill_version"]
         assert not quality["repair_plan"]["agent"] and quality["quality_advice"]["settings"]
         assert catalog["html.title.quality"] in render_html_report(quality)
+    for name, goal, scene in (("Weekend", "visuals", "photo"), ("跑图", "smooth", "world")):
+        q = quality_delivery(goal, lang=lang, scenario=scene, target_fps=60)
+        assert profiles.save_profile(name, q)["status"] == "saved"
+    diff = profiles.compare_profiles("Weekend", "跑图", lang=lang)
+    assert 'class="version-table"' in render_html_report(diff) and "repair_plan" not in diff
+    for name in ("Weekend", "跑图"):
+        preview = profiles.delete_profile(name)
+        assert preview["status"] == "preview"
+        assert profiles.delete_profile(name, confirmation=preview["confirm_token"])["status"] == "deleted"
+    assert not profiles.list_profiles()["profiles"]
     cache = cache_delivery("offline-cache", lang=lang, allow_write=False)
     assert cache["skill_version"] == report["skill_version"]
     assert not cache["repair_plan"]["agent"][0]["allow_write"]

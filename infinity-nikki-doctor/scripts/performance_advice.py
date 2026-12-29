@@ -151,8 +151,6 @@ def add_monitoring(result, report, en=False):
     scope = result["scope"]
     if scope.get("system_stop") or scope.get("fatal_hardware_error"):
         return result
-    if scope.get("network") and scope["network"] != "high_latency":
-        return result
     goal = report.get("performance_goal") or {}
     character = (report.get("triage") or {}).get("performance_pattern")
     incident = timestamp(result.get("incident_at"))

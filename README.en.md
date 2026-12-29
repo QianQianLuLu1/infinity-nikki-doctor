@@ -6,19 +6,19 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS, stutter, sign-in failures, disconnections and high latency. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
-**This source tree contains v0.10.0, currently unreleased.** Use the local `infinity-nikki-doctor-0.10.0.zip` build or its marketplace variant. See a [repair result awaiting a restart](evidence/quality-review/repair-restart-en.html).
+**[Download Nikki Doctor v0.11.0 for Windows](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0.zip)** · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.11.0) · [Build from source](CONTRIBUTING.md)
 
-[Previous Windows release v0.9.0](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0.zip) · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.9.0) · [Build from source](CONTRIBUTING.md)
+You can upgrade directly from v0.9.0. Before trying a Windows repair, see how the report shows [a repair awaiting a restart](evidence/quality-review/repair-restart-en.html).
 
-[Changes in v0.10.0](CHANGELOG.md) · [53 sample reports](evidence/quality-review/README.md) · [v0.6.1 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.6.1/README.en.md)
+[Changes in v0.11.0](CHANGELOG.md) · [59 sample reports](evidence/quality-review/README.md) · [v0.9.0 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.9.0/README.en.md)
 
-**Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and copy your answers back to chat. It runs without Python, collects no device data and sends nothing.
+**Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and choose diagnosis, graphics, cache or retest. Preview your note and copy it back to chat. It runs without Python, collects no device data and sends nothing.
 
 ## Get started
 
 Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library. The assistant checks for a working interpreter first. If one is missing, it can help install Python from its official source for the current user with your approval, then recheck it. The ZIP contains no bundled Python or desktop app. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
 
-1. Use the standard local ZIP or the matching `-marketplace.zip` for platforms requiring a top-level version and bilingual display information. For the previous release, choose the v0.9.0 link above or its [marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/infinity-nikki-doctor-0.9.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one.
+1. Use the standard ZIP above for most assistants. If your platform requires a top-level version and bilingual display information, download the [v0.11.0 marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one.
 2. Import the ZIP if your assistant supports it. For manual installation, extract the entire `infinity-nikki-doctor` folder into your assistant’s Skills directory. You should see [SKILL.md](infinity-nikki-doctor/SKILL.md), `scripts`, `assets`, and `references` directly inside that folder.
 3. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
 
@@ -29,11 +29,11 @@ Nikki Doctor matches game logs to Windows events around that time. The initial c
 <details>
 <summary>Check Python and verify the download</summary>
 
-For the new local build use `SHA256SUMS-0.10.0.txt` and the matching archive name. This example uses the previous release. Save [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.9.0/SHA256SUMS.txt) alongside the downloaded ZIP and run these commands in PowerShell from that folder. For the marketplace package, use `infinity-nikki-doctor-0.9.0-marketplace.zip` in the second command. Before installing, check that the hash matches the entry for that filename. Letter case does not matter.
+Save [SHA256SUMS.txt](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/SHA256SUMS.txt) alongside the downloaded ZIP and run these commands in PowerShell from that folder. For the marketplace package, use `infinity-nikki-doctor-0.11.0-marketplace.zip` in the second command. Before installing, check that the hash matches the entry for that filename. Letter case does not matter.
 
 ```powershell
 Get-Content -LiteralPath '.\SHA256SUMS.txt'
-(Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.9.0.zip' -Algorithm SHA256).Hash
+(Get-FileHash -LiteralPath '.\infinity-nikki-doctor-0.11.0.zip' -Algorithm SHA256).Hash
 ```
 
 The assistant reuses a working interpreter automatically. To check the runtime yourself, run the following from the extracted `infinity-nikki-doctor` folder. If Python is missing, approve per-user setup and recheck it, or continue in chat.
@@ -53,6 +53,9 @@ Omit `-Player` to see JSON. Keep the interpreter path private. Use local scripts
 | Select an incident | “I crashed several times yesterday. Let me [choose the incident](evidence/quality-review/incidents.html).” |
 | Explain a screenshot | Share a redacted dialog with a vision-capable assistant. It can recognize error labels and take account of steps you already tried. A screenshot alone cannot prove a cause. |
 | Verify game files | “Please help verify the Steam copy only.” An assistant with interactive access can work through the official client after a single preview. |
+| Compare graphics profiles | “Show [Weekend photos and Daily exploration](evidence/quality-review/quality-profiles.html) side by side so I can adjust the game settings.” |
+| Check packet loss | “Compare my in-game ping, packet loss and FPS around the incident.” [View an example](evidence/quality-review/packet-loss-en.html). No new network request is needed. |
+| Check scene details | “What should I check if teleporting stalls on 3.0?” Check [resource availability](evidence/quality-review/scene-resources.html) and match the version, region and exact interaction to official notices. |
 | Diagnose lag | “Compare [in-game ping and FPS](evidence/quality-review/ping-fps-en.html) from these readings.” One screenshot alone cannot show a trend. |
 | Check a laptop | “Check the [power source, energy saver and GPU](evidence/quality-review/notebook.html). I have temperature and power readings.” Settings stay under your control. |
 | Compare versions | “Use only [these two saved summaries](evidence/quality-review/versions.html) from before and after the update.” No local probes run. |
@@ -68,9 +71,21 @@ Omit `-Player` to see JSON. Keep the interpreter path private. Use local scripts
 
 The HTML report opens in **Summary**, with the likely cause, supporting evidence, open questions, and next steps. Switch to **Technical** to see the timeline, error codes, hardware details, and log excerpts. For an offline preview, choose a file from the [sample index](evidence/quality-review/README.md) or open the [English sample](evidence/quality-review/english.html). Click **Download raw file** on GitHub, then open the HTML file in your browser. All diagnostic inputs are simulated. The step cards include visual guides, conditions, verification and recovery instructions.
 
+### Save settings for different scenes
+
+After reviewing a suggestion, ask “Save this as Weekend photos.” The assistant stores the name, date, goals, settings and limited device details in `%LOCALAPPDATA%\NikkiDoctor\QualityProfiles` only on request. Keep personal information out of names. You can list, show, compare or delete profiles. Replacing or deleting a saved profile requires a separate confirmation.
+
+Switching profiles displays the settings. Record your original values and make the adjustments yourself in **Settings → Graphics**. Ask for a current hardware check if you change your setup. [Profile commands](infinity-nikki-doctor/references/quality_profiles.md)
+
+### Send feedback in chat
+
+Open **Record a retest** in the report or use the guide. Enter what changed, the scene, local start time, duration, run count and outcome. Review the text and copy it to chat. The page never sends or saves your answers. An [update based on feedback](evidence/quality-review/feedback.html) uses your selected summary without scanning your device again.
+
 ### Read performance charts
 
 Open the [frame-time example](evidence/quality-review/frames-en.html) for displayed and application frame intervals, 1% Low, and long frames. The red marker appears when an incident aligns with the data. Readings up to 30 seconds before and after it are assessed separately. Only the earlier window informs a trial setting.
+
+[Packet loss and FPS](evidence/quality-review/packet-loss-en.html) shows how to compare readings around the incident. Ping fluctuations are measured between adjacent readings. Missing samples or high ping alone cannot tell you the packet loss rate.
 
 Windows counters measure system load. Import frame times from existing recordings. Temperatures and power can come from files or, with separate approval, an already running LibreHardwareMonitor or OpenHardwareMonitor provider. Select your own CSV or JSON, or provide redacted screenshots or text in chat. No extra monitoring software is required.
 
@@ -142,6 +157,8 @@ $testAt = Get-Date -Format o
 This example describes one 30-minute run with the overlay off. Enter the actual duration, number of runs, changes, and outcome. Use `--test-result recurred` if the game crashed again. Keep `--same-scene` only if you tested the same scene. If you’re recording an earlier test, replace `$testAt` with its actual start time including the UTC offset.
 
 ```powershell
+# Use the first command for feedback alone. Use the second only if you want fresh diagnostics.
+python -X utf8 -B .\scripts\run_diagnosis.py --lang en --feedback-for "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at $testAt --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-feedback.html"
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at $testAt --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
 ```
 
@@ -172,7 +189,7 @@ python -X utf8 -B .\scripts\clean_cache.py verify --manifest "D:\NikkiBackup\exa
 
 ### Compare two saved summaries or review ping and FPS
 
-Specify the older summary first. A readings table can use `at,game_ping_ms,fps` with a date, time and UTC offset in `at`. See the [example table and alignment rules](infinity-nikki-doctor/references/performance.md).
+Specify the older summary first. A readings table can use `at,game_ping_ms,fps` with a date, time and UTC offset in `at`. Add `packet_loss_pct` if measured. Enter percentages from 0 to 100, where 2 means 2%. See the [example table and alignment rules](infinity-nikki-doctor/references/performance.md).
 
 ```powershell
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --compare-summaries "$HOME\nikki-before.json" "$HOME\nikki-after.json" --format html --output "$HOME\nikki-versions.html"

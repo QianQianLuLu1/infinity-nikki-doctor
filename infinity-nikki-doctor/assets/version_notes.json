@@ -1,6 +1,6 @@
 {
   "schema_version": "v1",
-  "reviewed_on": "2026-12-28",
+  "reviewed_on": "2026-12-29",
   "items": [
     {
       "id": "official_1_0_raytracing_crash",
@@ -42,7 +42,9 @@
       "fixed_in_version": "2.5",
       "source_link_key": "game_2_5_update_notes",
       "zh": "搭配比拼时使用「推荐搭配」偶发闪退。需核对是否在使用该功能时发生。",
-      "en": "Occasional crashes when using Recommended Outfit during a styling contest. Check the exact interaction."
+      "en": "Occasional crashes when using Recommended Outfit during a styling contest. Check the exact interaction.",
+      "trigger": "recommend",
+      "ask_trigger": true
     },
     {
       "id": "maintenance_30",
@@ -91,6 +93,226 @@
       "end": "2026-12-15T20:00:00-07:00",
       "zh": "国际服计划于 12 月 15 日 19:00 至 20:00（UTC−7）停服维护，实际时间可能调整。",
       "en": "Global maintenance was scheduled for Dec 15, 19:00–20:00 UTC−7. The actual window may differ."
+    },
+    {
+      "id": "official_1_0_wishing_orb_crash",
+      "published_at": "2024-12-08",
+      "game_version": "1.0",
+      "branches": [
+        "crash_in_play",
+        "crash_scene"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_1_0_patch_notes",
+      "zh": "部分设备拾取奇想星后闪退。",
+      "en": "Some devices crashed after collecting a Whimstar.",
+      "trigger": "whimstar",
+      "fixed_in_version": "1.0"
+    },
+    {
+      "id": "official_1_0_blackout_rescue_crash",
+      "published_at": "2024-12-08",
+      "game_version": "1.0",
+      "branches": [
+        "crash_in_play",
+        "crash_scene"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_1_0_patch_notes",
+      "zh": "部分设备进入「停电大抢救」关卡时闪退。",
+      "en": "Some devices crashed on entering the Power Outage Rescue stage.",
+      "scenario": "dungeon",
+      "trigger": "blackout",
+      "fixed_in_version": "1.0"
+    },
+    {
+      "id": "official_2_5_model_display_anomaly",
+      "published_at": "2026-04-22",
+      "game_version": "2.5",
+      "branches": [
+        "unknown"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_2_5_update_notes",
+      "zh": "使用定格瞬间或大喵相机的部分动作时角色显示异常。此条只涉及画面。",
+      "en": "Some poses in Snapshot or Momo Camera displayed the character incorrectly. Visual issue only.",
+      "scenario": "photo",
+      "trigger": "camera_model",
+      "fixed_in_version": "2.5"
+    },
+    {
+      "id": "official_2_10_ride_catch",
+      "published_at": "2026-09-22",
+      "game_version": "2.10",
+      "branches": [
+        "unknown",
+        "app_hang"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_global_134",
+      "zh": "使用金鬃逐晓或独角誓约骑乘时切换至捕虫，可能无法脱离骑乘。核对是否仍能操作菜单。",
+      "en": "Switching to bug catching while using one of two named mounts could leave Nikki mounted. Check if the menu still responds.",
+      "scenario": "world",
+      "trigger": "ride_catch",
+      "fixed_in_version": "2.10"
+    },
+    {
+      "id": "official_2_11_home_dye",
+      "published_at": "2026-10-28",
+      "game_version": "2.11",
+      "branches": [
+        "unknown"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_global_138",
+      "zh": "部分家具染色数据异常使家园建造无法保存。仅涉及保存步骤。",
+      "en": "Some furniture dye data prevented saving a Home build. This entry covers saving only.",
+      "scenario": "home",
+      "trigger": "furniture_save",
+      "fixed_in_version": "2.11"
+    },
+    {
+      "id": "official_2_11_studio",
+      "published_at": "2026-11-11",
+      "game_version": "2.11",
+      "branches": [
+        "app_hang",
+        "unknown"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_global_140",
+      "zh": "11 月 13 日维护说明提到「订制工坊」界面卡死。需区分界面卡住和整个游戏无响应。",
+      "en": "The Nov 13 notes cover freezes inside the customization workshop. Check whether the entire game stopped responding.",
+      "scenario": "wardrobe",
+      "trigger": "customize",
+      "fixed_in_version": "2.11"
+    },
+    {
+      "id": "official_2_11_event",
+      "published_at": "2026-11-11",
+      "game_version": "2.11",
+      "branches": [
+        "unknown"
+      ],
+      "status": "fixed_in_version_notes",
+      "source_link_key": "game_global_140",
+      "zh": "活动「寻访，星间奇旅」收集赠礼候鸟时，超出交互距离可能导致结果异常。",
+      "en": "In the seasonal bird-gift event, interactions outside the allowed distance could register incorrectly.",
+      "scenario": "event",
+      "trigger": "bird_gift",
+      "fixed_in_version": "2.11"
+    },
+    {
+      "id": "resource_30_teleport",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "loading_stall",
+        "crash_scene",
+        "crash_in_play",
+        "app_hang"
+      ],
+      "status": "guidance",
+      "source_link_key": "game_global_156",
+      "zh": "PC 可先安装基础资源，再按需下载区域、功能和服装资源。可在「设置 → 资源管理」核对传送目的地相关资源的下载状态。",
+      "en": "PC players can install basic resources first. In Settings → Resource Management, check downloads relevant to the destination.",
+      "scenario": "teleport"
+    },
+    {
+      "id": "resource_30_map",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "loading_stall",
+        "crash_scene",
+        "crash_in_play",
+        "app_hang"
+      ],
+      "status": "guidance",
+      "source_link_key": "game_global_156",
+      "zh": "PC 可先安装基础资源，再按需下载区域、功能和服装资源。可在「设置 → 资源管理」核对当前地图相关资源的下载状态。",
+      "en": "PC players can install basic resources first. In Settings → Resource Management, check downloads relevant to the map.",
+      "scenario": "map"
+    },
+    {
+      "id": "resource_30_wardrobe",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "loading_stall",
+        "crash_scene",
+        "crash_in_play",
+        "app_hang"
+      ],
+      "status": "guidance",
+      "source_link_key": "game_global_156",
+      "zh": "PC 可先安装基础资源，再按需下载区域、功能和服装资源。可在「设置 → 资源管理」核对这套服装相关资源的下载状态。",
+      "en": "PC players can install basic resources first. In Settings → Resource Management, check downloads relevant to the outfit.",
+      "scenario": "wardrobe"
+    },
+    {
+      "id": "resource_30_event",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "loading_stall",
+        "crash_scene",
+        "crash_in_play",
+        "app_hang"
+      ],
+      "status": "guidance",
+      "source_link_key": "game_global_156",
+      "zh": "PC 可先安装基础资源，再按需下载区域、功能和服装资源。可在「设置 → 资源管理」核对活动所在区域相关资源的下载状态。",
+      "en": "PC players can install basic resources first. In Settings → Resource Management, check downloads relevant to the event area.",
+      "scenario": "event"
+    },
+    {
+      "id": "resource_30_home",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "loading_stall",
+        "crash_scene",
+        "crash_in_play",
+        "app_hang"
+      ],
+      "status": "guidance",
+      "source_link_key": "game_global_156",
+      "zh": "PC 可先安装基础资源，再按需下载区域、功能和服装资源。可在「设置 → 资源管理」核对家园功能相关资源的下载状态。",
+      "en": "PC players can install basic resources first. In Settings → Resource Management, check downloads relevant to the Home feature.",
+      "scenario": "home"
+    },
+    {
+      "id": "resource_30_photo",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "loading_stall",
+        "crash_scene",
+        "crash_in_play",
+        "app_hang"
+      ],
+      "status": "guidance",
+      "source_link_key": "game_global_156",
+      "zh": "PC 可先安装基础资源，再按需下载区域、功能和服装资源。可在「设置 → 资源管理」核对拍照功能相关资源的下载状态。",
+      "en": "PC players can install basic resources first. In Settings → Resource Management, check downloads relevant to the photo feature.",
+      "scenario": "photo"
+    },
+    {
+      "id": "maintenance_30_global",
+      "published_at": "2026-11-26",
+      "game_version": "3.0",
+      "branches": [
+        "login_fail",
+        "disconnect"
+      ],
+      "status": "maintenance",
+      "source_link_key": "game_global_156",
+      "zh": "国际服计划于 11 月 27 日 01:30 至 11:00（UTC+8）维护。实际开服时间需另查。",
+      "en": "Global maintenance was scheduled for Nov 27, 01:30–11:00 UTC+8. Check the actual reopening time separately.",
+      "region": "global",
+      "start": "2026-11-27T01:30:00+08:00",
+      "end": "2026-11-27T11:00:00+08:00"
     }
   ],
   "through_version": "3.0"

@@ -47,11 +47,19 @@
 | 1.0 版本说明 `game_1_0_patch_notes` | 部分 PC 开启光追后闪退，部分设备获取奇想星或进入「停电大抢救」时闪退，部分机型登录界面与服务器断开 | 1.0 说明列为已修复。新版本出现相似现象时另查本轮证据。 |
 | 1.5 官方账号历史专栏 `game_1_5_statement` | 登录初始化失败、闪退、分辨率异常，以及星海、无忧岛、无题之地等区域材质与灯光表现问题 | 第三方平台发布的历史声明，未逐项给出修复版本。不能充当本次官网全文核验。 |
 | 2.5 更新说明 `game_2_5_update_notes` | 搭配比拼使用推荐搭配时闪退、部分相机动作导致模型异常 | 2.5 说明列为已修复。模型显示异常本身不能证明游戏崩溃。 |
+| [2.10 版本记录](https://infinitynikki.infoldgames.com/zh-TW/news/134) | 金鬃逐晓或独角誓约骑乘中切换捕虫可能无法脱离骑乘 | 仅涉及该操作组合，先区分键位、角色动作和窗口无响应 |
+| [2.11 家园](https://infinitynikki.infoldgames.com/zh-TW/news/138) 与 [工坊、活动](https://infinitynikki.infoldgames.com/zh-TW/news/140) | 家具染色后家园建造无法保存、订制工坊界面卡住、收集赠礼候鸟时交互距离异常 | 分别核对保存步骤、具体界面或活动对象。不能用来解释所有建造、换装或活动问题 |
+| [3.0 资源说明](https://infinitynikki.infoldgames.com/zh-TW/news/156) | 传送、地图、家园、活动、拍照或衣柜加载时可查看「设置 → 资源管理」的相关资源状态 | `guidance` 仅提示 PC 功能，不能据此认定文件损坏或该版本有已知故障 |
+| 3.0 两轮维护 | 11 月 27 日上线及 12 月中旬计划维护 | `maintenance` 仅按对应区服和故障时间核对，见 [网络排查](network_and_cases.md) |
 | 通用帮助 `game_help_official` | 核对空间、独显和驱动 | 仅供环境排查。`official_3_0_launch_download_failure` 的记录类型为通用帮助，不能据其标识推断 3.0 存在已确认的下载缺陷。 |
+
+[版本资料](../assets/version_notes.json) 的复核日期为 2026-12-29，含 20 条按问题、场景或区服拆分的记录。按已知主次版本匹配，允许相同版本系列的点更新。没有版本或交互不符时不宣称命中。若 2.5 换装闪退尚未确认是否使用推荐搭配，只能询问触发步骤。历史关键词参考与已匹配的同一问题按标识去重，不能因此增加诊断把握或触发修复。
 
 有光追相关报错时可核对当前版本、游戏内开关和复现条件。工具可在配置检查中读取明文 `PSOVersion.ini` 的 `PreCompiledPSOVersion`，不修改该值、文件属性或私有缓存。详见[后台程序与缓存边界](community_signals.md)。
 
 ## 4. DXGI、NTSTATUS 与运行库
+
+内置 34 个报错标签，包括带来源名称的 [Win32](https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-)、[Windows Sockets](https://learn.microsoft.com/en-us/windows/win32/winsock/windows-sockets-error-codes-2) 与 [WinHTTP](https://learn.microsoft.com/en-us/windows/win32/winhttp/error-messages)。例如 `Win32 23`、`WSA 10061`、`WinHTTP 12030` 分别表示数据校验、连接被拒绝及连接错误。不要把孤立数字当成已核实的系统错误，或把系统码写成游戏专属错误码。只有明确来源和原文后才使用 `--error-code`。
 
 错误码来源包括 `ms_dxgi_error_doc`、`ms_com_dxgi_error_zh`、`ms_ntstatus_erref_doc` 和 `ms_c000007b_diag_blog`。
 

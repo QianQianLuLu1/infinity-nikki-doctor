@@ -33,7 +33,7 @@ def channels(trace):
     displayed = not fps and "display" in trace.intervals
     if displayed:
         fps = _display_fps(trace.intervals["display"])
-    return trace.origin, trace.series.get("game_ping_ms"), fps, displayed
+    return trace.origin, trace.series.get("game_ping_ms"), fps, displayed, trace.series.get("packet_loss_pct")
 
 
 def _nearest(times, value, *, tie_later=False):
@@ -90,8 +90,9 @@ def pair_channels(streams, incident_at=None):
     fps = both or [row for row in streams if row[2]]
     if len(ping) != 1 or len(fps) != 1:
         return None
-    start, delay, _, _ = ping[0]
-    origin, _, rate, displayed = fps[0]
+    start, delay, _, _ = ping[0][:4]
+    origin, _, rate, displayed = fps[0][:4]
+    loss = ping[0][4] if len(ping[0]) > 4 else None
     if not both and (not start or not origin):
         return None
     shift = (origin - start).total_seconds() if not both else 0
@@ -124,15 +125,74 @@ def pair_channels(streams, incident_at=None):
     ping_up = end_p - p >= max(30, p * .5)
     fps_down = f - end_f >= max(5, f * .1)
     pattern = ("both" if fps_down else "network") if ping_up else ("performance" if fps_down else "stable")
+    if loss:
+        # Only attach loss from the ping source at the exact paired times.
+        # A dropout in another trace may involve an entirely different route.
+        samples = dict(zip(*loss))
+        matched = [samples[r[0]] for r in focus if r[0] in samples]
+        if matched:
+            result.update(loss_max_pct=round(max(matched), 3), loss_count=len(matched))
+            if max(matched) > 0:
+                pattern = "both" if fps_down else "network"
     result.update(pattern=pattern, ping=[round(p, 1), round(end_p, 1)], fps=[round(f, 1), round(end_f, 1)])
     return result
+
+
+def _network_stats(result, report, en):
+    """Only a player-supplied percentage measures loss. A gap is never evidence of loss."""
+    traces = report.get("monitoring") or []
+    single = ((report.get("observations") or {}).get("monitor") or {}).get("readings") or {}
+    incident = timestamp(result.get("incident_at"))
+    offsets = result["scope"].get("trace_offsets") or []
+    measured_loss = "packet_loss_pct" in single
+    has_ping = "game_ping_ms" in single
+    lines = []
+    for idx, trace in enumerate(traces):
+        full = trace.get("metrics", {})
+        if not {"packet_loss_pct", "game_ping_ms"}.intersection(full):
+            continue
+        has_ping |= "game_ping_ms" in full
+        measured_loss |= "packet_loss_pct" in full
+        label = (f"Trace {idx+1}" if en else f"记录 {idx+1}")
+        if incident:
+            window = trace.get("window") or {}
+            offset = offsets[idx] if idx < len(offsets) else None
+            segment = window.get("before", {}).get("metrics", {})
+            if offset is None or timestamp(window.get("at_utc")) != incident:
+                segment = {}
+            metrics = {k: m for k, m in segment.items() if "last_s" in m and 0 <= offset - m["last_s"] <= 5}
+            label += " · Up to 30 s through the incident" if en else " · 故障前 30 秒内，含当时"
+            if "packet_loss_pct" in full and "packet_loss_pct" not in metrics:
+                lines.append(label + (" · No aligned loss readings." if en else " · 没有可对应的丢包率读数。"))
+        else:
+            metrics = full
+            label += " · Full trace" if en else " · 整段记录"
+        parts = []
+        ping, loss = metrics.get("game_ping_ms"), metrics.get("packet_loss_pct")
+        if ping:
+            parts.append(("Ping mean / peak " if en else "延迟均值 / 峰值 ") + f"{ping['avg']:g} / {ping['max']:g} ms")
+            if "mean_step_ms" in ping:
+                parts.append(("Mean absolute step " if en else "相邻平均差值 ") + f"{ping['mean_step_ms']:g} ms")
+            else:
+                parts.append("Insufficient adjacent readings" if en else "相邻读数不足，无法评估波动")
+        if loss:
+            parts.append(("Reported loss mean / peak " if en else "丢包率均值 / 峰值 ") + f"{loss['avg']:g}% / {loss['max']:g}%")
+        if parts:
+            lines.append(" · ".join([label, *parts]))
+    result["basis"].extend(lines)
+    if not measured_loss and (has_ping or result["scope"].get("network")):
+        result["limitations"].append("Packet loss unmeasured. Ping cannot establish packet loss." if en else
+                                     "丢包率未测量，无法从延迟推算。")
+    if lines:
+        result["scope"]["network_readings"] = lines
 
 
 def add_timing(result, report, en):
     scope = result["scope"]
     if scope.get("system_stop") or scope.get("fatal_hardware_error") or not (
-            scope.get("performance") or scope.get("network") == "high_latency"):
+            scope.get("performance") or scope.get("network")):
         return result
+    _network_stats(result, report, en)
     traces = report.get("monitoring") or []
     if not any("game_ping_ms" in t.get("metrics", {}) for t in traces):
         return result
@@ -157,6 +217,12 @@ def add_timing(result, report, en):
         "stable": ("首尾未见明显延迟升高或掉帧，继续核对长帧和资源加载。", "No clear ping rise or FPS drop between segments. Check long frames and loading."),
     }
     observation = messages[pattern][int(en)]
+    if pair.get("loss_max_pct", 0) > 0:
+        observation = (("Loss was reported alongside an FPS drop. Review both the connection and device load." if en else
+                        "同一时段有丢包记录且帧率下降，分别核对网络和设备负载。") if pattern == "both" else
+                       ("Loss was reported without a clear FPS drop. Check the connection first." if en else
+                        "同步读数中出现丢包，帧率未明显下降。先核对网络波动。"))
+        trend += (" · Peak reported loss " if en else " · 同步丢包率峰值 ") + f"{pair['loss_max_pct']:g}%"
     if pattern != "stable" and result.get("status") == "insufficient":
         result["status"] = "observed"
     period = (("Up to 30 s through the incident" if en else "故障前 30 秒内，含当时") if pair.get("incident_at")
@@ -166,7 +232,9 @@ def add_timing(result, report, en):
     result["basis"].insert(0, note)
     result["limitations"].append("These paired readings do not identify the cause or a server outage." if en else
                                  "同期变化只能提供排查方向，不能确定故障原因或区服状态。")
-    if scope.get("network") or scope.get("performance_step") in (None, "observe", "shadow_down"):
+    if scope.get("network") in ("login_fail", "disconnect"):
+        result["factors"].insert(0, observation)
+    elif scope.get("network") or scope.get("performance_step") in (None, "observe", "shadow_down"):
         result["cause"] = observation
         result["direction"] = {
             "network": ("核对同一时段其他应用的网络表现，以及游戏是否出现回弹或延迟响应。",

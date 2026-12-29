@@ -1,6 +1,18 @@
 # Nikki Doctor · 暖暖诊所更新日志
 
-## v0.10.0 · 未发布
+## [v0.11.0](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.11.0) · 正式发布
+
+[通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0.zip) · [平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0-marketplace.zip) · [SHA-256 校验清单](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/SHA256SUMS.txt)
+
+从 v0.9.0 可直接升级到本版。下方 v0.10.0 的 Windows 单项修复、恢复记录和复测改进也包含在本次发布中。
+
+- **离线向导**　[四个入口](infinity-nikki-doctor/assets/guide.html)分别用于故障排查、画质、着色器缓存和复测。中英文可切换，支持返回修改、预览和复制，禁用脚本时可手填。页面不采集设备或上传信息。
+- **画质方案**　可以在本机按场景命名、保存、查看和[比较两套建议](evidence/quality-review/quality-profiles.html)。覆盖或删除前单独确认。玩家在游戏内手动调整，方案管理不写游戏配置。
+- **网络读数**　优先分析玩家提供的延迟、帧率和[丢包率](evidence/quality-review/packet-loss.html)。分别说明相邻延迟差值、非零丢包读数组、故障前后与同步帧率变化。没有数据时保留未知。未增加联网探测，限时监测仍为 2–600 秒。
+- **场景和报错**　按版本、区服、场景、交互及适用时段核对 20 条版本资料。区分历史修复、维护和功能说明，去除重复提示。补充 11 个 Windows 报错标签，共 34 个，附微软来源。
+- **复测**　诊断报告与向导共用[反馈表](evidence/quality-review/feedback.html)。用 `--feedback-for` 对比本次反馈和指定旧摘要，不重新采集。继续读取 v1 至 v3，按需另存 v3，最多保留首次和最近 9 轮。新增 6 份示例，共 [59 份模拟报告](evidence/quality-review/README.md)。
+
+## v0.10.0 · 随 v0.11.0 发布
 
 - **按项修复**　Windows 诊断默认只读。新增 6 个固定脚本动作，覆盖临时电源计划、游戏显卡偏好、明文画面设置备份重置、系统管理页面文件、DISM 和 SFC。另有 4 个宿主协助流程，覆盖官方客户端校验、微软 VC++、官方驱动及正常退出已确认冲突的应用。详见 [单项修复](infinity-nikki-doctor/references/windows_repairs.md)。
 - **确认与恢复**　每张修复卡只确认一次，不接受批量授权。可恢复的设置先写本机恢复记录，执行前后核对状态。区分已核验、已恢复、待重启、未执行、取消、失败和结果未知。缓存写入保留两次确认。UAC、安装器关键确认、登录与重启由玩家决定。

@@ -94,3 +94,9 @@ htmlcov/
 !/evidence/quality-review/repair-gpu.html
 !/evidence/quality-review/repair-restored.html
 !/evidence/quality-review/repair-restart-en.html
+!/evidence/quality-review/feedback.html
+!/evidence/quality-review/packet-loss-en.html
+!/evidence/quality-review/packet-loss.html
+!/evidence/quality-review/quality-profiles.html
+!/evidence/quality-review/scene-resources.html
+!/evidence/quality-review/scene-studio.html

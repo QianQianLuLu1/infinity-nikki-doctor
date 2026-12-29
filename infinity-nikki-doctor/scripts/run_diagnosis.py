@@ -111,6 +111,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="只读参考玩家点选的脱敏摘要，可重复指定至多 8 份，与连续复测分开")
     parser.add_argument("--summary-out", help="仅本次另存脱敏摘要，指定新的 .json 文件，不覆盖")
     parser.add_argument("--compare-with", help="只对比你指定的一份脱敏 JSON 摘要")
+    parser.add_argument("--feedback-for", metavar="FILE",
+                        help="仅把本次复测反馈与指定的脱敏摘要对比，不读取设备或日志")
     parser.add_argument("--compare-summaries", nargs=2, metavar=("OLD", "NEW"),
                         help="仅对比指定的两份脱敏摘要，按先后顺序传入，不读取设备或游戏日志")
     parser.add_argument("--scenario", default=None, help="场景，如 home、map、event、dungeon、teleport、photo、wardrobe")
@@ -129,7 +131,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--test-minutes", type=int, help="实际复测分钟数")
     parser.add_argument("--test-runs", type=int, help="实际复测次数")
     parser.add_argument("--test-result", choices=("recurred", "no_recurrence", "inconclusive", "not_tested"))
-    parser.add_argument("--same-scene", action="store_true", help="玩家已确认和上次测试场景相同")
+    scene_match = parser.add_mutually_exclusive_group()
+    scene_match.add_argument("--same-scene", action="store_true", help="玩家已确认和上次测试场景相同")
+    scene_match.add_argument("--different-scene", action="store_true", help="玩家已确认和上次测试场景不同")
     parser.add_argument("--changes", help="实际改动，多个用逗号隔开，如 rt_off,texture_down")
     parser.add_argument("--quality-goal", help="画质偏好 visuals、smooth、balanced 或 stable（稳定性优先），可配合 --scenario")
     parser.add_argument("--resolution", help="画质或性能诊断的分辨率，如 2560x1440")
@@ -318,9 +322,21 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     raw_test = {k: v for k, v in raw_test.items() if v is not None}
     if getattr(args, "same_scene", False):
         raw_test["same_scene"] = True
+    elif getattr(args, "different_scene", False):
+        raw_test["same_scene"] = False
     if "changes" in raw_test:
         raw_test["changes"] = raw_test["changes"].split(",")
     test = test_info(**raw_test) if raw_test else None
+    if getattr(args, "feedback_for", None) is not None:
+        from scripts.report_decision import retest_from_summary
+        allowed = {"feedback_for", "scenario", "game_version", "test_at", "test_minutes", "test_runs",
+                   "test_result", "changes", "same_scene", "different_scene", "format", "lang", "output", "summary_out"}
+        defaults = vars(build_parser().parse_args([]))
+        if any(k not in allowed and v != defaults.get(k) for k, v in vars(args).items()):
+            raise ValidationError("仅反馈复测时只接受复测信息和另存新文件，不能同时采集、操作或导入其他资料")
+        if not test or not test["minutes"] or not test["runs"]:
+            raise ValidationError("请填写实际复测时间、分钟数、次数和结果")
+        return retest_from_summary(load_summary(args.feedback_for), test=test, lang=validate_lang(args.lang))
     stability = getattr(args, "stability", None)
     flags = [] if stability is None else stability.split(",")
     if flags and (not set(flags) <= STABILITY or len(flags) != len(set(flags)) or goal or args.no_redact):

@@ -25,9 +25,9 @@ try {
 }
 ```
 
-如果改动会影响报告，请先用下列命令重新生成[模拟样例](evidence/quality-review/README.md)，再运行单元测试。第二条命令用于可选的离线浏览器检查，需要提前安装 Python Playwright、Chromium 和 Firefox。
+如果改动会影响报告，请先用下列命令重新生成[模拟样例](evidence/quality-review/README.md)，再运行单元测试。第三条命令用于可选的离线浏览器检查，需要提前安装 Python Playwright、Chromium 和 Firefox。
 
-For report changes, regenerate the [simulated examples](evidence/quality-review/README.md) before running the tests above. The second command runs optional offline browser checks and requires Python Playwright with Chromium and Firefox installed.
+For report changes, regenerate the [simulated examples](evidence/quality-review/README.md) before running the tests above. The third command runs optional offline browser checks and requires Python Playwright with Chromium and Firefox installed.
 
 ```powershell
 python -X utf8 -B tools\render_guide.py
@@ -35,9 +35,9 @@ python -X utf8 -B tools\render_samples.py
 python -X utf8 -B tools\check_reports.py
 ```
 
-修改场景或分诊问题时，同步更新 `tools/render_guide.py` 中的英文选项并生成离线向导。向导内嵌题库，不依赖网络或 Python 运行时。
+修改场景或分诊问题时，同步更新 `tools/render_guide.py` 中的英文选项并生成离线向导。向导内嵌题库，不依赖网络或 Python 运行时。复测表单的样式和脚本在 `scripts/retest_ui.py` 维护，运行生成器同步向导与报告。
 
-When changing scenes or questions, update the English options in `tools/render_guide.py` and regenerate the self-contained guide.
+When changing scenes or questions, update the English options in `tools/render_guide.py` and regenerate the self-contained guide. The guide and report share the editor in `scripts/retest_ui.py`.
 
 浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
 
@@ -66,8 +66,8 @@ Review each original vendor or game notice. Record its link, publication and rev
 | P1 | 游戏专属故障资料，补充官方错误码、已知问题及版本与场景条件。Expand the catalog of official errors and issues by release and scene. |
 | P1 | 修复能力，增加可授权、可验证和可恢复的处理操作。Add reversible repairs with approval and verification. |
 | P1 | 硬件稳定性，结合 CPU、显卡、内存、温度、频率及系统异常记录分析。Correlate CPU, GPU and memory readings with temperatures, clock speeds and system errors. |
-| P2 | 长时间监测，分析内存持续增长、运行一段时间后闪退和性能衰减。Track memory growth, crashes and slowdowns in longer sessions. |
-| P2 | 网络诊断，补充登录错误码、区服维护、连接异常和网络波动分析。Extend checks for login errors, regional maintenance, disconnects and network fluctuations. |
+| 后续规划 · Later | Windows 独立应用暂缓，本版只维护 Skill。A standalone Windows app is deferred. This version ships as a Skill only. |
+| P2 | 跟进新版本的区服维护与登录错误，继续完善玩家已有记录的离线对照。Maintain regional notices and improve offline comparisons of player-provided readings. |
 | P2 | 新手体验，简化报告、操作步骤和术语。Simplify reports, instructions and terminology for new players. |
 
 ## 构建安装包 · Build the Skill
@@ -116,7 +116,10 @@ Import the build into a local Skill host such as Qoder. Start a new chat for eac
 | 2560×1440、60 FPS，兼顾画面与流畅 · Balanced graphics | 给出设置建议，不采集故障日志或修改配置。Suggest settings without scanning crash logs or changing files. |
 | 国际服掉线 · Disconnection | 默认仅核对已有事件。模拟返回成功或超时，检查未授权、批量批准、区域变化及重复调用不能发起连接。Use mocks only. Verify region, consent and one-time dispatch. |
 | 本机传感器 · Sensors | 测试无数据、多个显卡、输入单位和时间对齐。已批准的来源不可切换。Use simulated sensor responses and check omitted values. |
-| 个人记录与复测 · Personal history | 只读指定的脱敏摘要，区分过去记录和本次复测。Verify that selected summaries cannot authorize a fix or enter the exported retest history. |
+| 个人记录与复测 · Personal history | 区分个人参考与连续复测。Verify that case references never grant approval or enter retest history. Only the chosen baseline continues a retest. |
+| 离线反馈 · Feedback | 仅用选定摘要和本次反馈对比。Verify that `--feedback-for` runs without probes or inherited approvals. |
+| 本机方案 · Profiles | 使用临时模拟目录测试保存、同名预览、错误确认、逐项对比和删除。Keep the game configuration and actual profile folder untouched. |
+| 延迟与丢包 · Packet loss | 区分零、未测量、时钟不符与故障后读数。Check loss and FPS from synthetic input without network access. |
 | 证据不足 · Missing evidence | 仅有缓存非空和后台程序运行时，说明还缺什么，不建议清理或关程序。Verify that routine cache and process observations alone never trigger changes. |
 | 玩家询问网上的办法 · Online workaround | 核对官方资料和本机记录，说明风险和证据缺口，不写入操作方案。Check the risks and evidence gaps without adding the workaround to the repair plan. |
 | Windows 单项修复 · Individual repair | 用临时模拟文件验证预览、原值变化时停止、一次性确认、备份和恢复。Mock Windows commands, installer results and UI interactions. Do not run live repairs during tests. |

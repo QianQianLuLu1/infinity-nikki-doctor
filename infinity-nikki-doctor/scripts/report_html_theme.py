@@ -7,6 +7,8 @@ disclosures. All rendering and filtering here are local to this document.
 
 from __future__ import annotations
 
+from scripts.retest_ui import CSS as RETEST_CSS, JS as RETEST_JS
+
 CSS = """
 :root{--bg:#f1f4f8;--fg:#162d46;--muted:#52687e;--line:#dbe3ec;--card:#fff;--soft:#f3f7fb;
 --brand:#135ac1;--hi:#a42d26;--mid:#895300;--low:#156549;--none:#8091a4;--radius:12px;--gap:12px}
@@ -433,6 +435,8 @@ display:flex;flex-direction:column;justify-content:flex-end;min-width:0;break-in
 .version-table th{width:32%;font-weight:600}
 .version-table thead th{background:#f8eced;color:#724052}
 .version-table tbody tr:nth-child(even){background:#fcf9f8}
+.version-table .profile-diff th{border-left:3px solid #a33f62;padding-left:9px}
+.version-table .profile-diff td{font-weight:600;color:#83344e}
 .paired-chart .trace-note{font-size:12px;text-align:center;color:#655d6d}
 .paired-chart figcaption{display:flex;gap:8px 24px;flex-wrap:wrap}
 .paired-chart figcaption strong{display:inline;color:#984457}
@@ -479,10 +483,13 @@ th{white-space:normal}
 }
 """
 
-JS = r"""
+CSS += RETEST_CSS
+JS = RETEST_JS + r"""
 (function(){
   "use strict";
   const scope = document.querySelector('[data-dim-scope]');
+  const editor = document.getElementById("retest-editor");
+  if (editor) NikkiRetest.report(editor, Number(document.documentElement.lang === "en"));
   if (!scope) return;
   const buttons = Array.from(scope.querySelectorAll('.filters button'));
   const items = scope.querySelectorAll('[data-dim-mode]');

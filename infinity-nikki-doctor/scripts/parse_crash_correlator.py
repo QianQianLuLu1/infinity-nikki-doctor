@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from scripts.parse_quality_budget import gpu_model
+from scripts.scene_guidance import corrected_hint, denied_interactions
 from scripts.parse_signature_rules import (
     CATEGORY_LABELS,
     CATEGORY_ORDER,
@@ -72,13 +73,16 @@ def _collect_official_matches(
 ) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     ex_low = (excerpts_text or "").lower()
-    hint_low = (hint_text or "").lower()
+    hint_low = corrected_hint(hint_text).lower()
+    denied = denied_interactions(hint_text)
 
     for item in official_issues or []:
         kws = item.get("match_keywords") or []
         tags = item.get("match_tags") or []
 
         kw_in_ex = [k for k in kws if k and k.lower() in ex_low]
+        if item.get("trigger") in denied and not kw_in_ex:
+            continue
         kw_in_hint = [k for k in kws if k and k.lower() in hint_low]
         tag_hits = [t for t in tags if t in hint_tags]
 

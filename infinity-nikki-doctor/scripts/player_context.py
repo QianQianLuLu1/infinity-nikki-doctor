@@ -25,6 +25,7 @@ METRICS = {
     "vram_mb": ("显存占用", "VRAM used", "MB", 524288),
     "fps": ("帧率", "Frame rate", "FPS", 5000),
     "game_ping_ms": ("游戏延迟", "In-game ping", "ms", 60000),
+    "packet_loss_pct": ("丢包率", "Packet loss", "%", 100),
     "frame_ms": ("帧时间", "Frame time", "ms", 600000),
 }
 SOURCES = {"game": ("游戏内读数", "In-game readings"), "gamepp": ("游戏加加", "GamePP"), "heybox": ("小黑盒", "HeyBox"),

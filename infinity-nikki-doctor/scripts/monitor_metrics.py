@@ -36,7 +36,10 @@ def measured(key, value, multiplier=1):
     if isinstance(value, bool):
         return None
     try:
-        number = float(str(value).strip().replace(",", ".")) * multiplier
+        text = str(value).strip().replace(",", ".")
+        if key == "packet_loss_pct":
+            text = text.removesuffix("%")
+        number = float(text) * multiplier
     except (ValueError, OverflowError):
         return None
     if isfinite(number) and (.001 if key == "frame_ms" else 0) <= number <= COUNTERS[key][3]:
@@ -73,11 +76,37 @@ def frame_stats(times, intervals, *, subset=False, chart=True):
     }
 
 
-def _stats(times, values, *, chart=False):
+def _stats(times, values, *, key=None, chart=False):
     stats = {"count": len(values), "min": round(min(values), 3), "max": round(max(values), 3),
              "avg": round(fmean(values), 3)}
     if chart:
         stats["points"] = compact(times, values)
+    if key in ("game_ping_ms", "packet_loss_pct"):
+        stats["last_s"] = round(times[-1], 4)
+        stats["peak_s"] = round(times[values.index(max(values))], 4)
+    if key == "game_ping_ms":
+        # Short adjacent pairs only. Missing samples and a late restart cannot
+        # be interpreted as a sudden jump or as a count of dropped packets.
+        steps = [abs(values[i]-values[i-1]) for i in range(1, len(times))
+                 if 0 < times[i] - times[i-1] <= 5]
+        if steps:
+            stats.update(step_count=len(steps), mean_step_ms=round(fmean(steps), 3),
+                         max_step_ms=round(max(steps), 3))
+    if key == "packet_loss_pct":
+        spans, last, count, runs = [], None, 0, 0
+        for when, pct in zip(times, values):
+            if pct <= 0:
+                last = None
+                continue
+            count += 1
+            if last is None or when - last > 5:
+                runs += 1
+                if len(spans) < 6:
+                    spans.append([round(when, 4), round(when, 4)])
+            elif runs <= len(spans):
+                spans[-1][1] = round(when, 4)
+            last = when
+        stats.update(positive_samples=count, span_count=runs, positive_spans_s=spans)
     if len(values) >= 6 and times[-1] - times[0] >= 10:
         edge = len(values) // 3
         stats["delta"] = round(median(values[-edge:]) - median(values[:edge]), 3)
@@ -138,7 +167,7 @@ class Trace:
                 if lo < hi:
                     if kind == "metrics":
                         sampled[key] = times[lo:hi]
-                    segment[kind][key] = (_stats(times[lo:hi], values[lo:hi]) if kind == "metrics"
+                    segment[kind][key] = (_stats(times[lo:hi], values[lo:hi], key=key) if kind == "metrics"
                                           else frame_stats(times[lo:hi], values[lo:hi], chart=False))
         segment["aligned_pairs"] = _aligned(sampled)
         return segment
@@ -148,7 +177,7 @@ class Trace:
             self.frames[key] = frame_stats(times, values, subset=key == "generated")
         if not self.count:
             raise ValidationError("没有可识别的有效监测读数，请核对列名、时间、单位与显卡选择")
-        metrics = {key: _stats(*series, chart=True) for key, series in self.series.items()}
+        metrics = {key: _stats(*series, key=key, chart=True) for key, series in self.series.items()}
         window = {}
         when = timestamp(incident_at)
         if self.origin and when:

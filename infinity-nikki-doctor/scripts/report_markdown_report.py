@@ -747,7 +747,7 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     except ValueError:
         code = DEFAULT_LANG
 
-    if report.get("mode") == "summary_comparison":
+    if report.get("mode") in ("summary_comparison", "quality_comparison"):
         from scripts.report_context import version_markdown
         return "\n".join(version_markdown(report["comparison"]["versions"], code)) + "\n"
     report = ensure_decision(report, code)
@@ -1297,31 +1297,23 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     # =====================================================================
     lines.append(_h2("official_stance", report, code))
     lines.append("")
-    lines.append(_h3("official_stance", report, 1, "本次匹配到的版本化官方已知问题"))
+    lines.append(_h3("official_stance", report, 1, "版本与场景适用范围"))
     lines.append("")
-    off_matches = ce.get("official_issue_matches") or []
-    if off_matches:
-        lines.append("| 匹配问题 | 对应游戏版本 | 官方状态分类 | 官方标注修复版本 | 判定依据 |")
-        lines.append("|---|---|---|---|---|")
-        for m in off_matches:
-            st = m.get("status")
-            st_label = "版本说明列为已修复（fixed_in_version_notes）" if st == "fixed_in_version_notes" else ("官方说明提及但未给出该项确切修复版本（acknowledged_in_statement）" if st == "acknowledged_in_statement" else _cell(st))
-            fixed_ver = m.get("fixed_in_version") if m.get("fixed_in_version") else "官方未给出该项确切修复版本号（勿当作已修复）"
-            lines.append(
-                f"| {_cell(m.get('title'))} | {_cell(m.get('game_version'))} | {st_label} | {_cell(fixed_ver)} | {_cell('；'.join(str(x) for x in (m.get('matched_basis') or [])[:3]) or m.get('matched_basis') or '规则/标签匹配')} |"
-            )
-        lines.append("")
-        for m in off_matches:
-            if m.get("guidance"):
-                lines.append(f"- **{_cell(m.get('title'))} 指引**：{_cell(m.get('guidance'))}")
-        lines.append("")
+    matches = (report.get("knowledge") or {}).get("versions") or []
+    if matches:
+        lines.append("- " + ("See the matching release notes above. Check the exact trigger and date." if code == "en" else
+                            "请在上方相关版本公告中核对具体操作和日期。公告不能单独确定故障原因。"))
     else:
-        lines.append("- 本次崩溃签名与症状标签未直接命中版本化官方已知问题库条目；这不代表官方不存在其它未收录公告，请以官网最新公告为准。")
-        lines.append("")
-
-    lines.append(_h3("official_stance", report, 2, "内置版本化官方口径知识库全集（状态字段严格区分“已修复”与“仅提及”）"))
+        lines.append("- " + ("No applicable release notes found. Other issues may exist." if code == "en" else
+                            "当前资料未匹配到适用的版本公告，仍可能存在未收录问题。"))
     lines.append("")
-    kb = report.get("official_known_issues") or []
+    # The bilingual decision section already groups matching release notes
+    # and historical keyword hits. Keep only the reference index below.
+    lines.append(_h3("official_stance", report, 2, "其他内置历史资料（仅供查阅）"))
+    lines.append("")
+    listed = {x["id"] for x in (report.get("knowledge") or {}).get("versions", [])}
+    listed.update(x.get("issue_id") for x in ce.get("official_issue_matches") or [] if x.get("title"))
+    kb = [x for x in report.get("official_known_issues") or [] if x.get("issue_id") not in listed]
     if kb:
         lines.append("| 编号 | 游戏版本 | 官方条目 | 口径状态（status） | 官方标注修复版本 | 参考链接键 |")
         lines.append("|---|---|---|---|---|---|")

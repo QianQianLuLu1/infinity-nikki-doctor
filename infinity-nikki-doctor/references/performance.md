@@ -55,7 +55,7 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario ho
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario photo --monitor-file "$HOME\sensors.csv" --monitor-offset +08:00 --monitor-file "$HOME\frames.csv" --monitor-start "2026-12-24T20:00:00+08:00" --incident-at "2026-12-24T20:00:30+08:00" --format html --output "$HOME\nikki-photo.html"
 ```
 
-- **通用表格**使用 `at`（带时区的 ISO 时间）或 `elapsed_s`（从记录起点算起的秒数）。指标为 `cpu_c,gpu_c,hotspot_c,cpu_mhz,gpu_mhz,cpu_w,gpu_w,cpu_pct,gpu_pct,ram_mb,vram_mb,available_mb,fps,frame_ms,game_ping_ms` 中的任意组合。通用 JSON 示例为 `{"samples":[{"elapsed_s":0,"readings":{"gpu_c":66,"fps":58}},{"elapsed_s":2,"readings":{"gpu_c":67,"fps":56}}]}`。未知、读不清或单位不明的数值应省略。通用表中的帧时间是采样值，不能据此计算逐帧分位数。
+- **通用表格**使用 `at`（带时区的 ISO 时间）或 `elapsed_s`（从记录起点算起的秒数）。指标为 `cpu_c,gpu_c,hotspot_c,cpu_mhz,gpu_mhz,cpu_w,gpu_w,cpu_pct,gpu_pct,ram_mb,vram_mb,available_mb,fps,frame_ms,game_ping_ms,packet_loss_pct` 中的任意组合。通用 JSON 示例为 `{"samples":[{"elapsed_s":0,"readings":{"gpu_c":66,"fps":58}},{"elapsed_s":2,"readings":{"gpu_c":67,"fps":56}}]}`。未知、读不清或单位不明的数值应省略。通用表中的帧时间是采样值，不能据此计算逐帧分位数。
 - **LibreHardwareMonitor CSV** 保留设备标识和传感器名两行原始表头。时间按原始日志格式 `MM/dd/yyyy HH:mm:ss` 读取，已知时区时加 `--monitor-offset +08:00`。按设备标识分组，必要时用 `--monitor-gpu-index` 指定从 1 开始的显卡序号。无从确认设备时，保留可识别的 CPU 指标，略过有歧义的显卡读数。
 - **HWiNFO** 识别 Date、Time 或日期、时间两列，支持日.月.年及年-月-日等明确格式，按实际列名和单位读取可识别的传感器。已知本机当时的时区才加 `--monitor-offset +08:00`。跳过重复表头及尾部硬件说明。重名指标默认跳过，仅在确认同名显卡列顺序一致后传 `--monitor-gpu-index 2` 选择第二列。不能确定时请玩家仅保留对应显卡的列。
 - **PresentMon** 读取已有控制台 CSV，按列名区分 1.x、2.x 和新版输出。只取 X6Game 或 InfinityNikki 对应游戏可执行文件的单个进程和交换链。多组时请玩家选取目标段。区分提交间隔、应用 CPU 帧起始间隔、实际显示时长与生成帧显示时长。NA 和零帧间隔不计，帧类型未知时单独标注。原始 QPC 计数缺少频率时拒绝换算。相对时钟只在确认记录起点后加 `--monitor-start`，多个文件共享该参数时必须确认起点相同。QPC 毫秒仅按相对间隔分析。`GPUBusy` 按毫秒单独记录，不能直接当作 GPU 占用率。多份文件有绝对时间时显示共同覆盖的秒数，统计保持独立。帧率和占用来自不同文件时不触发调低阴影的建议。
@@ -63,20 +63,23 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario ph
 
 ## 区分网络波动与掉帧
 
-对 `high_latency` 或 `performance`，只采信玩家确认的**游戏内网络延迟**（毫秒）和实际帧率。截图和文字由能看图的助手核对，单笔用 `observations.monitor`，同一来源的多笔按时间顺序给 `monitor_samples`。截图中只有一个数字或时间不明时只描述观察，不能据此绘制趋势。官网响应、渲染延迟、帧时间都不能代替游戏内延迟。
+对 `high_latency` 或 `performance`，先核对玩家确认的**游戏内网络延迟**（毫秒）、实际帧率和丢包率（百分比）。截图和文字由能看图的助手核对，单笔用 `observations.monitor`，同一来源的多笔按时间顺序给 `monitor_samples`。截图中只有一个数字或时间不明时只描述观察，不能据此绘制趋势。官网响应、渲染延迟、帧时间都不能代替游戏内延迟。
 
 ```csv
-at,game_ping_ms,fps
-2026-12-25T20:00:00+08:00,36,60
-2026-12-25T20:00:02+08:00,38,60
-2026-12-25T20:00:04+08:00,37,59
-2026-12-25T20:00:06+08:00,81,60
-2026-12-25T20:00:08+08:00,129,59
-2026-12-25T20:00:10+08:00,146,60
+at,game_ping_ms,fps,packet_loss_pct
+2026-12-25T20:00:00+08:00,36,60,0
+2026-12-25T20:00:02+08:00,38,60,0
+2026-12-25T20:00:04+08:00,37,59,
+2026-12-25T20:00:06+08:00,81,60,0.5
+2026-12-25T20:00:08+08:00,129,59,2
+2026-12-25T20:00:10+08:00,146,60,1
 ```
 
+- `packet_loss_pct` 的范围为 0–100，2 表示 2%。CSV 也可用 `丢包率 (%)` 或 `Packet loss (%)`。缺失留空，确实测得 0 才填 0。不能从延迟、丢失的采样点、超时、官网连接或掉线次数推算百分比。没有包总数时只计算各次百分比读数的算术均值。
+- 延迟波动取相邻有效读数差值的绝对值，列出平均和最大差值。只纳入间隔大于 0 且不超过 5 秒的相邻点。这是玩家读数的变化，不等于逐包测得的网络抖动。相邻非零丢包率间隔不超过 5 秒时分为同组，实测 0 或更长间隔分组。展示组数、前 6 组的首末读数秒数和全段峰值时点，不把间隔内的每秒都当作丢包。
 - 同一表格优先用同一时间的读数。分别导入时需能唯一识别两列，并有可对齐的绝对时间。允许在重叠区间内互为最近的读数相差至多 0.5 秒，不反复使用同一个样本。仅在玩家确认共用起点后给相对时间表传 `--monitor-start`。PresentMon 仅用实际显示间隔估算每秒帧率。
 - 先对齐完整数据，后缩减图表。指定故障时间时只比较覆盖该故障的前 30 秒（含当时）。至少 6 对读数、跨度至少 10 秒才对比首尾各三分之一的中位数。延迟增加至少 30 ms 且至少 50%，帧率下降至少 5 FPS 且至少 10%，分别作为提示。两者都变、只变一项、均未明显变化或数据不足要分开解释。首尾稳定也可能存在瞬时波动。不能据此断定服务器异常。
+- 配对样本达到要求后，只有和延迟同来源、同时间的实测非零丢包率才参与同步判断。其他来源或时点的丢包读数单独列出。故障前的读数与故障相距超过 5 秒时，不据此判定故障当时的网络状态。故障后的峰值仅供回顾。
 
 ## 笔记本专项检查
 

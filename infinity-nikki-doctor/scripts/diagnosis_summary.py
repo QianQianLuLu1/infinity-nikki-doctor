@@ -102,7 +102,7 @@ def _validate_round(data):
                       ("pagefile_auto", "vc_setup", "gpu_setup", "dism_repair", "sfc_repair")))
     perf = data["performance"]
     _require(isinstance(perf, dict) and perf.keys() <= {"target_fps", "resolution", "display_fps", "low_1", "p99_ms",
-                                                        "sample_fps", "game_ping_ms", "vram_mb"})
+                                                        "sample_fps", "game_ping_ms", "vram_mb", "packet_loss_pct", "ping_step_ms"})
     for key, value in perf.items():
         if key == "resolution":
             _require(isinstance(value, list) and len(value) == 2 and
@@ -110,7 +110,8 @@ def _validate_round(data):
         elif key == "target_fps":
             _require(type(value) is int and 15 <= value <= 1000)
         else:
-            high = {"game_ping_ms": 60000, "vram_mb": 524288, "p99_ms": 600000}.get(key, 5000)
+            high = {"game_ping_ms": 60000, "packet_loss_pct": 100, "ping_step_ms": 60000,
+                    "vram_mb": 524288, "p99_ms": 600000}.get(key, 5000)
             _require(type(value) in (float, int) and 0 <= value <= high)
     device = data["device"]
     _require(isinstance(device, dict) and device.keys() == _DEVICE)
@@ -193,16 +194,24 @@ def _performance(report):
                 value = display.get(field)
                 if value is not None and value <= (600000 if key == "p99_ms" else 5000):
                     values[key] = value
-        for key, target in (("fps", "sample_fps"), ("game_ping_ms", "game_ping_ms"), ("vram_mb", "vram_mb")):
-            if key in ("fps", "game_ping_ms") and combined and combined != [index]:
+        for key, target in (("fps", "sample_fps"), ("game_ping_ms", "game_ping_ms"),
+                            ("packet_loss_pct", "packet_loss_pct"), ("vram_mb", "vram_mb")):
+            if key in ("fps", "game_ping_ms", "packet_loss_pct") and combined and combined != [index]:
                 continue
             metric = trace.get("metrics", {}).get(key)
+            if key in ("game_ping_ms", "packet_loss_pct") and metric:
+                if analysis.get("incident_at") and "last_s" in metric and offsets[index] - metric["last_s"] > 5:
+                    continue
+                if not combined and sum(key in t.get("metrics", {}) for t in traces) > 1:
+                    continue
+                if key == "game_ping_ms" and "mean_step_ms" in metric:
+                    values.setdefault("ping_step_ms", metric["mean_step_ms"])
             if metric and not (key == "vram_mb" and {"ambiguous", "mixed_gpu"}.intersection(trace.get("warnings", []))):
                 values.setdefault(target, metric["avg"])
     return values
 
 
-def _device(report):
+def device_facts(report):
     adapter = primary_gpu_adapter(report)
     gpu = gpu_model(str(adapter.get("name") or ""))[0]
     cpu_raw = str((report.get("cpu") or {}).get("name") or "").upper()
@@ -264,7 +273,7 @@ def build_summary(report):
     return validate_summary({"schema_version": SCHEMA, "repair": repair, "diagnosed_at": report.get("generated_at_utc"),
         "history": report.get("prior_rounds", []), "performance": _performance(report),
         "incident_at": analysis.get("incident_at"), "branch": (report.get("triage") or {}).get("branch", "unknown"),
-        "device": _device(report), "signals": signals, "checks": checks, "budget": measure, "monitor": monitor,
+        "device": device_facts(report), "signals": signals, "checks": checks, "budget": measure, "monitor": monitor,
         "system_stop": bool(scope.get("system_stop") or scope.get("fatal_hardware_error")), "test": test})
 
 
@@ -282,7 +291,10 @@ def _performance_line(performance, en):
     for code, name, unit in (("display_fps", ("显示", "Displayed"), " FPS"),
                              ("sample_fps", ("采样", "Sampled"), " FPS"),
                              ("low_1", ("1% Low", "1% Low"), " FPS"),
-                             ("p99_ms", ("P99", "P99"), " ms")):
+                             ("p99_ms", ("P99", "P99"), " ms"),
+                             ("game_ping_ms", ("平均延迟", "Mean ping"), " ms"),
+                             ("ping_step_ms", ("延迟相邻平均差值", "Mean absolute ping step"), " ms"),
+                             ("packet_loss_pct", ("丢包率均值", "Mean reported loss"), "%")):
         if code in performance:
             parts.append(f"{name[int(en)]} {performance[code]:g}{unit}")
     return " · ".join(parts)
@@ -413,6 +425,8 @@ def version_view(old, new, lang):
                              ("sample_fps", t("平均采样帧率", "Mean sampled FPS"), " FPS"),
                              ("low_1", "1% Low", " FPS"), ("p99_ms", "P99", " ms"),
                              ("game_ping_ms", t("平均游戏延迟", "Mean game ping"), " ms"),
+                             ("ping_step_ms", t("延迟相邻平均差值", "Mean absolute ping step"), " ms"),
+                             ("packet_loss_pct", t("丢包率读数均值", "Mean reported packet loss"), "%"),
                              ("vram_mb", t("平均显存占用", "Mean VRAM used"), " MB")):
         values = [s["performance"].get(key) for s in pair]
         check = key in ("resolution", "target_fps")

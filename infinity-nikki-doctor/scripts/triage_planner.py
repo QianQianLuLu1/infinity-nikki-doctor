@@ -20,7 +20,7 @@ from scripts.triage_evidence import build_evidence_flags, eligible_actions
 from scripts.triage_hypothesis import score_hypotheses, top_hypothesis
 from scripts.triage_questionnaire import MAX_QUESTIONS, after_update, decide_branch, pick_questions, system_incident
 from scripts.triage_symptom_branches import ALL_PROBES, NETWORK_BRANCHES, branch_meta
-from scripts.scene_guidance import infer_scene, performance_pattern
+from scripts.scene_guidance import denied_interactions, infer_scene, interaction_codes, performance_pattern
 
 _DEFERRED_PROBES_BY_FLAG = {
     "whea": "crash_events_query", "tdr_4101": "crash_events_query",
@@ -89,6 +89,8 @@ def plan(
         "system_stop": system_incident(hint, answers),
         "branch": branch,
         "scenario": scenario or infer_scene(hint),
+        "interactions": interaction_codes(hint),
+        "denied_interactions": denied_interactions(hint),
         **({"performance_pattern": pattern} if pattern else {}),
         "branch_label": label,
         "branch_source": source,

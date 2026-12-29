@@ -6,7 +6,7 @@
 |---|---|---|
 | 游戏仍开着，登录失败 | `login_fail` | 核对错误码、国服或国际服、当时的维护公告。隐去账号和验证码 |
 | 游玩中掉线或返回登录页 | `disconnect` | 记下时间和时区，确认其他应用是否也同时断网 |
-| 延迟或 ping 升高 | `high_latency` | 对照同一场景的游戏内延迟和帧率，分清网络和画面问题 |
+| 延迟或 ping 升高 | `high_latency` | 对照同一场景的游戏内延迟、丢包率和帧率，分清网络和画面问题 |
 
 已经退回桌面时先排查退出。读条不动、启动器下载停滞、窗口无响应和低帧率均有各自分支。蓝屏、意外重启、断电或严重硬件异常优先，暂停游戏测试和主动检查。
 
@@ -16,9 +16,11 @@
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region global --incident-at "2026-12-25T20:31:00+08:00" --answer "connection_scope=game,network_env=off" --format json
 ```
 
+优先使用玩家提供的游戏内读数。按 [性能诊断](performance.md) 对齐截图、文字、CSV 或 JSON 中的 `game_ping_ms`、`fps` 和 `packet_loss_pct`。只提供其中一项也可说明其范围，不补齐未知项。丢包率和帧率同时变化时分别核对网络与设备，不能仅凭相关性定位服务端、运营商或设备。无需发出新请求或修改网络设置。
+
 普通诊断在本机检查已有记录。只统计故障前后各 10 分钟内的 WLAN 8003 事件及对应官网 DNS 1014 超时，每类最多检查最近 40 条。缺少可信时间时不关联，区服未知时不匹配域名。`events_available` 和 `incomplete` 提示读取限制。没有相关事件也可能发生过短时波动。有无线断开事件时，还需确认当时是否使用 Wi-Fi。
 
-3.0 期间 [国服 12 月 16 日预告](https://infinitynikki.nuanpaper.com/news/1199) 和 [国际服 12 月 15 日预告](https://infinitynikki.infoldgames.com/en/news/673) 写法不同，换算到 UTC 都是 2026 年 12 月 16 日 02:00 至 03:00。只按玩家确认的区服和带时区的故障时间引用对应一条。[国服完成公告](https://infinitynikki.nuanpaper.com/news/1200) 只说明更新已结束，未写精确开服时间。计划维护不能直接证明当时的网络故障由停服导致。
+3.0 上线维护分别核对 [国服公告](https://infinitynikki.nuanpaper.com/news/1183) 与 [国际服公告](https://infinitynikki.infoldgames.com/zh-TW/news/156)，不跨区服套用。3.0 期间 [国服 12 月 16 日预告](https://infinitynikki.nuanpaper.com/news/1199) 和 [国际服 12 月 15 日预告](https://infinitynikki.infoldgames.com/en/news/673) 写法不同，换算到 UTC 都是 2026 年 12 月 16 日 02:00 至 03:00。只按玩家确认的区服和带时区的故障时间引用对应一条。[国服完成公告](https://infinitynikki.nuanpaper.com/news/1200) 只说明更新已结束，未写精确开服时间。计划维护不能直接证明当时的网络故障由停服导致。
 
 ## 单独批准的官网连接检查
 
@@ -36,7 +38,7 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 | 字段 | 来源与适用范围 |
 |---|---|
 | `drivers` | `assets/driver_issues.json`。核对唯一独显、型号系列、版本、故障类型和触发条件。排除设备冲突、已有历史标记或已换驱动的故障。`conditional` 为待核对条件，`listed_fixed` 为该版列为已修复，`caution` 为兼容性提醒。厂商通用说明不能归为游戏特有缺陷 |
-| `versions` | `assets/version_notes.json` 和 `assets/official_links.json`。匹配玩家版本或有效快照记录，以及对应症状、特定场景。计划维护还要求相同区服和带时区的故障时间，含开始、不含结束。实际开服时间另查 |
+| `versions` | `assets/version_notes.json` 和 `assets/official_links.json`。匹配玩家版本或有效快照记录，以及对应症状、特定场景和交互条件。功能说明只提示核对入口，触发条件未确认时先询问。计划维护还要求相同区服和带时区的故障时间，含开始、不含结束。实际开服时间另查 |
 | `personal` | 只读本轮指定的本机摘要。按分支、已知场景及已知主次版本筛选，跳过系统异常和未来记录，每份保留最近一条适用结果，相同内容去重。只列场景、版本、改动、时长、次数、是否同场景及结果 |
 | `case_outcomes` | 仅在点选个人摘要后出现，按单项改动分别列出有效轮次、次数、分钟数、仍然复现及暂未复现轮次。没有合格样本时为空，不提供百分比 |
 | `refresh` | 新游戏版本、驱动未收录或对应不明、文件缺失或超过 30 天未复核时给出提示。只核对与当前问题有关的官网全文，离线时说明局限。发布或页面日期不代表玩家安装日期 |

@@ -1,6 +1,6 @@
 # Nikki Doctor · 暖暖诊所｜诊断、缓存与复测数据格式
 
-0.10.0 保留 `m2.v1` 与 `m1.clean.v1`。新摘要使用 `diagnosis_summary.v3`。读取 v1 时在内存中补上空历史和空性能指标，v1 和 v2 均补空 `repair`。旧报告、历史摘要及快照均不能授权。
+0.11.0 保留 `m2.v1` 与 `m1.clean.v1`。新摘要使用 `diagnosis_summary.v3`。读取 v1 时在内存中补上空历史和空性能指标，v1 和 v2 均补空 `repair`。旧报告、历史摘要及快照均不能授权。
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
@@ -14,7 +14,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `schema_version` | string | 固定 `"m2.v1"`（保留历史字段，向后兼容） |
-| `skill_version` | string | 固定 `"0.10.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
+| `skill_version` | string | 固定 `"0.11.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
 | `analysis` | object | 本次判断，字段见下文 |
 | `repair_plan` | object | 默认提供两类清单，与是否传入 `--emit-actions` 无关 |
 | `mode` | string | 固定 `"M2_READ_ONLY"` |
@@ -184,6 +184,19 @@
 | `2` | 参数、路径安全或快照文件结构校验失败（导出路径需用已发现的游戏目录复核） | 空 | `参数校验失败：...` |
 | `3` | 未预期的致命内部错误或文件写入异常 | 空（不输出半截内容） | 经脱敏的错误摘要 |
 
+### 0.11.0 场景、网络读数、画质方案与复测
+
+| 字段或入口 | 契约 |
+|---|---|
+| `triage.interactions[]` / `denied_interactions[]` | 仅含 [场景规则](../scripts/scene_guidance.py) 中的标准交互标识，原始地点和提示不写入。版本资料需核对版本、症状及指定的场景和触发条件。待确认的交互用 `pending_trigger=true` 标注 |
+| `knowledge.versions[].status` | `fixed_in_version_notes` 为该版列出的修复，`guidance` 为功能说明，`maintenance` 为同区服的计划时段。旧关键词参考单列，同一问题去重。见 [官方事实](official_facts.md) |
+| `metrics.game_ping_ms` | 含 `peak_s` 和 `last_s`。有效间隔不超过 5 秒时可含 `step_count`、`mean_step_ms` 和 `max_step_ms`，差值取绝对值 |
+| `metrics.packet_loss_pct` | 只来自玩家提供的 0–100 百分数。含 `peak_s`、`last_s`、`positive_samples`、`span_count` 和最多 6 组 `positive_spans_s`。计时从记录起点算起。缺少读数不填 0 |
+| `analysis.scope.game_timing` | 有足够配对样本且延迟来源同一时刻有丢包读数时，可附 `loss_count` 和 `loss_max_pct`。窗口和匹配规则见 [性能诊断](performance.md)。`analysis.scope.network_readings` 为按记录分列的核对说明 |
+| `diagnosis_summary.v3.performance` | 增加可选 `packet_loss_pct`（读数均值）、`ping_step_ms`（相邻平均绝对差）。保留 v1、v2 及缺少这些字段的 v3 读取能力 |
+| `scripts/quality_profiles.py` | `quality_profile.v1` 只含 `schema/name/saved_at/goal/scenario/resolution/target_fps/hardware/settings/ray_tracing`。对比返回 `quality_comparison.v1`，`mode=quality_comparison`，`comparison.versions` 含 `kind=profiles`、`names`、`rows`、`summary` 和 `limitations`。无授权清单。见 [本机方案](quality_profiles.md) |
+| `retest_from_summary` | 用指定旧摘要及实际 `test` 生成 `m2.v1`、`mode=feedback`。不读取硬件和日志，不继承权限。反馈文字不能直接作为 JSON、命令或确认执行 |
+
 ### 0.10.0 玩家报错与单项修复
 
 | 入口或字段 | 约束 |
@@ -222,7 +235,7 @@
 
 ## 二、缓存清理命令 `scripts/clean_cache.py`（M1 独立 CLI）
 
-清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.10.0"`。
+清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.11.0"`。
 
 ### 1. 子命令与参数契约
 - `plan` 与 `apply` 可使用 `--targets` 精确选择允许的目录编号，不能同时使用 `--groups`。恢复范围来自清单，不接受上述参数。
@@ -277,17 +290,18 @@
 | `result_delivery` | 同一方案原编号下的结果，清除之前的复测结论，可重新传入 `test` 和 `previous`。`comparison` 含 `summary`、`details[]`、`limitations[]`、`rounds[]` 和 `comparable` |
 | `export_summary` / `load_summary` | `diagnosis_summary.v3` 使用 `diagnosed_at`、`incident_at`、`branch`、`device`、`signals`、`budget`、`monitor`、`performance`、`checks`、`test`、`system_stop`、`repair`。`history[]` 最多 9 个严格递增的更早轮次，不嵌套。合计保留首次和最近 9 轮。只接受已知枚举、数值及规范化时间和型号。无自由文本、路径、日志、凭据或授权。每份最多 32 KB，逐次选择保存，禁止覆盖 |
 
-常用参数和示例见 `references/player_guidance.md`。只有当前对话新展示的 v2 清单可以接受独立的“执行 A1”“执行 A1、A3”或“执行全部 A 项”。按当前有效编号核对。缓存实际写入需另行核实目标和备份，再按 `confirmation_prompt` 确认。操作规则见 `references/m4_actions.md`。
+常用参数和示例见 `references/player_guidance.md`。只有当前对话新展示的 `repair_plan.v3` 清单可以接受独立的“执行 A1”“执行 A1、A3”或“执行全部 A 项”。按当前有效编号核对。缓存实际写入需另行核实目标和备份，再按 `confirmation_prompt` 确认。操作规则见 `references/m4_actions.md`。
 
 ## 诊断命令行参数
 
 | 参数 | 说明与约束（校验失败退出码 `2`） |
 |---|---|
 | `--quality-goal` | `visuals` / `smooth` / `balanced` / `stable`。可配合 `--scenario` 指定画质场景。分辨率、目标帧率与独立显存容量可省略，禁止与故障排查参数混用 |
-| `--summary-out` / `--compare-with` | 前者仅在本次明确要求保存时写入新 JSON，后者仅读指定摘要。复测参数见 `references/player_guidance.md` |
+| `--summary-out` / `--compare-with` | 前者仅在本次明确要求保存时写入新 JSON，后者为重新诊断后对比指定摘要。复测参数见 `references/player_guidance.md` |
+| `--feedback-for FILE` | 仅对比指定旧摘要和本次实际反馈。必填带时区的开始时间、分钟数、次数和已复测的结果。可附场景、版本、实际改动、是否同场景、语言、格式及全新输出文件。不得采集、导入其他记录、覆盖或取消脱敏 |
 | `--scenario` / `--game-version` | 场景枚举与玩家确认的游戏版本。详见 `references/player_guidance.md` |
 | `--test-at` / `--test-minutes` / `--test-runs` | 复测开始时间（含时区）、时长 1–10080 分钟、次数 1–500 |
-| `--test-result` / `--changes` / `--same-scene` | 玩家反馈、逗号分隔的实际改动、明确同一场景 |
+| `--test-result` / `--changes` / `--same-scene` / `--different-scene` | 玩家反馈、逗号分隔的实际改动。最后两项互斥，不确定是否同场景时都不填 |
 | `--resolution` / `--target-fps` / `--vram-mb` | 前两项用于性能诊断或独立画质咨询，显存参数仅用于独立咨询 |
 | `--monitor-seconds [秒]` | 主动限时采样 2–600 秒，指定开关但无数值时为 120。与 `--deep` 互斥 |
 | `--monitor-file` | 单次 1–3 份指定的 CSV 或 JSON，每份使用一次开关。监测需分诊和脱敏，不能用于独立咨询 |

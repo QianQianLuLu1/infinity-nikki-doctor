@@ -9,6 +9,7 @@ from scripts.report_html_views import _support_bundle
 from scripts.report_i18n import tr
 from scripts.report_telemetry import render_monitoring
 from scripts.report_context import render_context
+from scripts.retest_ui import report_editor
 from scripts.report_step_map import step_map
 from scripts.repair_actions import player_step
 from scripts.report_support_bundle import share_summaries
@@ -29,6 +30,8 @@ def _icon(name: str) -> str:
 
 
 def report_title(report, lang):
+    if report.get("mode") == "quality_comparison":
+        return "Graphics profiles" if lang == "en" else "画质方案对比"
     if report.get("mode") == "summary_comparison":
         return "Game version comparison" if lang == "en" else "游戏版本对比"
     if "incident_choices" in as_dict(report.get("analysis")):
@@ -169,9 +172,9 @@ def _analysis(report: dict, lang: str) -> str:
         f'<span>{confidence}</span></h2>'
         f'<p class="cause">{esc(data.get("cause") or tr(lang, "player.unknown"))}</p>'
         + _field(tr(lang, "player.scope" if task else "player.basis"), basis[0] if basis else "")
+        + retest
         + _field(tr(lang, "player.factors"), factors[0] if factors else "")
         + _field(tr(lang, "player.limits"), limits[0] if limits else "")
-        + retest
         + details(esc(tr(lang, "player.more")), extra, "analysis-details")
         + "</section>"
     )
@@ -336,7 +339,7 @@ def _share(report, lang):
 
 
 def render_player(report: dict, lang: str) -> str:
-    if report.get("mode") == "summary_comparison":
+    if report.get("mode") in ("summary_comparison", "quality_comparison"):
         return '<div id="player">' + render_context(report, lang) + '</div>'
     if "incident_choices" in report["analysis"]:
         return '<div id="player">' + _analysis(report, lang) + '</div>'
@@ -359,5 +362,5 @@ def render_player(report: dict, lang: str) -> str:
         + f'<nav class="plan-jumps">{shortcuts}</nav>'
         + '<div class="plans">'
         + "".join(_group(report, owner, items, lang) for owner, items in groups.items())
-        + "</div>" + render_context(report, lang) + render_monitoring(report, lang) + _share(report, lang) + "</div>"
+        + "</div>" + report_editor(report, lang) + render_context(report, lang) + render_monitoring(report, lang) + _share(report, lang) + "</div>"
     )
