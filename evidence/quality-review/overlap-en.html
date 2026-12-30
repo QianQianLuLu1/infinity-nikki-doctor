@@ -36,7 +36,7 @@ h1,.audit-title{font-size:21px;font-weight:650;letter-spacing:.015em;line-height
 .privacy::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#66dacf;margin:0 7px 2px 0}
 .report-info{position:relative}
 .report-info>summary{color:#fff}
-.report-info>.body{position:absolute;right:0;top:100%;z-index:8;padding:15px;width:min(460px,80vw);border-radius:9px;
+.report-info .body{position:absolute;right:0;top:100%;z-index:8;padding:15px;width:min(460px,80vw);border-radius:9px;
 background:white;color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 34px #0c294d24}
 .report-info .chips{margin:10px 0}
 .metrics{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;border-top:1px solid #ffffff2e;margin-top:9px;padding-top:8px}
@@ -51,7 +51,6 @@ background:white;color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 
 .filter-title{font-size:13px;color:var(--muted);margin-right:5px;cursor:help}
 .filters button{display:flex;align-items:center;gap:7px;border:1px solid #cfdae6;background:var(--card);border-radius:7px;
 padding:5px 11px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;min-height:32px}
-.filters button:hover{border-color:var(--brand);color:var(--brand)}
 .filters button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:white}
 .filters .count{color:var(--muted);font-size:12px}
 .filters [aria-pressed="true"] .count{color:#fff}
@@ -79,20 +78,13 @@ padding:5px 11px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;min-
 .bar.none>span{background:var(--none)}
 .score{font-weight:600}
 details>summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;font-weight:550;color:var(--brand);font-size:13px}
-details>summary::-webkit-details-marker{display:none}
-details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
-border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
-details[open]>summary::after{transform:rotate(225deg);margin-top:3px}
-details>summary:hover{color:#07418e}
-details>.body{margin-top:9px}
+details .body{margin-top:9px}
 details .body details{margin-top:8px}
 .scope-note>summary{font-weight:400;color:var(--muted)}
 .rank-row+.rank-row{border-top:1px solid var(--line)}
 .rank-row.is-match{background:#edf5ff;box-shadow:inset 3px 0 var(--brand)}
 .reason>summary{padding:11px 0;align-items:flex-start;color:var(--fg);gap:12px}
 .reason>summary::after{margin-top:6px;color:var(--muted)}
-.reason[open]>summary::after{margin-top:10px}
-.reason>summary:hover .rank-title{color:var(--brand)}
 .rank-no{font-size:21px;font-weight:650;line-height:1.1;color:#627c99;min-width:30px;text-align:center}
 .rank-row[data-rank="1"] .rank-no,.rank-row.is-match .rank-no{color:var(--brand)}
 .rank-main{min-width:0;flex:1}
@@ -123,7 +115,7 @@ display:grid;place-items:center;border-radius:50%;color:white;text-decoration:no
 .tl-mark::before{content:"";width:10px;height:10px;background:var(--dot);border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px var(--dot)}
 .tl-mark.clustered{background:var(--dot);box-shadow:0 0 0 2px white}
 .tl-mark.clustered::before{display:none}
-.tl-mark:hover,.tl-mark.is-match{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
+.tl-mark.is-match{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
 .tl-mark.is-muted{--dot:#7d899b}
 .kind-ue_log{--dot:#0b7d77}
 .kind-wer{--dot:#8743a0}
@@ -190,11 +182,11 @@ footer p{margin:2px 0}
 .toc{position:sticky;top:0;z-index:5;display:flex;gap:4px;align-items:center;background:var(--bg);padding:6px 0 9px;
 overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
 .toc a{padding:6px 10px;text-decoration:none;font-weight:550;font-size:13px;border-radius:6px;color:var(--muted)}
-.toc a:first-child,.toc a:hover{background:#e0ebfb;color:var(--brand)}
+.toc a[aria-current],.toc:not(:has([aria-current])) a:first-child{background:#e0ebfb;color:var(--brand)}
 section.detail{margin-bottom:6px;border-radius:8px}
 .detail-fold>summary{padding:12px 18px;color:var(--fg)}
 .detail-fold h2{font-size:15px}
-.detail-fold>.body{border-top:1px solid var(--line);padding:14px 18px;margin-top:0}
+.detail-fold>div>.body{border-top:1px solid var(--line);padding:14px 18px;margin-top:0}
 .detail-fold[open]>summary,section.detail:target summary:first-child{color:var(--brand)}
 .detail .callout{margin:0 18px 12px}
 #optional{padding:16px}
@@ -203,19 +195,22 @@ section.detail{margin-bottom:6px;border-radius:8px}
 body{background:radial-gradient(ellipse at 80% -20%,#fce5eb,transparent 55%),#faf7f5}
 .mode-toggle{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .mode-bar,#player,footer,.sample-note{max-width:1160px;margin-inline:auto}
-.mode-bar,.switch,.switch label,h1,.copy-phrase,.copy-line,.plan-jumps a{display:flex;align-items:center}
+.mode-bar,.switch label,h1,.copy-phrase,.copy-line,.plan-jumps a{display:flex;align-items:center}
 .mode-bar{gap:12px;justify-content:space-between;padding:10px 0 18px}
 h1{gap:11px;color:#382938}
 .glyph{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
 stroke-linejoin:round;flex:none}
 h1 .glyph{width:34px;height:34px;padding:5px;color:white;background:#9d4863;border-radius:12px;
 box-shadow:0 3px 10px #a64e6524;stroke-width:1.6}
-.switch{border:1px solid #e5d8dc;background:#ffffffa6;border-radius:12px;padding:3px;gap:4px}
-.switch label{cursor:pointer;border-radius:9px;padding:7px 14px;gap:7px;font-weight:600;color:#645467}
-.switch label:hover{background:#fff0f2}
+.switch{display:grid;grid-template-columns:1fr 1fr;position:relative;isolation:isolate;
+border:1px solid #e5d8dc;background:#ffffffa6;border-radius:12px;padding:3px;gap:4px}
+.switch label{justify-content:center;cursor:pointer;border-radius:9px;padding:7px 14px;gap:7px;font-weight:600;color:#645467}
 .switch .glyph,.copy-phrase .glyph{width:16px;height:16px}
-#mode-player:checked~.mode-bar [for=mode-player]{background:#93435e;color:#fff}
-#mode-professional:checked~.mode-bar [for=mode-professional]{background:#183757;color:#fff}
+.switch::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 5px);
+border-radius:9px;z-index:-1;background:#f6dde6;box-shadow:inset 0 0 0 1px #73516a1c}
+#mode-professional:checked~.mode-bar .switch::before{transform:translateX(calc(100% + 4px));background:#deebfa}
+#mode-player:checked~.mode-bar [for=mode-player]{color:#7d2948}
+#mode-professional:checked~.mode-bar [for=mode-professional]{color:#183757}
 #mode-player:focus-visible~.mode-bar [for=mode-player],#mode-professional:focus-visible~.mode-bar [for=mode-professional]{
 outline:3px solid #3186e9;outline-offset:3px}
 #mode-player:checked~main #professional,#mode-professional:checked~main #player{display:none}
@@ -268,7 +263,6 @@ border-radius:9px;background:#fff;margin:8px 0}
 .phrase{font-size:16px;user-select:all;cursor:text;color:#114e48}
 .copy-phrase{font:inherit;font-size:13px;font-weight:600;gap:5px;padding:6px 10px;color:#fff;background:#17665b;
 border:0;border-radius:6px;cursor:pointer}
-.copy-phrase:hover{background:#0d554b}
 .consent-note{font-size:13px;color:#48645f}
 .plan-item{padding:18px 0}
 .plan-item+.plan-item,.support-draft{border-top:1px solid var(--seam)}
@@ -280,7 +274,6 @@ border-radius:6px;text-align:center;flex:none;padding:1px 5px}
 .item-meta strong{color:var(--tone)}
 .item-meta .single-copy{margin-left:auto;padding:0;border:0}
 .single-copy .copy-phrase{color:var(--tone);background:var(--wash);font-size:12px;padding:5px 8px}
-.single-copy .copy-phrase:hover{background:#d0eee8}
 .item-meta .risk-medium{color:#865312}
 .item-meta .risk-high,.item-meta .state-failed,.item-meta .state-blocked{color:#9f362f}
 #player .result{color:var(--tone);background:var(--wash);border-radius:8px;padding:8px 10px;margin-bottom:8px}
@@ -304,12 +297,6 @@ border-top:1px solid;border-right:1px solid}
 .support-draft{padding-bottom:16px}
 .support-draft pre{background:#fcf6f6;font:inherit;user-select:all}
 #player h2,#player h3,.cause{text-wrap:balance}
-@media (prefers-reduced-motion:no-preference) and screen{
-@keyframes enter{from{opacity:.1;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-#player,#professional,details[open]>.body{animation:enter .24s ease-out both}
-.bar span{animation:grow .55s ease-out;transform-origin:left}
-@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-}
 @media (max-width:950px){
 .finding{padding-right:140px}
 .orbit{right:3px;transform:translateY(-50%) rotate(15deg) scale(.65)}
@@ -330,7 +317,7 @@ border-top:1px solid;border-right:1px solid}
 h1{font-size:18px;margin-bottom:6px}
 .privacy,.stamp{font-size:12px}
 .stamp{display:block;margin:3px 0}
-.report-info>.body{position:static;width:100%;box-shadow:none}
+.report-info .body{position:static;width:100%;box-shadow:none}
 .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .metrics>div{padding:0;border:0;flex-wrap:wrap;gap:2px 6px}
 .metrics dt{font-size:12px}
@@ -349,7 +336,7 @@ h1{font-size:18px;margin-bottom:6px}
 .tl-axis>div span{flex:1 1 100%;text-align:right}
 .s-stat{font-size:11.5px}
 .grid-3,.facts{grid-template-columns:minmax(0,1fr)}
-.detail-fold>summary,.detail-fold>.body{padding:12px}
+.detail-fold>summary,.detail-fold>div>.body{padding:12px}
 .mode-bar{padding:3px 0 10px;flex-wrap:wrap;gap:8px}
 h1{font-size:17px;margin:0;gap:8px}
 h1 .glyph{width:28px;height:28px;padding:4px;border-radius:10px}
@@ -380,7 +367,6 @@ font-size:13px;color:var(--ink);text-decoration:none}
 }
 @media (max-width:540px){
 .switch{width:100%}
-.switch label{flex:1 1 0;justify-content:center}
 html:lang(en) #player .field{display:block}
 html:lang(en) .field strong{margin-right:6px}
 html:lang(en) .finding{line-height:1.45}
@@ -449,8 +435,35 @@ display:flex;flex-direction:column;justify-content:flex-end;min-width:0;break-in
 white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;border-radius:8px}
 .copy-summary{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:8px;
 color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px}
-.copy-summary:hover{background:#0d554b}
-.copy-summary:active{transform:translateY(1px)}
+.copy-status{position:fixed;z-index:9;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+width:max-content;max-width:90%;padding:10px 18px;border-radius:12px;background:#104f48;color:white;pointer-events:none;
+box-shadow:0 4px 18px #1935461f}
+.copy-status.above{bottom:auto;top:max(18px,env(safe-area-inset-top))}
+.copy-status:not(.visible){opacity:0;visibility:hidden}
+@media (hover:hover) and (pointer:fine){
+.filters button:not([aria-pressed=true]):hover,.toc a:hover{border-color:var(--brand);color:var(--brand);background:#eaf4ff}
+.reason>summary:hover .rank-title,.detail-fold>summary:hover{color:var(--brand)}
+.switch label:hover,details>summary:hover{background-color:#b6899910}
+.tl-mark:hover{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
+.copy-phrase:hover,.copy-summary:hover,.copy-recovery:hover{background:#0d554b}
+.single-copy .copy-phrase:hover{background:#d0eee8}
+.plan-jumps a:hover,.review-links a:hover{border-color:var(--rose)}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+.copy-status:not(.visible){transition:opacity var(--touch),visibility 150ms}
+.switch::before{transition:transform var(--move),background-color var(--move)}
+#player,#professional{animation:settle var(--move)}
+h1 .glyph,.orbit i{animation:bloom 420ms var(--ease-out-3)}
+.orbit i+i{animation-delay:45ms;animation-fill-mode:backwards}
+.rank-row,.tl-mark::before{transition:background-color var(--touch),box-shadow var(--touch)}
+.rank-title,.filters .count{transition:color var(--touch)}
+.bar span{animation:grow 320ms var(--ease-out-3);transform-origin:left}
+@keyframes grow{from{scale:.65 1}}
+.traces svg,[data-empty]:not([hidden]){animation:settle 180ms var(--ease-out-3)}
+html.follow{scroll-behavior:smooth}
+.follow details::details-content{transition:none!important}
+@media (hover:hover) and (pointer:fine){.tl-mark:hover{scale:1.1}}
+}
 .incidents li{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 @media(max-width:700px){
 .traces,.rounds,.source-review{padding:12px 14px}
@@ -460,7 +473,7 @@ color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px
 .rounds li b{grid-column:2}
 }
 @media print{
-.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share{display:none}
+.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share,.copy-status{display:none}
 body{background:white}
 .wrap{padding:0}
 .finding,.plan-group{padding:8px;border:0;box-shadow:none;background:white}
@@ -471,7 +484,7 @@ body{background:white}
 .overview,.overview-tail{display:block}
 .block,.report-head{display:block;margin-bottom:10px}
 .report-head,.report-head *{background:white!important;color:var(--fg)!important}
-.report-info>.body{position:static;width:100%;box-shadow:none}
+.report-info .body{position:static;width:100%;box-shadow:none}
 .sig-card,.action-card,.rank-row,.lane,tr{break-inside:avoid}
 .table-wrap{overflow:visible}
 table{table-layout:fixed}
@@ -480,16 +493,19 @@ th{white-space:normal}
 
 .retest-card{background:#fff;border:1px solid #e7d9d9;border-radius:16px;padding:16px 20px;margin:16px 0}
 .retest-card>summary{cursor:pointer;font-size:16px;color:#893950;font-weight:650}
-.retest-card[open]>summary{margin-bottom:14px}
+#retest-editor{display:flow-root}
+#retest-editor>:first-child{margin-top:14px}
 .rt-form{font-size:15px;color:#382e34;max-width:100%;min-width:0}
 .rt-form p{font-size:14px;line-height:1.65;color:#685961;margin:6px 0 12px}
 .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .rt-fields .rt-start{grid-column:1/-1}
 .rt-fields label[hidden],.rt-form [hidden]{display:none!important}
 .rt-more{margin-top:10px}
-.rt-more>summary{cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
-.rt-more[open]>summary{margin-bottom:6px}
+.rt-more>summary{display:flex;align-items:center;width:fit-content;gap:9px;list-style:none;
+cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
+.rt-more .rt-options{padding:6px 2px 2px}
 @media(max-width:540px){.rt-fields{grid-template-columns:1fr}}
+.rt-fields{align-content:start;overflow-clip-margin:7px}
 .rt-fields label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
 .rt-fields input,.rt-fields select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;
 border:1px solid #bfaeb4;background:#fff;border-radius:9px;padding:8px 10px;color:#362f32;font:inherit;font-weight:400}
@@ -505,19 +521,21 @@ border-radius:9px;padding:7px 10px;font-size:14px;min-height:38px}
 .rt-actions button{background:#933754;border:1px solid #933754;color:white;min-height:42px;
 font:inherit;padding:8px 16px;border-radius:10px;cursor:pointer}
 .rt-actions .rt-clear{background:none;color:#82364e}
+.rt-output{display:flow-root}
 .rt-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:14px;border-radius:12px;
 background:#fbf5f4;user-select:all;margin-bottom:0}
-.rt-form .rt-warning{color:#982f35;margin:9px 0 0}
+.rt-form .rt-warning{color:#186658;margin:9px 0 0}
+.rt-form .rt-warning.error{color:#982f35}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
 
 .review-links{display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:10px}
 .review-links a{padding:5px 10px;background:#fffc;border-radius:10px;border:1px solid var(--seam);
  color:#7a314d;font-size:13px;font-weight:600;text-decoration:none}
-.review-links a:hover,.review-links a:focus{border-color:var(--rose);text-decoration:underline}
+.review-links a:focus-visible{border-color:var(--rose);text-decoration:underline}
 .insight:target{outline:2px solid #b46c86;outline-offset:2px;scroll-margin:14px}
 .copy-recovery{font:inherit;font-size:14px;color:white;background:#17665b;border:0;padding:10px 16px;
- border-radius:12px;min-height:44px;cursor:pointer}.copy-recovery:hover{background:#0d554b}
+ border-radius:12px;min-height:44px;cursor:pointer}
 @media print{.copy-recovery,.review-links{display:none}.insight:target{outline:none}}
 .insight{background:white;border:1px solid var(--seam,var(--line));border-radius:18px;
  padding:clamp(15px,2.6vw,30px);margin:16px auto;color:var(--ink,var(--fg));overflow-wrap:anywhere}
@@ -545,19 +563,96 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 }
 @media print{.insight{padding:8px;break-inside:auto}.insight tr{break-inside:avoid}
  .insight td,.insight th{font-size:9pt;padding:4px}.insight h3{break-after:avoid}}
+
+/*! Open Props 1.7.23 · MIT License
+Copyright (c) 2021 Adam Argyle
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+:root{--ease-out-3:cubic-bezier(0,0,.3,1);--ease-3:cubic-bezier(.25,0,.3,1);
+--touch:150ms var(--ease-out-3);--move:220ms var(--ease-3)}
+details>summary{border-radius:6px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
+border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
+details[open]>summary::after{transform:translateY(3px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){
+.rt-options label:hover{border-color:#b2677f}
+.rt-actions button:hover{background:#79273f;color:white}
+.rt-actions .rt-clear:hover{background:#fff1f4;color:#79273f}
+}
+:is(.rt-fields,.field-grid) :is(input,select):focus,#datetime:focus{border-color:#187663;box-shadow:0 0 0 3px #18766315}
+:is(input,select)[aria-invalid=true],.option:has([aria-invalid=true]){
+outline:2px solid #a63744!important;outline-offset:2px;border-color:#a63744!important;box-shadow:none!important}
+@media screen and (pointer:coarse){
+details>summary,.switch label,.filters button,.rt-actions button,.rt-options label,.copy-phrase,.review-links a{min-height:44px}
+.review-links a{display:flex;align-items:center}
+.tl-mark::after{content:"";position:absolute;inset:-8px -3px}
+}
+@media screen and (forced-colors:active){
+.switch::before,.copy-status{outline:2px solid Highlight;outline-offset:-2px}
+.option:has(:checked),.filters [aria-pressed=true],.toc [aria-current]{text-decoration:underline;text-underline-offset:.2em}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+@keyframes settle{from{opacity:.56;translate:0 5px}}
+@keyframes bloom{from{opacity:.55;scale:.94}}
+:where(button,.option,.rt-options label,.checklist label,.switch label,summary,a,input,select){
+transition:color var(--touch),background-color var(--touch),border-color var(--touch),
+box-shadow var(--touch),translate var(--touch),scale var(--touch)}
+@media (hover:hover) and (pointer:fine){
+:where(button:enabled,.option,.plan-jumps a,.review-links a):hover{translate:0 -1px}
+}
+:where(button:enabled,.option,.plan-jumps a,.review-links a):active{
+translate:0 1px;scale:.985;transition-duration:90ms}
+summary::after{transition:transform var(--move)}
+@supports selector(details::details-content) and (transition-behavior:allow-discrete){
+/* Delay hiding on the host. WebKit skips the exit on the pseudo-element. */
+details[open]{--fold:visible}
+details:not([open]){--fold:hidden;transition:--fold 0s 220ms allow-discrete}
+details::details-content{
+display:grid;grid-template:0fr/minmax(0,1fr);overflow:clip;overflow-clip-margin:6px;opacity:0;
+content-visibility:var(--fold);transition:grid-template-rows var(--move),opacity var(--touch)}
+details[open]::details-content{grid-template-rows:1fr;opacity:1}
+@media(min-width:761px){.report-info::details-content{overflow:visible}}
+details>div{min-height:0;min-width:0}
+details:not([open])>div{pointer-events:none}
+details:not([open])>div *{animation:none;transition:none}
+}
+}
+@media print,(prefers-reduced-motion:reduce){
+*,*::before,*::after{transition:none!important;animation:none!important}
+details::details-content{transition:none!important}
+}
+.printing *,.printing *::before,.printing *::after{transition:none!important;animation:none!important}
+.printing details::details-content{transition:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
 <input class="mode-toggle" name="view" id="mode-player" type="radio" autocomplete="off" checked><input class="mode-toggle" name="view" id="mode-professional" type="radio" autocomplete="off"><header class="mode-bar"><h1><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2Q11 12 19 13Q11 14 10 23Q9 14 1 13Q9 12 10 2ZM19 1V9M15 5H23"></path></svg>Infinity Nikki · Frame rate and stutter</h1><div class="switch" role="group" aria-label="Report view"><label for="mode-player"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H14"></path></svg>Summary</label><label for="mode-professional"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V14M9 20V8M15 20V12M21 20V4"></path></svg>Technical</label></div></header><p class="sample-note">Simulated example · No real changes made</p>
 <main data-dim-scope>
-<div id="player"><section id="analysis" class="finding"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div><h2>Assessment<span>Symptom confirmed</span><span>Confidence · Low</span></h2><p class="cause">Temperatures rose while clocks fell. Check for throttling.</p><p class="field "><strong>Evidence</strong>Trace 1 · Full trace · Average displayed rate 30 FPS, Target 60 FPS</p><p class="field "><strong>Next step</strong>Check whether rising temperatures and falling clocks coincide. Review vendor limits, workload and airflow.</p><p class="field "><strong>Possible contributors</strong>Trace 2 · Last third vs first, GPU temperature +14 °C, GPU clock -350 MHz, GPU power -28 W</p><p class="field "><strong>Limitations</strong>Load and temperature changes are clues. System readings include other programs.</p><details class="analysis-details"><summary>See more evidence and official guidance</summary><div class="body"><h3>Evidence</h3><ul><li>Requested target is 60 FPS</li></ul><h3>Possible contributors</h3><ul><li>World exploration · Compare movement with standing still and early with later play. Check view distance, streaming and RAM.</li><li>Traces with absolute times overlap by 19.967 s. Compare matching periods only. Statistics stay separate.</li></ul><p class="field "><strong>Official verification</strong>Checked the official requirements (2026-12-25T20:00:00+08:00). See the Technical view for other notices.</p><h3>Details to confirm</h3><ul><li>Check that the version in the launcher matches the version covered by the official requirements.</li></ul></div></details></section><nav class="plan-jumps"><a href="#agent-plan"><strong>AI actions · 0</strong><span>No applicable steps</span></a><a href="#manual-plan"><strong>Your steps · 1</strong><span>Check the stutter interval and scene</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>What AI can do for you<span>0</span></h2><p class="empty-plan">No AI action is needed or available. No confirmation is required.</p></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>What you need to do<span>1</span></h2><article class="plan-item"><h3><span class="item-code">U1</span>Check the stutter interval and scene</h3><div class="item-meta"><span>Manual</span><span class="risk-low">low risk</span><strong class="state-pending">For you to do</strong></div><p class="field "><strong>Why this helps</strong>Temperatures rose while clocks fell. Check for throttling.</p><p class="field "><strong>Why this needs you</strong>Only you can tell if the game was still responsive.</p><p class="field "><strong>What to expect</strong>Existing readings are enough. No forced reproduction is needed.</p><figure class="step-map" aria-label="Step guide"><ol><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M12 6v6l4 2"></path></svg><span><b aria-hidden="true">1</b>Mark the time</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM8 21h8M12 17v4M5 8h5"></path></svg><span><b aria-hidden="true">2</b>Check scene</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h19M6 15l4-6 4 3 7-8"></path></svg><span><b aria-hidden="true">3</b>Compare traces</span></li></ol></figure><details class="step-details"><summary>Steps and precautions</summary><div class="body"><ol><li>World exploration · Compare movement with standing still and early with later play. Check view distance, streaming and RAM.</li><li>Check whether rising temperatures and falling clocks coincide. Review vendor limits, workload and airflow.</li></ol><h4>How to check the result</h4><ul><li>Compare the same scene and resolution. Note the duration.</li></ul><h4>How to undo changes</h4><ul><li>No settings change.</li></ul></div></details></article></section></div><details class="retest-card"><summary>Record a retest</summary><div id="retest-editor"><p>Copy into chat · Changed [ ], scene [ ], same scene [ ], version [ ], start and time zone [ ], minutes [ ], runs [ ], outcome [ ].</p></div></details><div class="source-review"><details><summary>Source dates and applicability</summary><div class="body"><p>This driver is unlisted or cannot be matched. Check the vendor&#x27;s release notes.</p></div></details></div><div class="traces"><h2>Performance over time</h2><article><h3>01 · PresentMon</h3><p>600 samples · 19.9667 s · 2026-12-25 12:30:05 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>Displayed frames</strong><span>600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)</span></figcaption><svg role="img" aria-label="Displayed frames · 600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>33.33 – 33.33 ms</span><span>19.9667 s</span></div></figure><figure><figcaption><strong>GPU busy time</strong><span>12–12 ms · Mean 12 ms · Change +0 ms</span></figcaption><svg role="img" aria-label="GPU busy time · 12–12 ms · Mean 12 ms · Change +0 ms" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>12 – 12 ms</span><span>19.9667 s</span></div></figure></div><p class="trace-note">1% Low uses the slowest 1% of intervals. P95 needs 20 samples, P99 and 1% Low need 100. Generated frames are a subset of displayed frames. Never add the two counts.</p><p class="trace-note">Change compares the median in the last third with the first third.</p></article><article><h3>02 · LibreHardwareMonitor CSV</h3><p>21 samples · 40 s · 2026-12-25 12:30:00 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>GPU temperature</strong><span>65–85 °C · Mean 75 °C · Change +14 °C</span></figcaption><svg role="img" aria-label="GPU temperature · 65–85 °C · Mean 75 °C · Change +14 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,73.00 27.60,69.70 51.20,66.40 74.80,63.10 98.40,59.80 122.00,56.50 145.60,53.20 169.20,49.90 192.80,46.60 216.40,43.30 240.00,40.00 263.60,36.70 287.20,33.40 310.80,30.10 334.40,26.80 358.00,23.50 381.60,20.20 405.20,16.90 428.80,13.60 452.40,10.30 476.00,7.00"/><circle cx="476.00" cy="7.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>65 – 85 °C</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU clock</strong><span>1450–1950 MHz · Mean 1700 MHz · Change -350 MHz</span></figcaption><svg role="img" aria-label="GPU clock · 1450–1950 MHz · Mean 1700 MHz · Change -350 MHz" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>1450 – 1950 MHz</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU power</strong><span>150–190 W · Mean 170 W · Change -28 W</span></figcaption><svg role="img" aria-label="GPU power · 150–190 W · Mean 170 W · Change -28 W" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>150 – 190 W</span><span>40 s</span></div></figure><figure><figcaption><strong>CPU temperature</strong><span>68–68 °C · Mean 68 °C · Change +0 °C</span></figcaption><svg role="img" aria-label="CPU temperature · 68–68 °C · Mean 68 °C · Change +0 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 27.60,40.00 51.20,40.00 74.80,40.00 98.40,40.00 122.00,40.00 145.60,40.00 169.20,40.00 192.80,40.00 216.40,40.00 240.00,40.00 263.60,40.00 287.20,40.00 310.80,40.00 334.40,40.00 358.00,40.00 381.60,40.00 405.20,40.00 428.80,40.00 452.40,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>68 – 68 °C</span><span>40 s</span></div></figure></div><p class="trace-note">Change compares the median in the last third with the first third.</p></article></div><aside class="share"><h2>Share a short summary</h2><p>Preview before copying. Nothing is sent automatically.</p><details class="preview-community" open><summary>Community</summary><pre>Infinity Nikki PC · Help request
+<div id="player"><section id="analysis" class="finding"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div><h2>Assessment<span>Symptom confirmed</span><span>Confidence · Low</span></h2><p class="cause">Temperatures rose while clocks fell. Check for throttling.</p><p class="field "><strong>Evidence</strong>Trace 1 · Full trace · Average displayed rate 30 FPS, Target 60 FPS</p><p class="field "><strong>Next step</strong>Check whether rising temperatures and falling clocks coincide. Review vendor limits, workload and airflow.</p><p class="field "><strong>Possible contributors</strong>Trace 2 · Last third vs first, GPU temperature +14 °C, GPU clock -350 MHz, GPU power -28 W</p><p class="field "><strong>Limitations</strong>Load and temperature changes are clues. System readings include other programs.</p><details class="analysis-details"><summary>See more evidence and official guidance</summary><div><div class="body"><h3>Evidence</h3><ul><li>Requested target is 60 FPS</li></ul><h3>Possible contributors</h3><ul><li>World exploration · Compare movement with standing still and early with later play. Check view distance, streaming and RAM.</li><li>Traces with absolute times overlap by 19.967 s. Compare matching periods only. Statistics stay separate.</li></ul><p class="field "><strong>Official verification</strong>Checked the official requirements (2026-12-25T20:00:00+08:00). See the Technical view for other notices.</p><h3>Details to confirm</h3><ul><li>Check that the version in the launcher matches the version covered by the official requirements.</li></ul></div></div></details></section><nav class="plan-jumps"><a href="#agent-plan"><strong>AI actions · 0</strong><span>No applicable steps</span></a><a href="#manual-plan"><strong>Your steps · 1</strong><span>Check the stutter interval and scene</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>What AI can do for you<span>0</span></h2><p class="empty-plan">No AI action is needed or available. No confirmation is required.</p></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>What you need to do<span>1</span></h2><article class="plan-item"><h3><span class="item-code">U1</span>Check the stutter interval and scene</h3><div class="item-meta"><span>Manual</span><span class="risk-low">low risk</span><strong class="state-pending">For you to do</strong></div><p class="field "><strong>Why this helps</strong>Temperatures rose while clocks fell. Check for throttling.</p><p class="field "><strong>Why this needs you</strong>Only you can tell if the game was still responsive.</p><p class="field "><strong>What to expect</strong>Existing readings are enough. No forced reproduction is needed.</p><figure class="step-map" aria-label="Step guide"><ol><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M12 6v6l4 2"></path></svg><span><b aria-hidden="true">1</b>Mark the time</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v13H2zM8 21h8M12 17v4M5 8h5"></path></svg><span><b aria-hidden="true">2</b>Check scene</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v17h19M6 15l4-6 4 3 7-8"></path></svg><span><b aria-hidden="true">3</b>Compare traces</span></li></ol></figure><details class="step-details"><summary>Steps and precautions</summary><div><div class="body"><ol><li>World exploration · Compare movement with standing still and early with later play. Check view distance, streaming and RAM.</li><li>Check whether rising temperatures and falling clocks coincide. Review vendor limits, workload and airflow.</li></ol><h4>How to check the result</h4><ul><li>Compare the same scene and resolution. Note the duration.</li></ul><h4>How to undo changes</h4><ul><li>No settings change.</li></ul></div></div></details></article></section></div><details class="retest-card"><summary>Record a retest</summary><div id="retest-editor"><p>Copy into chat · Changed [ ], scene [ ], same scene [ ], version [ ], start and time zone [ ], minutes [ ], runs [ ], outcome [ ].</p></div></details><div class="source-review"><details><summary>Source dates and applicability</summary><div><div class="body"><p>This driver is unlisted or cannot be matched. Check the vendor&#x27;s release notes.</p></div></div></details></div><div class="traces"><h2>Performance over time</h2><article><h3>01 · PresentMon</h3><p>600 samples · 19.9667 s · 2026-12-25 12:30:05 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>Displayed frames</strong><span>600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)</span></figcaption><svg role="img" aria-label="Displayed frames · 600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>33.33 – 33.33 ms</span><span>19.9667 s</span></div></figure><figure><figcaption><strong>GPU busy time</strong><span>12–12 ms · Mean 12 ms · Change +0 ms</span></figcaption><svg role="img" aria-label="GPU busy time · 12–12 ms · Mean 12 ms · Change +0 ms" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>12 – 12 ms</span><span>19.9667 s</span></div></figure></div><p class="trace-note">1% Low uses the slowest 1% of intervals. P95 needs 20 samples, P99 and 1% Low need 100. Generated frames are a subset of displayed frames. Never add the two counts.</p><p class="trace-note">Change compares the median in the last third with the first third.</p></article><article><h3>02 · LibreHardwareMonitor CSV</h3><p>21 samples · 40 s · 2026-12-25 12:30:00 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>GPU temperature</strong><span>65–85 °C · Mean 75 °C · Change +14 °C</span></figcaption><svg role="img" aria-label="GPU temperature · 65–85 °C · Mean 75 °C · Change +14 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,73.00 27.60,69.70 51.20,66.40 74.80,63.10 98.40,59.80 122.00,56.50 145.60,53.20 169.20,49.90 192.80,46.60 216.40,43.30 240.00,40.00 263.60,36.70 287.20,33.40 310.80,30.10 334.40,26.80 358.00,23.50 381.60,20.20 405.20,16.90 428.80,13.60 452.40,10.30 476.00,7.00"/><circle cx="476.00" cy="7.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>65 – 85 °C</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU clock</strong><span>1450–1950 MHz · Mean 1700 MHz · Change -350 MHz</span></figcaption><svg role="img" aria-label="GPU clock · 1450–1950 MHz · Mean 1700 MHz · Change -350 MHz" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>1450 – 1950 MHz</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU power</strong><span>150–190 W · Mean 170 W · Change -28 W</span></figcaption><svg role="img" aria-label="GPU power · 150–190 W · Mean 170 W · Change -28 W" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>150 – 190 W</span><span>40 s</span></div></figure><figure><figcaption><strong>CPU temperature</strong><span>68–68 °C · Mean 68 °C · Change +0 °C</span></figcaption><svg role="img" aria-label="CPU temperature · 68–68 °C · Mean 68 °C · Change +0 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 27.60,40.00 51.20,40.00 74.80,40.00 98.40,40.00 122.00,40.00 145.60,40.00 169.20,40.00 192.80,40.00 216.40,40.00 240.00,40.00 263.60,40.00 287.20,40.00 310.80,40.00 334.40,40.00 358.00,40.00 381.60,40.00 405.20,40.00 428.80,40.00 452.40,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>68 – 68 °C</span><span>40 s</span></div></figure></div><p class="trace-note">Change compares the median in the last third with the first third.</p></article></div><aside class="share"><h2>Share a short summary</h2><p>Preview before copying. Nothing is sent automatically.</p><details class="preview-community" open><summary>Community</summary><div><pre>Infinity Nikki PC · Help request
 Symptom  Low FPS or stutter
 Scene  World exploration
 Hardware  RTX4070 · 32 GB RAM
 Errors  Not recorded
 Tried  Not recorded
-Outcome  Not retested</pre><button type="button" class="copy-summary" hidden data-copied="Copied. Send it in chat" data-select="Selected. Copy manually."><span aria-live="polite">Copy community summary</span></button></details><details class="preview-support"><summary>Support</summary><pre>Infinity Nikki PC · Help request
+Outcome  Not retested</pre><button type="button" class="copy-summary" hidden data-copied="Copied. Send it in chat" data-select="Selected. Copy manually."><span aria-live="polite">Copy community summary</span></button></div></details><details class="preview-support"><summary>Support</summary><div><pre>Infinity Nikki PC · Help request
 Symptom  Low FPS or stutter
 Scene  World exploration
 Hardware  RTX4070 · 32 GB RAM
@@ -570,9 +665,9 @@ Driver  32.0.15.6590
 Windows build  22631
 Completed checks  GPU driver, system settings, Windows events
 Measured averages  30 displayed FPS
-Steps to reproduce  [please fill in]</pre><button type="button" class="copy-summary" hidden data-copied="Copied. Send it in chat" data-select="Selected. Copy manually."><span aria-live="polite">Copy support summary</span></button></details></aside></div>
+Steps to reproduce  [please fill in]</pre><button type="button" class="copy-summary" hidden data-copied="Copied. Send it in chat" data-select="Selected. Copy manually."><span aria-live="polite">Copy support summary</span></button></div></details></aside></div>
 <div id="professional">
-<section id="overview"><h2>Infinity Nikki · Frame rate and stutter</h2><p class="cause">Temperatures rose while clocks fell. Check for throttling.</p><ul><li>Trace 1 · Full trace · Average displayed rate 30 FPS, Target 60 FPS</li><li>Requested target is 60 FPS</li><li>Trace 2 · Last third vs first, GPU temperature +14 °C, GPU clock -350 MHz, GPU power -28 W</li><li>World exploration · Compare movement with standing still and early with later play. Check view distance, streaming and RAM.</li><li>Traces with absolute times overlap by 19.967 s. Compare matching periods only. Statistics stay separate.</li><li>Load and temperature changes are clues. System readings include other programs.</li><li>Check whether rising temperatures and falling clocks coincide. Review vendor limits, workload and airflow.</li></ul></section><div class="source-review"><details><summary>Source dates and applicability</summary><div class="body"><p>This driver is unlisted or cannot be matched. Check the vendor&#x27;s release notes.</p></div></details></div><div class="traces"><h2>Performance over time</h2><article><h3>01 · PresentMon</h3><p>600 samples · 19.9667 s · 2026-12-25 12:30:05 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>Displayed frames</strong><span>600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)</span></figcaption><svg role="img" aria-label="Displayed frames · 600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>33.33 – 33.33 ms</span><span>19.9667 s</span></div></figure><figure><figcaption><strong>GPU busy time</strong><span>12–12 ms · Mean 12 ms · Change +0 ms</span></figcaption><svg role="img" aria-label="GPU busy time · 12–12 ms · Mean 12 ms · Change +0 ms" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>12 – 12 ms</span><span>19.9667 s</span></div></figure></div><p class="trace-note">1% Low uses the slowest 1% of intervals. P95 needs 20 samples, P99 and 1% Low need 100. Generated frames are a subset of displayed frames. Never add the two counts.</p><p class="trace-note">Change compares the median in the last third with the first third.</p></article><article><h3>02 · LibreHardwareMonitor CSV</h3><p>21 samples · 40 s · 2026-12-25 12:30:00 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>GPU temperature</strong><span>65–85 °C · Mean 75 °C · Change +14 °C</span></figcaption><svg role="img" aria-label="GPU temperature · 65–85 °C · Mean 75 °C · Change +14 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,73.00 27.60,69.70 51.20,66.40 74.80,63.10 98.40,59.80 122.00,56.50 145.60,53.20 169.20,49.90 192.80,46.60 216.40,43.30 240.00,40.00 263.60,36.70 287.20,33.40 310.80,30.10 334.40,26.80 358.00,23.50 381.60,20.20 405.20,16.90 428.80,13.60 452.40,10.30 476.00,7.00"/><circle cx="476.00" cy="7.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>65 – 85 °C</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU clock</strong><span>1450–1950 MHz · Mean 1700 MHz · Change -350 MHz</span></figcaption><svg role="img" aria-label="GPU clock · 1450–1950 MHz · Mean 1700 MHz · Change -350 MHz" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>1450 – 1950 MHz</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU power</strong><span>150–190 W · Mean 170 W · Change -28 W</span></figcaption><svg role="img" aria-label="GPU power · 150–190 W · Mean 170 W · Change -28 W" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>150 – 190 W</span><span>40 s</span></div></figure><figure><figcaption><strong>CPU temperature</strong><span>68–68 °C · Mean 68 °C · Change +0 °C</span></figcaption><svg role="img" aria-label="CPU temperature · 68–68 °C · Mean 68 °C · Change +0 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 27.60,40.00 51.20,40.00 74.80,40.00 98.40,40.00 122.00,40.00 145.60,40.00 169.20,40.00 192.80,40.00 216.40,40.00 240.00,40.00 263.60,40.00 287.20,40.00 310.80,40.00 334.40,40.00 358.00,40.00 381.60,40.00 405.20,40.00 428.80,40.00 452.40,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>68 – 68 °C</span><span>40 s</span></div></figure></div><p class="trace-note">Change compares the median in the last third with the first third.</p></article></div><section class="block block-device" id="device"><h2>Your device and suggested graphics tier</h2><div class="tail-summary"><div class="tail-meta"><span>GPU reference tier</span><strong>Ultra</strong><span class="badge">Estimated from listed GPUs</span></div><p class="tail-title">NVIDIA GeForce RTX 4070 / 32GB RAM / Windows 11 Pro (Build 22631)</p></div><details class="tail-details"><summary>Device details and official specifications</summary><div class="body"><p class="anchor">官方极致配置参考：RTX 3060 / RX 7600 XT / Arc A750</p><h3>Device details</h3><dl><div><dt>处理器</dt><dd>未获取</dd></div><div><dt>显卡</dt><dd>NVIDIA GeForce RTX 4070（独立显卡），驱动 32.0.15.6590（2025-12-23 构建）</dd></div><div><dt>显存</dt><dd>容量待核对</dd></div><div><dt>内存</dt><dd>32GB</dd></div><div><dt>系统</dt><dd>Windows 11 Pro（Build 22631）</dd></div><div><dt>游戏位置</dt><dd>&lt;GAME_ROOT&gt;</dd></div></dl><h3>Your PC and the official specifications</h3><div class="spec-row"><div><span class="spec-item">显卡</span><div class="spec-ref">Official tier reference：平衡档 GTX 1060 6GB / RX 580 8GB / Arc A380；精致档 RTX 2060 / RTX 3050 Laptop / RX 5700 XT / Arc A580；极致档 RTX 3060 / RX 7600 XT / Arc A750</div><div>Your device：NVIDIA GeForce RTX 4070（独立显卡），按官方参考卡推算：极致档</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">内存</span><div class="spec-ref">Official tier reference：平衡档/精致档/极致档 16GB</div><div>Your device：32GB</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">操作系统</span><div class="spec-ref">Official tier reference：平衡档 Windows 10 22H2 及以上；精致档/极致档 Windows 11 24H2 及以上</div><div>Your device：Windows 11 Pro（Build 22631）（低于极致档参考值）</div></div><span class="badge mid">部分满足</span></div><div class="spec-row"><div><span class="spec-item">处理器</span><div class="spec-ref">Official tier reference：平衡档 i5 6600 / R5 1600X；精致档 i7 6700 / R5 2600；极致档 i7 10700 / R5 5600</div><div>Your device：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">预留空间</span><div class="spec-ref">Official tier reference：60GB 以上（SSD 为佳）</div><div>Your device：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">独显模式</span><div class="spec-ref">Official tier reference：建议使用独立显卡运行（官方帮助中心排查指引）</div><div>Your device：检测到独立显卡，已设置按应用高性能偏好</div></div><span class="badge low">满足</span></div><p class="small">显卡对照结果为极致档（按官方参考卡推算）。对照中存在差异的项目有操作系统。处理器、预留空间缺少可比较的数据。配置对照不能单独确定闪退原因。</p><details><summary>Current settings and evidence</summary><div class="body"><p><strong>Current settings (local reading)</strong>：未找到画质设置文件 GameUserSettings.ini。</p><p class="small muted">Reading：首次保存画质设置前，游戏可能还没有生成这个文件。</p><ol class="small"><li>打开游戏「设置 → 图像」，核对当前预设和各项画质设置。</li></ol><p><strong>Basis</strong>：对照官方配置表，NVIDIA GeForce RTX 4070 对应极致档。RTX 40 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060【技术推断】。参考资料　《无限暖暖》机型配置说明 / 2026-11-25 / 适用 3.0（https://infinitynikki.nuanpaper.com/news/1173）。</p><p><strong>Differences from the official specifications</strong></p><ul><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li></ul><p><strong>How this was assessed</strong></p><ul><li>未读到 UE 日志中的专用显存字段。如公告对同型号有容量要求，请另行核对显存版本。</li><li>缺少同一时刻的显存用量或预算，无法判断是否超额。</li><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li><li>显卡参考型号来自官方《机型配置说明》。具体画质设置属于技术建议。</li></ul></div></details><div class="cite">Source of tier thresholds：《无限暖暖》机型配置说明 · 2026-11-25 · 3.0 · Official specifications checked for this report <code>https://infinitynikki.nuanpaper.com/news/1173</code> · <a href="#official-verification">Full source index under Official verification</a></div><p class="muted small">硬件档位根据显卡型号对照。处理器、内存和操作系统需分别核对。</p></div></details></section><section id="official-verification"><h2>Official sources and verification</h2><div class="card"><p class="small">Check which game version the sources cover. Hardware requirements are a reference, and settings depend on the scene.</p></div><dl><div><dt>Verification status</dt><dd>Checked the official requirements (2026-12-25T20:00:00+08:00). See the Technical view for other notices.</dd></div><div><dt>Information source</dt><dd>Official text reviewed</dd></div><div><dt>Checked at</dt><dd>2026-12-29T08:00:00+00:00</dd></div><div><dt>Retrieved</dt><dd>2026-12-25T20:00:00+08:00</dd></div></dl><h3>Source of tier thresholds</h3><dl><div><dt>Title</dt><dd>《无限暖暖》机型配置说明</dd></div><div><dt>Source URL (plain text, not auto-opened)</dt><dd><code>https://infinitynikki.nuanpaper.com/news/1173</code></dd></div><div><dt>Published at</dt><dd>2026-11-25</dd></div><div><dt>Retrieved</dt><dd>2026-12-25T20:00:00+08:00</dd></div><div><dt>Applicable game version</dt><dd>3.0</dd></div><div><dt>Evidence level</dt><dd>Official</dd></div><div><dt>Basis</dt><dd>Official specifications checked for this report</dd></div></dl><h3>Known issues</h3><div class="table-wrap"><table><thead><tr><th>Item</th><th>Official status</th><th>Official fixed version</th><th>Source</th></tr></thead><tbody><tr><td>特定场景 PC 客户端异常退出（官方版本说明列明修复）</td><td>Fixed according to the release notes</td><td>3.0</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td></tr></tbody></table></div><h3>Announcements, known issues and help pages</h3><div class="table-wrap"><table><thead><tr><th>Category</th><th>Title</th><th>Source URL (plain text, not auto-opened)</th><th>Published at</th><th>Retrieved</th><th>Applicable game version</th><th>Evidence level</th><th>Access</th></tr></thead><tbody><tr><td>Requirements</td><td>《无限暖暖》机型配置说明</td><td><code>https://infinitynikki.nuanpaper.com/news/1173</code></td><td>2026-11-25</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>Official</td><td>full text</td></tr><tr><td>Release notice</td><td>《无限暖暖》3.0 版本更新说明</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td><td>2026-11-26</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>Official</td><td>full text</td></tr></tbody></table></div></section><section id="probes"><h2>Check results</h2><div class="table-wrap"><table><thead><tr><th>Check</th><th>Status</th><th>Time (ms)</th><th>Note</th></tr></thead><tbody><tr><td>Windows device information</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Windows, RAM and virtual memory</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>CPU</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Graphics adapters and drivers</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Game location</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Disk space and install path</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Background apps and overlays</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Runtimes and system components</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Shared shader cache</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Game cache file details</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Game configuration</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Windows and driver settings</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Background GPU use</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Windows event query</td><td><span class="badge">Completed</span></td><td>0</td><td>Checked the last 7 days. Events for review · 0</td></tr><tr><td>Game logs and crash files</td><td><span class="badge mid">Not found</span></td><td>0</td><td>Logs found 0, read 0. CrashContext files read 0, dumps found 0, links skipped 0.</td></tr><tr><td>Dump structure</td><td><span class="badge mid">Skipped</span></td><td>0</td><td>Skipped for the reported symptom.</td></tr><tr><td>Game log analysis</td><td><span class="badge">Completed</span></td><td>0</td><td>UE logs parsed 0, distinct errors 0.</td></tr><tr><td>CrashContext reports</td><td><span class="badge">Completed</span></td><td>0</td><td>CrashContext files read 0, unsafe XML skipped 0.</td></tr><tr><td>Windows Error Reporting (WER)</td><td><span class="badge">Completed</span></td><td>0</td><td>Windows error reports read 0, relevant 0.</td></tr><tr><td>Windows event analysis</td><td><span class="badge">Completed</span></td><td>0</td><td>Relevant events 0, unrelated 0, event 41 records 0.</td></tr><tr><td>Compare incident times</td><td><span class="badge">Completed</span></td><td>0</td><td>Distinct errors 0, corroborated 0, timeline entries 0, related notices 0.</td></tr><tr><td>Rank possible causes</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Score error categories</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Graphics settings and VRAM</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Compare hardware requirements</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Prepare instructions</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Review symptoms against records</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr></tbody></table></div></section><section id="scope"><h2>Scope</h2><div class="card"><h3>How the checks work</h3><p class="small">AI checks local records and consults official sources separately. Only steps approved in chat can run.</p></div><div class="card"><h3>Supported checks</h3><p class="small">Hardware, drivers, system settings, background apps and game and Windows records. Only selected fields are read from game settings and dumps. See the check results for coverage.</p></div><div class="card"><h3>Excluded operations</h3><p class="small">No dump memory access, game edits, system changes, anti-cheat access, software installation, process termination or log uploads. Repairs and cache changes require separate confirmation.</p></div></section>
+<section id="overview"><h2>Infinity Nikki · Frame rate and stutter</h2><p class="cause">Temperatures rose while clocks fell. Check for throttling.</p><ul><li>Trace 1 · Full trace · Average displayed rate 30 FPS, Target 60 FPS</li><li>Requested target is 60 FPS</li><li>Trace 2 · Last third vs first, GPU temperature +14 °C, GPU clock -350 MHz, GPU power -28 W</li><li>World exploration · Compare movement with standing still and early with later play. Check view distance, streaming and RAM.</li><li>Traces with absolute times overlap by 19.967 s. Compare matching periods only. Statistics stay separate.</li><li>Load and temperature changes are clues. System readings include other programs.</li><li>Check whether rising temperatures and falling clocks coincide. Review vendor limits, workload and airflow.</li></ul></section><div class="source-review"><details><summary>Source dates and applicability</summary><div><div class="body"><p>This driver is unlisted or cannot be matched. Check the vendor&#x27;s release notes.</p></div></div></details></div><div class="traces"><h2>Performance over time</h2><article><h3>01 · PresentMon</h3><p>600 samples · 19.9667 s · 2026-12-25 12:30:05 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>Displayed frames</strong><span>600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)</span></figcaption><svg role="img" aria-label="Displayed frames · 600 frames · Mean 30 FPS · 1% Low 30 FPS · P95 33.33 ms · P99 33.33 ms · 0 intervals (&gt; 66.66 ms)" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>33.33 – 33.33 ms</span><span>19.9667 s</span></div></figure><figure><figcaption><strong>GPU busy time</strong><span>12–12 ms · Mean 12 ms · Change +0 ms</span></figcaption><svg role="img" aria-label="GPU busy time · 12–12 ms · Mean 12 ms · Change +0 ms" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 4.79,40.00 15.03,40.00 25.28,40.00 35.52,40.00 45.76,40.00 56.01,40.00 66.25,40.00 76.49,40.00 86.74,40.00 96.98,40.00 107.23,40.00 117.47,40.00 127.71,40.00 137.96,40.00 148.20,40.00 158.44,40.00 168.69,40.00 178.93,40.00 189.17,40.00 199.42,40.00 209.66,40.00 219.91,40.00 230.15,40.00 240.39,40.00 250.64,40.00 260.88,40.00 271.12,40.00 281.37,40.00 291.61,40.00 301.86,40.00 312.10,40.00 322.34,40.00 332.59,40.00 342.83,40.00 353.08,40.00 363.32,40.00 373.56,40.00 383.81,40.00 394.05,40.00 404.29,40.00 414.54,40.00 424.78,40.00 435.02,40.00 445.27,40.00 455.51,40.00 465.75,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>12 – 12 ms</span><span>19.9667 s</span></div></figure></div><p class="trace-note">1% Low uses the slowest 1% of intervals. P95 needs 20 samples, P99 and 1% Low need 100. Generated frames are a subset of displayed frames. Never add the two counts.</p><p class="trace-note">Change compares the median in the last third with the first third.</p></article><article><h3>02 · LibreHardwareMonitor CSV</h3><p>21 samples · 40 s · 2026-12-25 12:30:00 UTC</p><div class="trace-grid-box"><figure><figcaption><strong>GPU temperature</strong><span>65–85 °C · Mean 75 °C · Change +14 °C</span></figcaption><svg role="img" aria-label="GPU temperature · 65–85 °C · Mean 75 °C · Change +14 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,73.00 27.60,69.70 51.20,66.40 74.80,63.10 98.40,59.80 122.00,56.50 145.60,53.20 169.20,49.90 192.80,46.60 216.40,43.30 240.00,40.00 263.60,36.70 287.20,33.40 310.80,30.10 334.40,26.80 358.00,23.50 381.60,20.20 405.20,16.90 428.80,13.60 452.40,10.30 476.00,7.00"/><circle cx="476.00" cy="7.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>65 – 85 °C</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU clock</strong><span>1450–1950 MHz · Mean 1700 MHz · Change -350 MHz</span></figcaption><svg role="img" aria-label="GPU clock · 1450–1950 MHz · Mean 1700 MHz · Change -350 MHz" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>1450 – 1950 MHz</span><span>40 s</span></div></figure><figure><figcaption><strong>GPU power</strong><span>150–190 W · Mean 170 W · Change -28 W</span></figcaption><svg role="img" aria-label="GPU power · 150–190 W · Mean 170 W · Change -28 W" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,7.00 27.60,10.30 51.20,13.60 74.80,16.90 98.40,20.20 122.00,23.50 145.60,26.80 169.20,30.10 192.80,33.40 216.40,36.70 240.00,40.00 263.60,43.30 287.20,46.60 310.80,49.90 334.40,53.20 358.00,56.50 381.60,59.80 405.20,63.10 428.80,66.40 452.40,69.70 476.00,73.00"/><circle cx="476.00" cy="73.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>150 – 190 W</span><span>40 s</span></div></figure><figure><figcaption><strong>CPU temperature</strong><span>68–68 °C · Mean 68 °C · Change +0 °C</span></figcaption><svg role="img" aria-label="CPU temperature · 68–68 °C · Mean 68 °C · Change +0 °C" viewBox="0 0 480 80" preserveAspectRatio="none"><path class="trace-grid" d="M4 7H476M4 40H476M4 73H476"/><polyline class="trace-line" points="4.00,40.00 27.60,40.00 51.20,40.00 74.80,40.00 98.40,40.00 122.00,40.00 145.60,40.00 169.20,40.00 192.80,40.00 216.40,40.00 240.00,40.00 263.60,40.00 287.20,40.00 310.80,40.00 334.40,40.00 358.00,40.00 381.60,40.00 405.20,40.00 428.80,40.00 452.40,40.00 476.00,40.00"/><circle cx="476.00" cy="40.00" r="3.1"/></svg><div class="trace-axis"><span>0 s</span><span>68 – 68 °C</span><span>40 s</span></div></figure></div><p class="trace-note">Change compares the median in the last third with the first third.</p></article></div><section class="block block-device" id="device"><h2>Your device and suggested graphics tier</h2><div class="tail-summary"><div class="tail-meta"><span>GPU reference tier</span><strong>Ultra</strong><span class="badge">Estimated from listed GPUs</span></div><p class="tail-title">NVIDIA GeForce RTX 4070 / 32GB RAM / Windows 11 Pro (Build 22631)</p></div><details class="tail-details"><summary>Device details and official specifications</summary><div><div class="body"><p class="anchor">官方极致配置参考：RTX 3060 / RX 7600 XT / Arc A750</p><h3>Device details</h3><dl><div><dt>处理器</dt><dd>未获取</dd></div><div><dt>显卡</dt><dd>NVIDIA GeForce RTX 4070（独立显卡），驱动 32.0.15.6590（2025-12-23 构建）</dd></div><div><dt>显存</dt><dd>容量待核对</dd></div><div><dt>内存</dt><dd>32GB</dd></div><div><dt>系统</dt><dd>Windows 11 Pro（Build 22631）</dd></div><div><dt>游戏位置</dt><dd>&lt;GAME_ROOT&gt;</dd></div></dl><h3>Your PC and the official specifications</h3><div class="spec-row"><div><span class="spec-item">显卡</span><div class="spec-ref">Official tier reference：平衡档 GTX 1060 6GB / RX 580 8GB / Arc A380；精致档 RTX 2060 / RTX 3050 Laptop / RX 5700 XT / Arc A580；极致档 RTX 3060 / RX 7600 XT / Arc A750</div><div>Your device：NVIDIA GeForce RTX 4070（独立显卡），按官方参考卡推算：极致档</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">内存</span><div class="spec-ref">Official tier reference：平衡档/精致档/极致档 16GB</div><div>Your device：32GB</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">操作系统</span><div class="spec-ref">Official tier reference：平衡档 Windows 10 22H2 及以上；精致档/极致档 Windows 11 24H2 及以上</div><div>Your device：Windows 11 Pro（Build 22631）（低于极致档参考值）</div></div><span class="badge mid">部分满足</span></div><div class="spec-row"><div><span class="spec-item">处理器</span><div class="spec-ref">Official tier reference：平衡档 i5 6600 / R5 1600X；精致档 i7 6700 / R5 2600；极致档 i7 10700 / R5 5600</div><div>Your device：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">预留空间</span><div class="spec-ref">Official tier reference：60GB 以上（SSD 为佳）</div><div>Your device：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">独显模式</span><div class="spec-ref">Official tier reference：建议使用独立显卡运行（官方帮助中心排查指引）</div><div>Your device：检测到独立显卡，已设置按应用高性能偏好</div></div><span class="badge low">满足</span></div><p class="small">显卡对照结果为极致档（按官方参考卡推算）。对照中存在差异的项目有操作系统。处理器、预留空间缺少可比较的数据。配置对照不能单独确定闪退原因。</p><details><summary>Current settings and evidence</summary><div><div class="body"><p><strong>Current settings (local reading)</strong>：未找到画质设置文件 GameUserSettings.ini。</p><p class="small muted">Reading：首次保存画质设置前，游戏可能还没有生成这个文件。</p><ol class="small"><li>打开游戏「设置 → 图像」，核对当前预设和各项画质设置。</li></ol><p><strong>Basis</strong>：对照官方配置表，NVIDIA GeForce RTX 4070 对应极致档。RTX 40 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060【技术推断】。参考资料　《无限暖暖》机型配置说明 / 2026-11-25 / 适用 3.0（https://infinitynikki.nuanpaper.com/news/1173）。</p><p><strong>Differences from the official specifications</strong></p><ul><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li></ul><p><strong>How this was assessed</strong></p><ul><li>未读到 UE 日志中的专用显存字段。如公告对同型号有容量要求，请另行核对显存版本。</li><li>缺少同一时刻的显存用量或预算，无法判断是否超额。</li><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li><li>显卡参考型号来自官方《机型配置说明》。具体画质设置属于技术建议。</li></ul></div></div></details><div class="cite">Source of tier thresholds：《无限暖暖》机型配置说明 · 2026-11-25 · 3.0 · Official specifications checked for this report <code>https://infinitynikki.nuanpaper.com/news/1173</code> · <a href="#official-verification">Full source index under Official verification</a></div><p class="muted small">硬件档位根据显卡型号对照。处理器、内存和操作系统需分别核对。</p></div></div></details></section><section id="official-verification"><h2>Official sources and verification</h2><div class="card"><p class="small">Check which game version the sources cover. Hardware requirements are a reference, and settings depend on the scene.</p></div><dl><div><dt>Verification status</dt><dd>Checked the official requirements (2026-12-25T20:00:00+08:00). See the Technical view for other notices.</dd></div><div><dt>Information source</dt><dd>Official text reviewed</dd></div><div><dt>Checked at</dt><dd>2026-12-29T08:00:00+00:00</dd></div><div><dt>Retrieved</dt><dd>2026-12-25T20:00:00+08:00</dd></div></dl><h3>Source of tier thresholds</h3><dl><div><dt>Title</dt><dd>《无限暖暖》机型配置说明</dd></div><div><dt>Source URL (plain text, not auto-opened)</dt><dd><code>https://infinitynikki.nuanpaper.com/news/1173</code></dd></div><div><dt>Published at</dt><dd>2026-11-25</dd></div><div><dt>Retrieved</dt><dd>2026-12-25T20:00:00+08:00</dd></div><div><dt>Applicable game version</dt><dd>3.0</dd></div><div><dt>Evidence level</dt><dd>Official</dd></div><div><dt>Basis</dt><dd>Official specifications checked for this report</dd></div></dl><h3>Known issues</h3><div class="table-wrap"><table><thead><tr><th>Item</th><th>Official status</th><th>Official fixed version</th><th>Source</th></tr></thead><tbody><tr><td>特定场景 PC 客户端异常退出（官方版本说明列明修复）</td><td>Fixed according to the release notes</td><td>3.0</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td></tr></tbody></table></div><h3>Announcements, known issues and help pages</h3><div class="table-wrap"><table><thead><tr><th>Category</th><th>Title</th><th>Source URL (plain text, not auto-opened)</th><th>Published at</th><th>Retrieved</th><th>Applicable game version</th><th>Evidence level</th><th>Access</th></tr></thead><tbody><tr><td>Requirements</td><td>《无限暖暖》机型配置说明</td><td><code>https://infinitynikki.nuanpaper.com/news/1173</code></td><td>2026-11-25</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>Official</td><td>full text</td></tr><tr><td>Release notice</td><td>《无限暖暖》3.0 版本更新说明</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td><td>2026-11-26</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>Official</td><td>full text</td></tr></tbody></table></div></section><section id="probes"><h2>Check results</h2><div class="table-wrap"><table><thead><tr><th>Check</th><th>Status</th><th>Time (ms)</th><th>Note</th></tr></thead><tbody><tr><td>Windows device information</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Windows, RAM and virtual memory</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>CPU</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Graphics adapters and drivers</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Game location</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Disk space and install path</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Background apps and overlays</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Runtimes and system components</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Shared shader cache</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Game cache file details</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Game configuration</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Windows and driver settings</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Background GPU use</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Windows event query</td><td><span class="badge">Completed</span></td><td>0</td><td>Checked the last 7 days. Events for review · 0</td></tr><tr><td>Game logs and crash files</td><td><span class="badge mid">Not found</span></td><td>0</td><td>Logs found 0, read 0. CrashContext files read 0, dumps found 0, links skipped 0.</td></tr><tr><td>Dump structure</td><td><span class="badge mid">Skipped</span></td><td>0</td><td>Skipped for the reported symptom.</td></tr><tr><td>Game log analysis</td><td><span class="badge">Completed</span></td><td>0</td><td>UE logs parsed 0, distinct errors 0.</td></tr><tr><td>CrashContext reports</td><td><span class="badge">Completed</span></td><td>0</td><td>CrashContext files read 0, unsafe XML skipped 0.</td></tr><tr><td>Windows Error Reporting (WER)</td><td><span class="badge">Completed</span></td><td>0</td><td>Windows error reports read 0, relevant 0.</td></tr><tr><td>Windows event analysis</td><td><span class="badge">Completed</span></td><td>0</td><td>Relevant events 0, unrelated 0, event 41 records 0.</td></tr><tr><td>Compare incident times</td><td><span class="badge">Completed</span></td><td>0</td><td>Distinct errors 0, corroborated 0, timeline entries 0, related notices 0.</td></tr><tr><td>Rank possible causes</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Score error categories</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Graphics settings and VRAM</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Compare hardware requirements</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Prepare instructions</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr><tr><td>Review symptoms against records</td><td><span class="badge">Completed</span></td><td>0</td><td>—</td></tr></tbody></table></div></section><section id="scope"><h2>Scope</h2><div class="card"><h3>How the checks work</h3><p class="small">AI checks local records and consults official sources separately. Only steps approved in chat can run.</p></div><div class="card"><h3>Supported checks</h3><p class="small">Hardware, drivers, system settings, background apps and game and Windows records. Only selected fields are read from game settings and dumps. See the check results for coverage.</p></div><div class="card"><h3>Excluded operations</h3><p class="small">No dump memory access, game edits, system changes, anti-cheat access, software installation, process termination or log uploads. Repairs and cache changes require separate confirmation.</p></div></section>
 
 </div>
 </main>
@@ -583,6 +678,92 @@ Steps to reproduce  [please fill in]</pre><button type="button" class="copy-summ
 </footer>
 </div>
 <script>
+const NikkiMotion=(()=>{
+  const media=matchMedia("screen and (prefers-reduced-motion:no-preference)");
+  const active=new Map();
+  const enabled=()=>media.matches && !!Element.prototype.animate && !document.documentElement.classList.contains("printing");
+  function stop(){
+    for(const a of active.values())a.cancel();
+    active.clear();
+  }
+  if(media.addEventListener)media.addEventListener("change",stop);
+  else media.addListener(stop);
+  // A closing disclosure is still rendered. Skip it when tabbing until it settles.
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Tab"||!enabled()||!document.getAnimations)return;
+    for(const a of document.getAnimations()){
+      if(a.transitionProperty!=="--fold")continue;
+      const body=a.effect.target.lastElementChild;
+      body.inert=true;
+      const release=()=>{body.inert=false};
+      a.finished.then(release,release);
+    }
+  },true);
+  window.addEventListener("beforeprint",()=>{
+    stop();
+    document.documentElement.classList.add("printing");
+  });
+  window.addEventListener("afterprint",()=>{
+    requestAnimationFrame(()=>document.documentElement.classList.remove("printing"));
+  });
+  function cancel(el){
+    const a=active.get(el);
+    if(a){a.cancel();active.delete(el)}
+  }
+  function play(el,from,to,ms){
+    if(!enabled())return;
+    if(active.has(el)){
+      const style=getComputedStyle(el);
+      for(const key of Object.keys(from))from[key]=style[key];
+      cancel(el);
+    }
+    const a=el.animate([from,to],{duration:ms,easing:"cubic-bezier(0,0,.3,1)"});
+    active.set(el,a);
+    a.onfinish=a.oncancel=()=>{if(active.get(el)===a)active.delete(el)};
+  }
+  function enter(el,x=0,y=4,ms=200){
+    play(el,{opacity:.55,translate:x+"px "+y+"px"},{opacity:1,translate:"0 0"},ms);
+  }
+  function resize(box,change){
+    if(!enabled()||!box.isConnected)return change();
+    const before=box.getBoundingClientRect().height;
+    cancel(box);
+    change();
+    const after=box.getBoundingClientRect().height;
+    const frame=h=>({height:h+"px",overflow:"clip"});
+    if(before!==after&&Math.abs(before-after)<innerHeight)play(box,frame(before),frame(after),220);
+  }
+  function status(el,value){
+    el.textContent=value;
+    if(value)enter(el,0,3,150);
+  }
+  return {play,enter,resize,status,stop};
+})();
+
+let copyRequest=0;
+async function copyNoteText(node,done){
+  const request=++copyRequest, text=node.textContent;
+  let copied=true;
+  try{await navigator.clipboard.writeText(text)}catch{copied=false}
+  if(request!==copyRequest||!node.isConnected||node.textContent!==text||
+     node.closest("details:not([open])")||!node.parentElement.getClientRects().length)return;
+  if(!copied){
+    const range=document.createRange(), selection=window.getSelection();
+    const label=node.hidden && node.nextElementSibling?.querySelector("span")?.firstChild;
+    const start=label?label.data.indexOf(text):-1;
+    if(start>=0){
+      range.setStart(label,start);
+      range.setEnd(label,start+text.length);
+    }else{
+      node.hidden=false;
+      range.selectNodeContents(node);
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  done(copied);
+}
+
 const NikkiRetest = (() => {
   const catalog = {"scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"changes":{"rt_off":["关闭光追","Ray tracing off"],"texture_down":["降低贴图质量","Lower textures"],"cache_clean":["清理缓存","Cache cleared"],"cache_restore":["恢复缓存","Cache restored"],"driver":["更换驱动","Driver changed"],"verify_files":["验证游戏文件","Game files verified"],"overlay_off":["关闭悬浮窗","Overlay off"],"recording_off":["停止录制","Recording off"],"close_app":["退出后台程序","Background app closed"],"runtime":["更改运行库","Runtime changed"],"power_plan":["临时切换电源计划","Power plan trial"],"gpu_preference":["更改游戏显卡偏好","Changed GPU preference"],"graphics_reset":["重置画面配置","Reset display settings"],"pagefile_auto":["自动管理虚拟内存","Automatic paging"],"dism":["修复组件存储","Component store repair"],"sfc":["修复系统文件","System file repair"],"restore":["恢复原设置","Restored settings"],"shadow_down":["降低阴影质量","Lower shadows"],"other":["其他改动","Other change"]},"outcomes":{"not_tested":["尚未复测","Not retested"],"recurred":["仍然复现","Recurred"],"no_recurrence":["暂未复现","No recurrence so far"],"inconclusive":["结果不明","Inconclusive"]}};
   function el(tag, text, cls) {
@@ -630,6 +811,7 @@ const NikkiRetest = (() => {
     const t = (zh, en) => lang ? en : zh;
     const box=el("div",null,"rt-form"), grid=el("div",null,"rt-fields"), fields={};
     const warning=el("p",null,"rt-warning");
+    warning.id="rt-warning";
     warning.setAttribute("role","status");
     root.replaceChildren(box);
     box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
@@ -637,7 +819,8 @@ const NikkiRetest = (() => {
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
-    more.append(el("summary",t("其他改动","More changes")),extra);
+    const fold=el("div");fold.append(extra);
+    more.append(el("summary",t("其他改动","More changes")),fold);
     group.append(el("legend",t("这次改了什么？可多选","What changed? Select all that apply.")),options,more);
     for (const key of new Set([...common,...Object.keys(catalog.changes)])) {
       const control=el("input"), label=el("label");
@@ -659,7 +842,11 @@ const NikkiRetest = (() => {
         if(limit){field.min="1";field.max=String(limit);field.step="1";field.inputMode="numeric";}
       }
       field.value=x[key]||"";
-      field.addEventListener("input",()=>{x[key]=field.value;refresh()});
+      field.addEventListener("input",()=>{
+        x[key]=field.value;
+        if(key==="result" && fields.start.parentElement.hidden!==(x.result==="not_tested"))
+          NikkiMotion.resize(grid,refresh);
+      });
       row.append(field);grid.append(row);fields[key]=field;
     }
     field("scene",t("复测场景","Retest scene"),null,catalog.scenes);
@@ -675,12 +862,19 @@ const NikkiRetest = (() => {
     box.append(reminder,warning);
     function refresh(){
       for (const k of ["start","minutes","runs"])fields[k].parentElement.hidden=x.result==="not_tested";
-      warning.textContent="";
     }
     refresh();
-    box.addEventListener("input",()=>warning.textContent="");
+    box.addEventListener("input",()=>{
+      warning.textContent="";warning.classList.remove("error");
+      for(const f of box.querySelectorAll("[aria-invalid]")){
+        f.removeAttribute("aria-invalid");f.removeAttribute("aria-describedby");
+      }
+    });
     function invalid(key, zh, en) {
-      warning.textContent=t(zh,en);
+      warning.classList.add("error");
+      NikkiMotion.status(warning,t(zh,en));
+      fields[key].setAttribute("aria-invalid","true");
+      fields[key].setAttribute("aria-describedby",warning.id);
       fields[key].focus();
       return false;
     }
@@ -709,25 +903,31 @@ const NikkiRetest = (() => {
     const text=el("pre",null,"rt-preview"), buttons=el("div",null,"rt-actions");
     for(const b of [review,clear,copy])b.type="button";
     text.hidden=copy.hidden=true;
-    box.addEventListener("input",()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    const preview=el("div",null,"rt-output");
+    preview.append(text);
+    box.addEventListener("input",()=>{
+      if(!text.hidden)NikkiMotion.resize(preview,()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    });
     review.addEventListener("click",()=>{
       if(!valid())return;
-      text.textContent=note(data,lang);text.hidden=copy.hidden=false;
-      warning.textContent=t("核对后复制到对话。","Check the text and copy it to chat.");
+      NikkiMotion.resize(preview,()=>{
+        text.textContent=note(data,lang);text.hidden=copy.hidden=false;
+      });
+      NikkiMotion.enter(text);
+      NikkiMotion.status(warning,t("核对后复制到对话。","Check the text and copy it to chat."));
     });
-    clear.addEventListener("click",()=>report(editor,lang));
-    copy.addEventListener("click",async()=>{
+    clear.addEventListener("click",()=>{
+      NikkiMotion.resize(editor,()=>report(editor,lang));
+      editor.querySelector("input").focus();
+      NikkiMotion.enter(editor.firstElementChild);
+    });
+    copy.addEventListener("click",()=>{
       if(text.hidden || !valid() || text.textContent!==note(data,lang))return;
-      try {
-        await navigator.clipboard.writeText(text.textContent);
-        warning.textContent=t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.");
-      } catch {
-        const range=document.createRange();range.selectNodeContents(text);
-        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-        warning.textContent=t("文字已选中，请手动复制。","Text selected. Copy manually.");
-      }
+      copyNoteText(text,ok=>NikkiMotion.status(warning,ok
+        ?t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.")
+        :t("文字已选中，请手动复制。","Text selected. Copy manually.")));
     });
-    buttons.append(review,copy,clear);box.append(text,buttons);
+    buttons.append(review,copy,clear);box.append(preview,buttons);
   }
   return {mount,report,note,localStamp,validVersion};
 })();
@@ -739,7 +939,8 @@ const NikkiRetest = (() => {
   if (editor) NikkiRetest.report(editor, Number(document.documentElement.lang === "en"));
   if (!scope) return;
   const buttons = Array.from(scope.querySelectorAll('.filters button'));
-  const items = scope.querySelectorAll('[data-dim-mode]');
+  const items = scope.querySelectorAll('[data-dim-mode="highlight"]');
+  const lists = scope.querySelectorAll('[data-filter-list]');
   const tracks = Array.from(scope.querySelectorAll('.lane-track'), track => {
     const points = Array.from(track.querySelectorAll('.tl-mark'), mark => ({
       mark, position: parseFloat(mark.style.left), title: mark.title, href: mark.getAttribute('href')
@@ -751,8 +952,9 @@ const NikkiRetest = (() => {
   // Group only dots which collide on this track at the current width. Original event rows
   // and timestamps remain intact. A mixed group opens the first matching event.
   function placeMarkers() {
-    for (const {track, points} of tracks) {
-      const width = track.clientWidth;
+    const widths = tracks.map(({track}) => track.clientWidth);
+    for (const [i, {points}] of tracks.entries()) {
+      const width = widths[i];
       if (!width) continue;
       const groups = [];
       for (const point of points) {
@@ -776,18 +978,31 @@ const NikkiRetest = (() => {
     }
   }
 
-  function apply(dim) {
+  function apply(dim, animate = false) {
+    const filter = dim !== 'all';
     selected = dim;
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dim === dim)));
     items.forEach(item => {
       const matches = dim === item.dataset.dim;
-      const filter = dim !== 'all';
-      item.hidden = filter && !matches && item.dataset.dimMode === 'hide';
-      item.classList.toggle('is-match', filter && matches && item.dataset.dimMode === 'highlight');
+      item.classList.toggle('is-match', filter && matches);
       if (filter && !matches && item.classList.contains('rank-row')) {
         item.querySelector('details').open = false;
       }
     });
+    for (const list of lists) {
+      const live = animate && !list.closest('details:not([open])');
+      const update = () => {
+        for (const row of list.children) {
+          if (!row.dataset.dim) continue;
+          const hide = filter && row.dataset.dim !== dim;
+          if (row.hidden === hide) continue;
+          row.hidden = hide;
+          if (live && !hide) NikkiMotion.enter(row, 0, 3, 160);
+        }
+      };
+      if (live) NikkiMotion.resize(list, update);
+      else update();
+    }
     scope.querySelectorAll('[data-empty]').forEach(message => {
       const list = scope.querySelector('[data-filter-list="' + message.dataset.empty + '"]');
       message.hidden = dim === 'all' || Boolean(list && list.querySelector('[data-dim]:not([hidden])'));
@@ -795,46 +1010,70 @@ const NikkiRetest = (() => {
     placeMarkers();
   }
 
-  buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
+  buttons.forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.dim !== selected) apply(button.dataset.dim, true);
+  }));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
+  const toast = document.createElement('div');
+  toast.className = 'copy-status';
+  toast.setAttribute('role', 'status');
+  document.body.append(toast);
+  let reset;
   scope.querySelectorAll('.copy-phrase,.copy-summary,.copy-recovery').forEach(button => {
     button.hidden = false;
-    const label = button.querySelector('span');
-    const original = label.textContent;
-    let reset;
-    button.addEventListener('click', async () => {
-      const phrase = button.previousElementSibling;
-      try {
-        await navigator.clipboard.writeText(phrase.textContent);
-        label.textContent = button.dataset.copied;
-      } catch {
-        phrase.hidden = false;
-        const range = document.createRange();
-        range.selectNodeContents(phrase);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        label.textContent = button.dataset.select;
-      }
+    button.addEventListener('click', () => copyNoteText(button.previousElementSibling, ok => {
       clearTimeout(reset);
-      reset = setTimeout(() => { label.textContent = original; }, 3000);
-    });
+      toast.classList.toggle('above', button.getBoundingClientRect().bottom > innerHeight - 90);
+      toast.classList.add('visible');
+      NikkiMotion.status(toast, ok ? button.dataset.copied : button.dataset.select);
+      reset = setTimeout(() => toast.classList.remove('visible'), 3000);
+    }));
   });
+  const info = scope.querySelector('.report-info');
+  if (info) {
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && info.open && info.contains(event.target)) {
+        info.open = false;
+        info.querySelector('summary').focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (info.open && !info.contains(event.target) && matchMedia('(min-width:761px)').matches) info.open = false;
+    });
+  }
+  function markSection() {
+    scope.querySelectorAll('.toc a').forEach(a => {
+      if (a.hash === location.hash) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', markSection);
+  markSection();
   scope.addEventListener('click', event => {
     const reason = event.target.closest('.reason > summary');
     if (reason && selected !== 'all') {
       const dim = reason.closest('.rank-row').dataset.dim;
-      if (dim !== selected) apply(dim || 'all');
+      if (dim !== selected) apply(dim || 'all', true);
     }
     const link = event.target.closest('a[href^="#"]');
-    if (!link) return;
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const destination = document.getElementById(link.getAttribute('href').slice(1));
     if (!destination) return;
+    const root = document.documentElement;
+    root.classList.add('follow');
     if (destination.hidden) apply(destination.dataset.dim || 'all');
     const fold = destination.closest('details') || destination.querySelector('.detail-fold');
     if (fold) fold.open = true;
+    requestAnimationFrame(() => {
+      root.classList.remove('follow');
+      NikkiMotion.play(destination, {boxShadow:'0 0 0 3px #9586ba77'}, {boxShadow:'0 0 0 7px transparent'}, 480);
+    });
   });
-  window.addEventListener('resize', placeMarkers);
+  let frame;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(placeMarkers);
+  });
   let printState;
   window.addEventListener('beforeprint', () => {
     if (printState) return;

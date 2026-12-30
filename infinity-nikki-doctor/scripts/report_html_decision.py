@@ -335,10 +335,10 @@ def _share(report, lang):
                   "复制社群求助摘要" if key == "community" else "复制客服反馈摘要")
         opened = " open" if key == "community" else ""
         blocks.append(f'<details class="preview-{key}"{opened}><summary>{label}</summary>'
-                      f'<pre>{esc(texts[key])}</pre>'
+                      f'<div><pre>{esc(texts[key])}</pre>'
                       f'<button type="button" class="copy-summary" hidden data-copied="{esc(tr(lang, "player.copied"))}" '
                       f'data-select="{esc(tr(lang, "player.select"))}"><span aria-live="polite">{button}</span></button>'
-                      '</details>')
+                      '</div></details>')
     return f'<aside class="share"><h2>{title}</h2><p>{note}</p>{"".join(blocks)}</aside>'
 
 

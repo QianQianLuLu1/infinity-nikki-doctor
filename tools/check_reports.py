@@ -1,6 +1,6 @@
 """Optional offline browser checks for the simulated reports.
 
-Run python -B tools/check_reports.py [--screenshots] with Python Playwright and
+Run python -B tools/check_reports.py [--screenshots] [--motion-only | --full-motion] with Python Playwright and
 its Chromium and Firefox binaries installed. No package dependencies, network
 access, host clipboard access, game probes or repair commands are needed.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Browser, Page, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +53,19 @@ CAPTURE = """() => {
 def selected_text(page: Page) -> str:
     # Firefox on Windows exposes OS line endings even for LF-only DOM text.
     return page.evaluate("getSelection().toString()").replace("\r\n", "\n")
+
+
+def offline_page(browser: Browser, errors: list[str], *, js=True, motion="reduce", touch=False) -> Page:
+    width, height = SIZES[1] if touch else SIZES[0]
+    page = browser.new_page(offline=True, java_script_enabled=js, reduced_motion=motion, has_touch=touch,
+                            viewport={"width": width, "height": height}, timezone_id="Asia/Shanghai")
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda req: None if req.resource_type == "document" and
+            req.url.startswith("file:") else errors.append(req.url))
+    if js:
+        page.add_init_script(f"({CAPTURE})()")
+    return page
 
 
 def check_copy(page: Page, case: str, js: bool) -> None:
@@ -137,6 +150,8 @@ def check_retest(page: Page, js: bool, en: bool) -> None:
     review = page.locator(".rt-review").click
     fill_retest(page, review)
     preview = page.locator(".rt-preview")
+    # WebKit can omit clipped lines from innerText until the preview expands.
+    settled(page)
     message = preview.inner_text()
     for piece in ("3.0.1", "2025-12-21T18:15:00+08:00", "Multiple changes" if en else "多项改动"):
         assert piece in message
@@ -154,6 +169,7 @@ def check_retest(page: Page, js: bool, en: bool) -> None:
     page.locator("#rt-result").select_option("not_tested")
     assert not page.locator("#rt-start").is_visible()
     review()
+    settled(page)
     assert ("progress note" if en else "只记录当前进度") in preview.inner_text()
     page.locator(".retest-card>summary").click()
 
@@ -176,7 +192,10 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     page.locator("#update-version").fill("3.1 UID")
     press()
     assert page.locator("#status").inner_text()
+    assert page.locator("#update-version").evaluate("""el => el === document.activeElement &&
+        el.getAttribute('aria-invalid') === 'true' && el.getAttribute('aria-describedby') === 'status'""")
     page.locator("#update-version").fill("3.0.1")
+    assert not page.locator("[aria-invalid]").count()
     select("global")
     press()
     assert all(key in page.locator("#preview").inner_text() for key in ("3.0.1", "只读", "国际服"))
@@ -503,13 +522,17 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         for label in wanted[case]:
             summary = page.locator("#player .source-review summary", has_text=label)
             summary.click()
-            assert summary.locator("..").locator(".body").is_visible()
+            assert summary.locator("..").get_attribute("open") is not None
+            summary.locator("..").locator(".body").wait_for(state="visible")
         assert not page.locator("#player .source-review a").count()
     check_copy(page, case, js)
     if case == "next-visit":
         for destination in ("checkup", "adjustments", "reminders"):
             page.locator(f'.review-links a[href="#{destination}"]').click()
-            assert 0 <= page.locator("#" + destination).bounding_box()["y"] < height
+            page.wait_for_function("""id => {
+              const y = document.getElementById(id).getBoundingClientRect().y;
+              return location.hash === '#' + id && y >= 0 && y < innerHeight;
+            }""", arg=destination)
     if case == "repair-recovery":
         button = page.locator(".copy-recovery")
         phrase = page.locator("#player .recovery-request").text_content()
@@ -528,7 +551,8 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     details = page.locator(".step-details").first
     if details.count():
         details.locator("summary").click()
-        assert details.locator(".body").is_visible()
+        assert details.get_attribute("open") is not None
+        details.locator(".body").wait_for(state="visible")
     page.locator("label[for=mode-professional]").click()
     assert not page.locator("#player").is_visible() and page.locator("#professional").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth") <= width
@@ -558,6 +582,212 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         assert details.locator(".body").is_visible()
 
 
+def settled(page: Page) -> None:
+    # wait_for_function uses eval, which the guide's local-only CSP blocks.
+    assert page.evaluate("""async () => {
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        if (!document.getAnimations().some(a => a.playState === 'running' || a.pending)) return true;
+      } while (performance.now() - start < 2000);
+      return false;
+    }"""), "Animations did not settle"
+
+
+def check_motion(page: Page) -> None:
+    """Exercise actual intermediate frames, immediate state and interrupted transitions."""
+    page.set_viewport_size({"width": 1366, "height": 768})
+    page.goto((ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
+    settled(page)
+    entry = page.locator("#start-quality")
+    entry.hover()
+    settled(page)
+    assert entry.evaluate("b => parseFloat(getComputedStyle(b).translate.split(' ').pop()) < 0")
+    page.mouse.down()
+    settled(page)
+    assert entry.evaluate("b => Number(getComputedStyle(b).scale) < 1")
+    page.mouse.up()
+    page.locator("#q-resolution").fill("2560x1440")
+    control = page.locator("input[value=suggest]")
+    control.focus()
+    before = control.element_handle()
+    page.keyboard.press("ArrowRight")
+    assert page.locator("input[value=trial]").evaluate("el => el.checked && el === document.activeElement")
+    assert before.evaluate("el => el.isConnected"), "The radio group was rebuilt"
+    page.evaluate("""() => {
+      for (const v of ['list','compare','trial','suggest'])
+        document.querySelector('input[value='+v+']').click();
+    }""")
+    settled(page)
+    assert page.locator("#q-resolution").input_value() == "2560x1440"
+    assert page.locator(".branch").evaluate("el => el.clientHeight >= el.scrollHeight - 1")
+    # Direction is sampled during the click itself, independent of WebDriver latency.
+    for button, sign in (("next", 1), ("back", -1)):
+        direction = page.evaluate("""id => {
+          document.getElementById(id).click();
+          const [a] = document.querySelector('#question').getAnimations();
+          return parseFloat(a.effect.getKeyframes()[0].translate);
+        }""", button)
+        assert direction * sign > 0 and page.locator("#title").evaluate("el => el === document.activeElement")
+        settled(page)
+    page.evaluate("""() => {
+      for (const id of ['reset','start-diagnosis','stop']) document.getElementById(id).click();
+    }""")
+    assert "暂停" in page.locator("#title").inner_text()
+    assert page.locator("#question").evaluate("el => !el.getAnimations().length")
+    # A pending denied copy must not select a stale note on a different step.
+    assert page.evaluate("""async () => {
+      let deny;
+      navigator.clipboard.writeText = () => new Promise((_, reject) => {deny = reject});
+      document.querySelector('#next').click();
+      document.querySelector('#back').click();
+      deny();
+      await Promise.resolve();
+      return !document.querySelector('#status').textContent && !getSelection().toString();
+    }""")
+    page.evaluate("Element.prototype.animate = undefined")
+    page.locator("#reset").click()
+    page.locator("#start-quality").click()
+    page.locator("label:has(input[value=compare])").click()
+    assert page.locator("#q-second").is_visible()
+    page.emulate_media(forced_colors="active")
+    assert page.locator(".option:has(input[value=compare])").evaluate(
+        "el => getComputedStyle(el).textDecorationLine.includes('underline')")
+    page.emulate_media(forced_colors="none")
+
+    page.goto((SAMPLES / "P1.html").as_uri())
+    assert page.locator("#player").evaluate("el => getComputedStyle(el).animationName !== 'none'")
+    settled(page)
+    # The native details pseudo-element is not exposed by getAnimations() in all engines.
+    # Read rendered heights on animation frames instead of relying on a specific frame rate.
+    heights = page.locator(".analysis-details").evaluate("""async fold => {
+      async function toggle() {
+        const values = [fold.offsetHeight];
+        fold.querySelector("summary").click();
+        const start = performance.now();
+        do {
+          await new Promise(requestAnimationFrame);
+          values.push(fold.offsetHeight);
+        } while (performance.now() - start < 340);
+        return values;
+      }
+      return [await toggle(), await toggle()];
+    }""")
+    opening, closing = heights
+    assert opening[0] == closing[-1] < opening[-1] == closing[0], heights
+    for frames in heights:
+        assert any(opening[0] < h < opening[-1] for h in frames), frames
+    # A closed disclosure still participates in native find-in-page.
+    assert page.locator(".analysis-details .body").first.evaluate("""body => {
+      if (!window.find) return true;
+      const needle = document.createTextNode("nikki-disclosure-search-test");
+      body.append(needle);
+      const found = window.find(needle.data, false, false, true);
+      needle.remove();
+      getSelection().removeAllRanges();
+      return found;
+    }""")
+    page.locator(".retest-card > summary").focus()
+    page.keyboard.press("Enter")
+    settled(page)
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    assert page.evaluate("!document.activeElement.closest('details:not([open]) > div')")
+    settled(page)
+    assert not page.locator("[inert]").count()
+    page.locator("#mode-player").focus()
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#professional").is_visible()
+    settled(page)
+    info = page.locator(".report-info > summary")
+    info.focus()
+    page.keyboard.press("Enter")
+    page.locator(".report-info .body").wait_for(state="visible")
+    page.keyboard.press("Escape")
+    assert info.evaluate("s => s === document.activeElement && !s.parentNode.open")
+    page.locator(".events-fold > summary").click()
+    settled(page)
+    page.evaluate("""() => {
+      for (const dim of ['gpu_crash','all','gpu_crash'])
+        document.querySelector('button[data-dim='+dim+']').click();
+    }""")
+    assert page.locator(".filters [aria-pressed=true]").get_attribute("data-dim") == "gpu_crash"
+    assert page.evaluate("""() => [...document.querySelectorAll('[data-dim-mode=hide]')]
+      .every(row => row.hidden === (row.dataset.dim !== 'gpu_crash'))""")
+    # Switching the OS preference mid-motion must settle JS and CSS immediately.
+    page.emulate_media(reduced_motion="reduce")
+    settled(page)
+    assert page.evaluate("""() => {
+      const fold = document.querySelector('.reason');
+      fold.open = true;
+      return !document.getAnimations().length && fold.offsetHeight > fold.querySelector('summary').offsetHeight;
+    }""")
+    page.emulate_media(reduced_motion="no-preference")
+    settled(page)
+    page.locator(".tl-mark:visible").first.click()
+    # A visible event can still be moving past the pointer on a smooth scroll.
+    page.wait_for_function("""async () => {
+      const e = document.querySelector('.tl-list li:target');
+      if (!e) return false;
+      const y = scrollY;
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      return y === scrollY && e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().bottom <= innerHeight;
+    }""")
+    page.locator('.toc a[href="#env"]').click()
+    page.wait_for_function("""() => {
+      const y = document.querySelector('#env').getBoundingClientRect().top;
+      return y >= document.querySelector('.toc').getBoundingClientRect().bottom && y < 80;
+    }""")
+    assert page.locator("#env details").first.get_attribute("open") is not None
+    assert page.locator(".toc [aria-current]").get_attribute("href") == "#env"
+    saved = page.evaluate("""() => {
+      const state = [...document.querySelectorAll('details')].map(d => d.open);
+      window.dispatchEvent(new Event('beforeprint'));
+      return state;
+    }""")
+    page.emulate_media(media="print")
+    assert not page.locator("details:not([open])").count()
+    assert not page.evaluate("document.getAnimations().length")
+    page.emulate_media(media="screen")
+    page.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    assert saved == page.evaluate("[...document.querySelectorAll('details')].map(d => d.open)")
+    assert page.locator(".filters [aria-pressed=true]").get_attribute("data-dim") == "gpu_crash"
+    settled(page)
+    page.emulate_media(forced_colors="active")
+    assert page.locator(".switch").evaluate("el => getComputedStyle(el,'::before').outlineStyle === 'solid'")
+    assert page.locator(".filters [aria-pressed=true]").evaluate(
+        "el => getComputedStyle(el).textDecorationLine.includes('underline')")
+
+
+def check_touch(page: Page) -> None:
+    page.goto((ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
+    page.locator("#start-retest").tap()
+    page.locator("label:has(input[value=progress])").tap()
+    page.locator("label:has(input[value=test])").tap()
+    settled(page)
+    assert page.locator(".option:has(input[value=test])").evaluate("el => getComputedStyle(el).translate === 'none'")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.goto((SAMPLES / "P1.html").as_uri())
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', {value:undefined}); true")
+    single = page.locator(".single-copy button").first
+    settled(page)
+    before = single.evaluate("b => [b.offsetTop, b.offsetWidth, b.offsetHeight]")
+    single.tap()
+    assert selected_text(page) == "执行 A1"
+    settled(page)
+    assert before == single.evaluate("b => [b.offsetTop, b.offsetWidth, b.offsetHeight]")
+    assert "手动复制" in page.locator(".copy-status").inner_text()
+    assert single.evaluate("""b => {
+      const notice = document.querySelector('.copy-status').getBoundingClientRect();
+      const button = b.getBoundingClientRect();
+      return button.height >= 44 && (notice.bottom < button.top || notice.top > button.bottom);
+    }""")
+    page.locator('.plan-jumps a[href="#manual-plan"]').tap()
+    page.wait_for_function("() => document.querySelector('#manual-plan').getBoundingClientRect().top < innerHeight")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
 def check_print(page: Page) -> None:
     for name in PRINT:
         page.goto((SAMPLES / f"{name}.html").as_uri())
@@ -577,6 +807,9 @@ def check_print(page: Page) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", action="store_true", help="Refresh selected desktop and mobile PNGs in .screenshots")
+    motion_options = parser.add_mutually_exclusive_group()
+    motion_options.add_argument("--motion-only", action="store_true", help="Only check frames, interruptions and touch")
+    motion_options.add_argument("--full-motion", action="store_true", help="Also replay all scenarios with motion enabled")
     args = parser.parse_args()
     if not __debug__:
         raise RuntimeError("The checks require assertions. Run without -O.")
@@ -592,36 +825,37 @@ def main() -> None:
     with sync_playwright() as pw:
         for engine in (pw.chromium, pw.firefox):
             browser = engine.launch()
-            for js in (True, False):
-                errors = []
-                page = browser.new_page(offline=True, java_script_enabled=js, reduced_motion="reduce", timezone_id="Asia/Shanghai")
-                page.set_default_timeout(5000)
-                page.on("pageerror", lambda error: errors.append(str(error)))
-                page.on("request", lambda req: None if req.resource_type == "document" and
-                        req.url.startswith("file:") else errors.append(req.url))
-                if js:
-                    page.add_init_script(f"({CAPTURE})()")
+            errors = []
+            for check in (check_motion, check_touch):
+                page = offline_page(browser, errors, motion="no-preference", touch=check is check_touch)
+                check(page)
+                assert not errors, errors
+                page.close()
+            print(f"{engine.name} passed motion frames, keyboard, touch and print state", flush=True)
+            modes = [] if args.motion_only else [(True, "reduce"), (False, "reduce")]
+            if args.full_motion:
+                modes.append((True, "no-preference"))
+            for js, motion in modes:
+                page = offline_page(browser, errors, js=js, motion=motion)
+                label = f"{engine.name} JS={js} motion={motion}"
                 for width, height in (*SIZES, (320, 640), (768, 1024), (1024, 768), (1440, 900)):
                     check_guide(page, js, width, height)
                     assert not errors, errors
-                print(f"{engine.name} JS={js} passed offline guide at six sizes", flush=True)
+                print(f"{label} passed offline guide at six sizes", flush=True)
                 for case in CASES:
                     for width, height in SIZES:
                         try:
-                            capture = args.screenshots and engine.name == "chromium" and js
+                            capture = args.screenshots and engine.name == "chromium" and js and motion == "reduce"
                             check_view(page, case, js, width, height, capture)
                             assert not errors, errors
                         except Exception as exc:
-                            raise RuntimeError(f"{engine.name} JS={js} {case} {width}x{height}") from exc
-                print(f"{engine.name} JS={js} passed {len(CASES) * len(SIZES)} views", flush=True)
+                            raise RuntimeError(f"{label} {case} {width}x{height}") from exc
+                print(f"{label} passed {len(CASES) * len(SIZES)} views", flush=True)
                 page.close()
-                if engine.name == "chromium" and js:
+                if engine.name == "chromium" and js and motion == "reduce":
                     # Print on a fresh desktop viewport after the mobile/clipboard tests.
-                    page = browser.new_page(offline=True, viewport={"width":1366, "height":768}, reduced_motion="reduce")
+                    page = offline_page(browser, errors)
                     page.set_default_timeout(15000)
-                    page.on("pageerror", lambda error: errors.append(str(error)))
-                    page.on("request", lambda req: None if req.resource_type == "document" and
-                            req.url.startswith("file:") else errors.append(req.url))
                     check_print(page)
                     assert not errors, errors
                     page.close()

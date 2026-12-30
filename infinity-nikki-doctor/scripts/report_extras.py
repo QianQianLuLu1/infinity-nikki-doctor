@@ -285,10 +285,10 @@ CSS = """
 .review-links{display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:10px}
 .review-links a{padding:5px 10px;background:#fffc;border-radius:10px;border:1px solid var(--seam);
  color:#7a314d;font-size:13px;font-weight:600;text-decoration:none}
-.review-links a:hover,.review-links a:focus{border-color:var(--rose);text-decoration:underline}
+.review-links a:focus-visible{border-color:var(--rose);text-decoration:underline}
 .insight:target{outline:2px solid #b46c86;outline-offset:2px;scroll-margin:14px}
 .copy-recovery{font:inherit;font-size:14px;color:white;background:#17665b;border:0;padding:10px 16px;
- border-radius:12px;min-height:44px;cursor:pointer}.copy-recovery:hover{background:#0d554b}
+ border-radius:12px;min-height:44px;cursor:pointer}
 @media print{.copy-recovery,.review-links{display:none}.insight:target{outline:none}}
 .insight{background:white;border:1px solid var(--seam,var(--line));border-radius:18px;
  padding:clamp(15px,2.6vw,30px);margin:16px auto;color:var(--ink,var(--fg));overflow-wrap:anywhere}

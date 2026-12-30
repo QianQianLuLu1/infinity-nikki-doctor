@@ -1,4 +1,4 @@
-"""Synchronize the offline guide's inline catalog from the Skill, without browser I/O."""
+"""Synchronize the offline guide's inline catalog, motion and retest editor."""
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ import sys
 SKILL = Path(__file__).resolve().parents[1] / "infinity-nikki-doctor"
 sys.path.insert(0, str(SKILL))
 from scripts import SKILL_VERSION
+from scripts.html_motion import CSS as MOTION_CSS, JS as MOTION_JS
 from scripts.retest_ui import CSS as RETEST_CSS, JS as RETEST_JS
 from scripts.quality_advice import GOALS
 from scripts.quality_trial import CHANGES, OPTIONS
@@ -57,8 +58,9 @@ def catalog():
 def main():
     path = SKILL / "assets" / "guide.html"
     source = path.read_text("utf-8")
-    for kind, value in (("css", RETEST_CSS), ("js", RETEST_JS)):
-        start, end = f"/* retest-{kind} */", f"/* end-retest-{kind} */"
+    for kind, value in (("motion-css", MOTION_CSS), ("motion-js", MOTION_JS),
+                        ("retest-css", RETEST_CSS), ("retest-js", RETEST_JS)):
+        start, end = f"/* {kind} */", f"/* end-{kind} */"
         head, body = source.split(start)
         _, tail = body.split(end, 1)
         source = head + start + value + end + tail

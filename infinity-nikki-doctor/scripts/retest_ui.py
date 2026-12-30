@@ -24,16 +24,19 @@ def report_editor(report, lang):
 CSS = """
 .retest-card{background:#fff;border:1px solid #e7d9d9;border-radius:16px;padding:16px 20px;margin:16px 0}
 .retest-card>summary{cursor:pointer;font-size:16px;color:#893950;font-weight:650}
-.retest-card[open]>summary{margin-bottom:14px}
+#retest-editor{display:flow-root}
+#retest-editor>:first-child{margin-top:14px}
 .rt-form{font-size:15px;color:#382e34;max-width:100%;min-width:0}
 .rt-form p{font-size:14px;line-height:1.65;color:#685961;margin:6px 0 12px}
 .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .rt-fields .rt-start{grid-column:1/-1}
 .rt-fields label[hidden],.rt-form [hidden]{display:none!important}
 .rt-more{margin-top:10px}
-.rt-more>summary{cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
-.rt-more[open]>summary{margin-bottom:6px}
+.rt-more>summary{display:flex;align-items:center;width:fit-content;gap:9px;list-style:none;
+cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
+.rt-more .rt-options{padding:6px 2px 2px}
 @media(max-width:540px){.rt-fields{grid-template-columns:1fr}}
+.rt-fields{align-content:start;overflow-clip-margin:7px}
 .rt-fields label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
 .rt-fields input,.rt-fields select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;
 border:1px solid #bfaeb4;background:#fff;border-radius:9px;padding:8px 10px;color:#362f32;font:inherit;font-weight:400}
@@ -49,9 +52,11 @@ border-radius:9px;padding:7px 10px;font-size:14px;min-height:38px}
 .rt-actions button{background:#933754;border:1px solid #933754;color:white;min-height:42px;
 font:inherit;padding:8px 16px;border-radius:10px;cursor:pointer}
 .rt-actions .rt-clear{background:none;color:#82364e}
+.rt-output{display:flow-root}
 .rt-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:14px;border-radius:12px;
 background:#fbf5f4;user-select:all;margin-bottom:0}
-.rt-form .rt-warning{color:#982f35;margin:9px 0 0}
+.rt-form .rt-warning{color:#186658;margin:9px 0 0}
+.rt-form .rt-warning.error{color:#982f35}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
 """
@@ -105,6 +110,7 @@ const NikkiRetest = (() => {
     const t = (zh, en) => lang ? en : zh;
     const box=el("div",null,"rt-form"), grid=el("div",null,"rt-fields"), fields={};
     const warning=el("p",null,"rt-warning");
+    warning.id="rt-warning";
     warning.setAttribute("role","status");
     root.replaceChildren(box);
     box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
@@ -112,7 +118,8 @@ const NikkiRetest = (() => {
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
-    more.append(el("summary",t("其他改动","More changes")),extra);
+    const fold=el("div");fold.append(extra);
+    more.append(el("summary",t("其他改动","More changes")),fold);
     group.append(el("legend",t("这次改了什么？可多选","What changed? Select all that apply.")),options,more);
     for (const key of new Set([...common,...Object.keys(catalog.changes)])) {
       const control=el("input"), label=el("label");
@@ -134,7 +141,11 @@ const NikkiRetest = (() => {
         if(limit){field.min="1";field.max=String(limit);field.step="1";field.inputMode="numeric";}
       }
       field.value=x[key]||"";
-      field.addEventListener("input",()=>{x[key]=field.value;refresh()});
+      field.addEventListener("input",()=>{
+        x[key]=field.value;
+        if(key==="result" && fields.start.parentElement.hidden!==(x.result==="not_tested"))
+          NikkiMotion.resize(grid,refresh);
+      });
       row.append(field);grid.append(row);fields[key]=field;
     }
     field("scene",t("复测场景","Retest scene"),null,catalog.scenes);
@@ -150,12 +161,19 @@ const NikkiRetest = (() => {
     box.append(reminder,warning);
     function refresh(){
       for (const k of ["start","minutes","runs"])fields[k].parentElement.hidden=x.result==="not_tested";
-      warning.textContent="";
     }
     refresh();
-    box.addEventListener("input",()=>warning.textContent="");
+    box.addEventListener("input",()=>{
+      warning.textContent="";warning.classList.remove("error");
+      for(const f of box.querySelectorAll("[aria-invalid]")){
+        f.removeAttribute("aria-invalid");f.removeAttribute("aria-describedby");
+      }
+    });
     function invalid(key, zh, en) {
-      warning.textContent=t(zh,en);
+      warning.classList.add("error");
+      NikkiMotion.status(warning,t(zh,en));
+      fields[key].setAttribute("aria-invalid","true");
+      fields[key].setAttribute("aria-describedby",warning.id);
       fields[key].focus();
       return false;
     }
@@ -184,25 +202,31 @@ const NikkiRetest = (() => {
     const text=el("pre",null,"rt-preview"), buttons=el("div",null,"rt-actions");
     for(const b of [review,clear,copy])b.type="button";
     text.hidden=copy.hidden=true;
-    box.addEventListener("input",()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    const preview=el("div",null,"rt-output");
+    preview.append(text);
+    box.addEventListener("input",()=>{
+      if(!text.hidden)NikkiMotion.resize(preview,()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    });
     review.addEventListener("click",()=>{
       if(!valid())return;
-      text.textContent=note(data,lang);text.hidden=copy.hidden=false;
-      warning.textContent=t("核对后复制到对话。","Check the text and copy it to chat.");
+      NikkiMotion.resize(preview,()=>{
+        text.textContent=note(data,lang);text.hidden=copy.hidden=false;
+      });
+      NikkiMotion.enter(text);
+      NikkiMotion.status(warning,t("核对后复制到对话。","Check the text and copy it to chat."));
     });
-    clear.addEventListener("click",()=>report(editor,lang));
-    copy.addEventListener("click",async()=>{
+    clear.addEventListener("click",()=>{
+      NikkiMotion.resize(editor,()=>report(editor,lang));
+      editor.querySelector("input").focus();
+      NikkiMotion.enter(editor.firstElementChild);
+    });
+    copy.addEventListener("click",()=>{
       if(text.hidden || !valid() || text.textContent!==note(data,lang))return;
-      try {
-        await navigator.clipboard.writeText(text.textContent);
-        warning.textContent=t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.");
-      } catch {
-        const range=document.createRange();range.selectNodeContents(text);
-        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-        warning.textContent=t("文字已选中，请手动复制。","Text selected. Copy manually.");
-      }
+      copyNoteText(text,ok=>NikkiMotion.status(warning,ok
+        ?t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.")
+        :t("文字已选中，请手动复制。","Text selected. Copy manually.")));
     });
-    buttons.append(review,copy,clear);box.append(text,buttons);
+    buttons.append(review,copy,clear);box.append(preview,buttons);
   }
   return {mount,report,note,localStamp,validVersion};
 })();

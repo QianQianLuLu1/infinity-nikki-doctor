@@ -41,13 +41,10 @@ gap:7px;padding:8px 10px;min-height:42px;font-size:14px;cursor:pointer}
 .extras h2{font-size:15px;margin:14px 0 9px}
 .extras p{font-size:14px;margin:0 0 12px}
 button{cursor:pointer;min-height:44px;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 16px;
-font-size:15px;font-weight:600;transition:transform .15s,background-color .15s}
-button:hover{background:#f5eae6;transform:translateY(-1px)}
-button:active{transform:translateY(1px)}
-button:focus-visible,input:focus-visible,a:focus-visible,label:has(:focus-visible),summary:focus-visible{outline:3px solid #187663;outline-offset:3px}
+font-size:15px;font-weight:600}
+button:focus-visible,input:focus-visible,a:focus-visible,.option:has(:focus-visible),summary:focus-visible{outline:3px solid #187663;outline-offset:3px}
 button:disabled{pointer-events:none;opacity:.45}
 .primary{background:var(--accent);color:#fff;min-width:128px;padding-inline:22px}
-.primary:hover{background:#79273f}
 #lang{border-color:#cdbdb6;padding:8px 17px}
 .skiplink{position:absolute;top:-90px;background:var(--paper);padding:10px}
 .skiplink:focus{top:12px;z-index:2}
@@ -69,18 +66,16 @@ li.done span{color:var(--green);background:#e4f1e9;border-color:#a6cbbb}
 #reset{font-weight:500;color:var(--quiet);padding-right:6px}
 h1{font-size:clamp(24px,2.3vw,32px);line-height:1.32;margin:8px 0;letter-spacing:-.04em;text-wrap:balance;outline:none}
 p{margin:0 0 14px;color:var(--quiet);font-size:15px}
-#content{flex:auto;min-width:0}
-#content.enter{animation:appear .24s ease-out}
-@keyframes appear{from{opacity:.25;transform:translateY(5px)}}
+#content,#question{flex:auto;min-width:0}
+#question{display:flex;flex-direction:column}
+.branch{display:flow-root;overflow-clip-margin:7px}
 fieldset{padding:0;margin:18px 0;border:none;min-width:0}
 legend{font-weight:650;margin-bottom:12px;padding:0;font-size:16px}
 .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .choices.many{grid-template-columns:repeat(3,minmax(0,1fr))}
 .option{position:relative;display:flex;align-items:center;gap:10px;min-height:56px;border:1px solid var(--edge);padding:12px;
-border-radius:12px;background:white;cursor:pointer;line-height:1.43;font-size:15px;overflow-wrap:anywhere;
-transition:border-color .14s,transform .14s,background .14s}
-.option:hover{border-color:#c48194;transform:translateY(-1px)}
-.option:has(:checked){background:#fff0f1;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:#802c46;font-weight:600}
+border-radius:12px;background:white;cursor:pointer;line-height:1.43;font-size:15px;overflow-wrap:anywhere}
+.option:has(:checked){background:#fff0f1;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:#802c46}
 input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .option svg{width:22px;height:22px;flex:none;stroke:var(--accent);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .option:not(:has(svg)):before{content:"";width:14px;height:14px;flex:none;border:1px solid #b79fa4;border-radius:50%}
@@ -89,7 +84,6 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .notice{border-left:3px solid #bb6839;background:#fef3e6;border-radius:3px 12px 12px 3px;padding:12px 15px;
 color:#763812;font-size:14px;line-height:1.6;margin:14px 0}
 #stop{color:#854421;background:#fff3e3;border-color:#eac7a3;text-align:left;font-weight:600}
-#stop:hover{background:#ffead0}
 #stop svg{stroke:#a45a24}
 #next{margin-left:0}
 #back[hidden]~#next{margin-left:auto}
@@ -99,8 +93,10 @@ display:block;background:white;margin:8px 0 14px}
 border-radius:14px;padding:20px;font:inherit;user-select:all}
 .actions{padding-top:18px;border-top:1px solid var(--edge);margin-top:12px}
 #skip{margin-left:auto;color:var(--quiet)}
-#status{color:var(--green);font-weight:600;margin-top:8px;font-size:14px}
+#status{color:var(--green);font-weight:600;margin-top:8px;padding-bottom:7px;font-size:14px}
 #status:empty{display:none}
+#question:has(#preview)+#status{display:block;min-height:2.1em}
+@media(max-width:540px){#question:has(#preview)+#status{min-height:3.6em}}
 #status.error{color:#972c32}
 footer{margin-top:17px;color:#776668;font-size:13px;flex-wrap:wrap}
 footer span:first-child:before{content:"";display:inline-block;border-radius:50%;width:8px;height:8px;background:#387864;margin-right:8px}
@@ -119,20 +115,100 @@ p{font-size:14px}h1{margin-top:4px}.notice{font-size:13px;padding:10px}#preview{
 @media(max-height:800px) and (min-width:961px){header{min-height:70px}.panel{padding-block:16px}.option{min-height:50px}h1{margin-top:0}}
 @media(max-width:730px){.panel{padding-inline:14px}.option{font-size:14px;padding:9px 7px}.actions{margin-top:0;padding-top:12px}}
 @media(max-width:365px){.panel{padding-inline:13px}.choices,.choices.many{grid-template-columns:1fr}#lang{padding-inline:10px}}
-@media(prefers-reduced-motion:reduce){*,#content.enter{transition:none;animation:none;transform:none!important}}
+/* motion-css */
+/*! Open Props 1.7.23 · MIT License
+Copyright (c) 2021 Adam Argyle
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+:root{--ease-out-3:cubic-bezier(0,0,.3,1);--ease-3:cubic-bezier(.25,0,.3,1);
+--touch:150ms var(--ease-out-3);--move:220ms var(--ease-3)}
+details>summary{border-radius:6px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
+border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
+details[open]>summary::after{transform:translateY(3px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){
+.rt-options label:hover{border-color:#b2677f}
+.rt-actions button:hover{background:#79273f;color:white}
+.rt-actions .rt-clear:hover{background:#fff1f4;color:#79273f}
+}
+:is(.rt-fields,.field-grid) :is(input,select):focus,#datetime:focus{border-color:#187663;box-shadow:0 0 0 3px #18766315}
+:is(input,select)[aria-invalid=true],.option:has([aria-invalid=true]){
+outline:2px solid #a63744!important;outline-offset:2px;border-color:#a63744!important;box-shadow:none!important}
+@media screen and (pointer:coarse){
+details>summary,.switch label,.filters button,.rt-actions button,.rt-options label,.copy-phrase,.review-links a{min-height:44px}
+.review-links a{display:flex;align-items:center}
+.tl-mark::after{content:"";position:absolute;inset:-8px -3px}
+}
+@media screen and (forced-colors:active){
+.switch::before,.copy-status{outline:2px solid Highlight;outline-offset:-2px}
+.option:has(:checked),.filters [aria-pressed=true],.toc [aria-current]{text-decoration:underline;text-underline-offset:.2em}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+@keyframes settle{from{opacity:.56;translate:0 5px}}
+@keyframes bloom{from{opacity:.55;scale:.94}}
+:where(button,.option,.rt-options label,.checklist label,.switch label,summary,a,input,select){
+transition:color var(--touch),background-color var(--touch),border-color var(--touch),
+box-shadow var(--touch),translate var(--touch),scale var(--touch)}
+@media (hover:hover) and (pointer:fine){
+:where(button:enabled,.option,.plan-jumps a,.review-links a):hover{translate:0 -1px}
+}
+:where(button:enabled,.option,.plan-jumps a,.review-links a):active{
+translate:0 1px;scale:.985;transition-duration:90ms}
+summary::after{transition:transform var(--move)}
+@supports selector(details::details-content) and (transition-behavior:allow-discrete){
+/* Delay hiding on the host. WebKit skips the exit on the pseudo-element. */
+details[open]{--fold:visible}
+details:not([open]){--fold:hidden;transition:--fold 0s 220ms allow-discrete}
+details::details-content{
+display:grid;grid-template:0fr/minmax(0,1fr);overflow:clip;overflow-clip-margin:6px;opacity:0;
+content-visibility:var(--fold);transition:grid-template-rows var(--move),opacity var(--touch)}
+details[open]::details-content{grid-template-rows:1fr;opacity:1}
+@media(min-width:761px){.report-info::details-content{overflow:visible}}
+details>div{min-height:0;min-width:0}
+details:not([open])>div{pointer-events:none}
+details:not([open])>div *{animation:none;transition:none}
+}
+}
+@media print,(prefers-reduced-motion:reduce){
+*,*::before,*::after{transition:none!important;animation:none!important}
+details::details-content{transition:none!important}
+}
+.printing *,.printing *::before,.printing *::after{transition:none!important;animation:none!important}
+.printing details::details-content{transition:none!important}
+/* end-motion-css */
 /* retest-css */
 .retest-card{background:#fff;border:1px solid #e7d9d9;border-radius:16px;padding:16px 20px;margin:16px 0}
 .retest-card>summary{cursor:pointer;font-size:16px;color:#893950;font-weight:650}
-.retest-card[open]>summary{margin-bottom:14px}
+#retest-editor{display:flow-root}
+#retest-editor>:first-child{margin-top:14px}
 .rt-form{font-size:15px;color:#382e34;max-width:100%;min-width:0}
 .rt-form p{font-size:14px;line-height:1.65;color:#685961;margin:6px 0 12px}
 .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .rt-fields .rt-start{grid-column:1/-1}
 .rt-fields label[hidden],.rt-form [hidden]{display:none!important}
 .rt-more{margin-top:10px}
-.rt-more>summary{cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
-.rt-more[open]>summary{margin-bottom:6px}
+.rt-more>summary{display:flex;align-items:center;width:fit-content;gap:9px;list-style:none;
+cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
+.rt-more .rt-options{padding:6px 2px 2px}
 @media(max-width:540px){.rt-fields{grid-template-columns:1fr}}
+.rt-fields{align-content:start;overflow-clip-margin:7px}
 .rt-fields label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
 .rt-fields input,.rt-fields select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;
 border:1px solid #bfaeb4;background:#fff;border-radius:9px;padding:8px 10px;color:#362f32;font:inherit;font-weight:400}
@@ -148,9 +224,11 @@ border-radius:9px;padding:7px 10px;font-size:14px;min-height:38px}
 .rt-actions button{background:#933754;border:1px solid #933754;color:white;min-height:42px;
 font:inherit;padding:8px 16px;border-radius:10px;cursor:pointer}
 .rt-actions .rt-clear{background:none;color:#82364e}
+.rt-output{display:flow-root}
 .rt-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:14px;border-radius:12px;
 background:#fbf5f4;user-select:all;margin-bottom:0}
-.rt-form .rt-warning{color:#982f35;margin:9px 0 0}
+.rt-form .rt-warning{color:#186658;margin:9px 0 0}
+.rt-form .rt-warning.error{color:#982f35}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
 /* end-retest-css */
@@ -158,7 +236,6 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 .entry{position:relative;display:grid;align-content:start;gap:8px;min-height:166px;text-align:left;
 background:#fff;border:1px solid #e4d6d1;border-radius:16px;padding:17px 20px;line-height:1.55}
 .entry:after{content:"→";font:22px/1.4 system-ui;position:absolute;top:17px;right:18px;color:var(--tone)}
-.entry:hover{border-color:var(--tone);background:var(--wash);box-shadow:0 4px 15px #72495509}
 .entry svg{width:38px;height:38px;background:var(--wash);color:var(--tone);border-radius:12px;
 padding:7px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .entry strong{font-size:19px;color:#402e35}.entry span{font-weight:400;font-size:14px;color:#69595e}
@@ -173,6 +250,27 @@ padding:7px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;
 .home .entry span{overflow-wrap:anywhere}.home h1{margin-top:14px}
 #content .route-help{padding:12px 14px;border-radius:10px;background:#f5f1eb;color:#5b4941;margin-top:16px}
 .quality-fields:empty{display:none}
+@media (hover:hover) and (pointer:fine){
+:where(.actions button,#reset,#lang):enabled:hover{background-color:#f5eae6}
+.primary:enabled:hover{background-color:#79273f}
+.option:hover,.checklist label:hover{border-color:#c48194}
+#stop:hover{background-color:#ffead0}
+.entry:enabled:hover{border-color:var(--tone);background-color:var(--wash);box-shadow:0 5px 16px #7249550c}
+}
+.primary:active{background-color:#79273f}
+.entry:active{background-color:var(--wash)}
+.option:active{background-color:#fff0f1}
+@media screen and (prefers-reduced-motion:no-preference){
+.art,.brand svg{animation:bloom 420ms var(--ease-out-3)}
+#steps li,#steps span,.option:before,.option svg{
+transition:color var(--touch),background-color var(--touch),border-color var(--touch),box-shadow var(--touch),stroke var(--touch)}
+#steps [aria-current] span,.option:has(:checked):before,.option:has(:checked) svg{animation:bloom var(--move)}
+.entry:after{transition:translate var(--touch)}
+@media (hover:hover) and (pointer:fine){
+.entry:enabled:hover:not(:active){translate:0 -2px}
+.entry:hover:after{translate:3px 0}
+}
+}
 @media(min-width:541px){.quality-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:730px){#intro,.home aside{display:none}.home .panel{padding-top:20px;min-height:0}
 .entry-grid{gap:10px;margin:16px 0}.entry{min-height:158px;padding:14px;gap:6px}
@@ -240,9 +338,11 @@ padding:7px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;
 </aside>
 <div class="panel">
 <div class="row"><span id="progressText"></span><button id="reset" type="button"></button></div>
+<div id="question">
 <h1 id="title" tabindex="-1"></h1>
 <p id="hint"></p>
 <div id="content"></div>
+</div>
 <div id="status" role="status"></div>
 <div class="actions">
 <button type="button" id="back"></button>
@@ -256,6 +356,93 @@ padding:7px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;
 <script id="catalog" type="application/json">{"changes":{"texture":["贴图质量","Texture quality"],"shadow":["阴影质量","Shadow quality"],"reflection":["反射质量","Reflection quality"],"effects":["特效质量","Effects quality"],"distance":["视距","View distance"],"rt":["光线追踪","Ray tracing"],"cap":["帧率上限","Frame cap"],"resolution":["分辨率","Resolution"]},"goals":{"visuals":["画面优先","Visual quality"],"smooth":["流畅优先","Smoothness"],"balanced":["兼顾两者","Balanced"],"stable":["稳定性优先","Stability"]},"version":"0.12.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}},"attempts":{"verify_files":["校验游戏文件","Verified files"],"cache_clean":["清理缓存","Cleared caches"],"driver":["更换驱动","Changed driver"],"runtime":["安装或修复运行库","Installed or repaired runtime"],"rt_off":["关闭光追","Disabled ray tracing"],"texture_down":["降低贴图质量","Reduced textures"],"shadow_down":["降低阴影","Reduced shadows"],"overlay_off":["关闭悬浮窗","Disabled overlay"],"restart":["重启电脑","Restarted PC"]},"frequency":{"once":["第一次","Once"],"sometimes":["偶尔","Occasional"],"often":["经常","Often"],"always":["每次都出现","Every time"]},"regions":{"cn":["国服","Mainland China"],"global":["国际服","Global"]}}</script>
 <script>
 "use strict";
+/* motion-js */
+const NikkiMotion=(()=>{
+  const media=matchMedia("screen and (prefers-reduced-motion:no-preference)");
+  const active=new Map();
+  const enabled=()=>media.matches && !!Element.prototype.animate && !document.documentElement.classList.contains("printing");
+  function stop(){
+    for(const a of active.values())a.cancel();
+    active.clear();
+  }
+  if(media.addEventListener)media.addEventListener("change",stop);
+  else media.addListener(stop);
+  // A closing disclosure is still rendered. Skip it when tabbing until it settles.
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Tab"||!enabled()||!document.getAnimations)return;
+    for(const a of document.getAnimations()){
+      if(a.transitionProperty!=="--fold")continue;
+      const body=a.effect.target.lastElementChild;
+      body.inert=true;
+      const release=()=>{body.inert=false};
+      a.finished.then(release,release);
+    }
+  },true);
+  window.addEventListener("beforeprint",()=>{
+    stop();
+    document.documentElement.classList.add("printing");
+  });
+  window.addEventListener("afterprint",()=>{
+    requestAnimationFrame(()=>document.documentElement.classList.remove("printing"));
+  });
+  function cancel(el){
+    const a=active.get(el);
+    if(a){a.cancel();active.delete(el)}
+  }
+  function play(el,from,to,ms){
+    if(!enabled())return;
+    if(active.has(el)){
+      const style=getComputedStyle(el);
+      for(const key of Object.keys(from))from[key]=style[key];
+      cancel(el);
+    }
+    const a=el.animate([from,to],{duration:ms,easing:"cubic-bezier(0,0,.3,1)"});
+    active.set(el,a);
+    a.onfinish=a.oncancel=()=>{if(active.get(el)===a)active.delete(el)};
+  }
+  function enter(el,x=0,y=4,ms=200){
+    play(el,{opacity:.55,translate:x+"px "+y+"px"},{opacity:1,translate:"0 0"},ms);
+  }
+  function resize(box,change){
+    if(!enabled()||!box.isConnected)return change();
+    const before=box.getBoundingClientRect().height;
+    cancel(box);
+    change();
+    const after=box.getBoundingClientRect().height;
+    const frame=h=>({height:h+"px",overflow:"clip"});
+    if(before!==after&&Math.abs(before-after)<innerHeight)play(box,frame(before),frame(after),220);
+  }
+  function status(el,value){
+    el.textContent=value;
+    if(value)enter(el,0,3,150);
+  }
+  return {play,enter,resize,status,stop};
+})();
+
+let copyRequest=0;
+async function copyNoteText(node,done){
+  const request=++copyRequest, text=node.textContent;
+  let copied=true;
+  try{await navigator.clipboard.writeText(text)}catch{copied=false}
+  if(request!==copyRequest||!node.isConnected||node.textContent!==text||
+     node.closest("details:not([open])")||!node.parentElement.getClientRects().length)return;
+  if(!copied){
+    const range=document.createRange(), selection=window.getSelection();
+    const label=node.hidden && node.nextElementSibling?.querySelector("span")?.firstChild;
+    const start=label?label.data.indexOf(text):-1;
+    if(start>=0){
+      range.setStart(label,start);
+      range.setEnd(label,start+text.length);
+    }else{
+      node.hidden=false;
+      range.selectNodeContents(node);
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  done(copied);
+}
+/* end-motion-js */
 /* retest-js */
 const NikkiRetest = (() => {
   const catalog = {"scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"changes":{"rt_off":["关闭光追","Ray tracing off"],"texture_down":["降低贴图质量","Lower textures"],"cache_clean":["清理缓存","Cache cleared"],"cache_restore":["恢复缓存","Cache restored"],"driver":["更换驱动","Driver changed"],"verify_files":["验证游戏文件","Game files verified"],"overlay_off":["关闭悬浮窗","Overlay off"],"recording_off":["停止录制","Recording off"],"close_app":["退出后台程序","Background app closed"],"runtime":["更改运行库","Runtime changed"],"power_plan":["临时切换电源计划","Power plan trial"],"gpu_preference":["更改游戏显卡偏好","Changed GPU preference"],"graphics_reset":["重置画面配置","Reset display settings"],"pagefile_auto":["自动管理虚拟内存","Automatic paging"],"dism":["修复组件存储","Component store repair"],"sfc":["修复系统文件","System file repair"],"restore":["恢复原设置","Restored settings"],"shadow_down":["降低阴影质量","Lower shadows"],"other":["其他改动","Other change"]},"outcomes":{"not_tested":["尚未复测","Not retested"],"recurred":["仍然复现","Recurred"],"no_recurrence":["暂未复现","No recurrence so far"],"inconclusive":["结果不明","Inconclusive"]}};
@@ -304,6 +491,7 @@ const NikkiRetest = (() => {
     const t = (zh, en) => lang ? en : zh;
     const box=el("div",null,"rt-form"), grid=el("div",null,"rt-fields"), fields={};
     const warning=el("p",null,"rt-warning");
+    warning.id="rt-warning";
     warning.setAttribute("role","status");
     root.replaceChildren(box);
     box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
@@ -311,7 +499,8 @@ const NikkiRetest = (() => {
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
-    more.append(el("summary",t("其他改动","More changes")),extra);
+    const fold=el("div");fold.append(extra);
+    more.append(el("summary",t("其他改动","More changes")),fold);
     group.append(el("legend",t("这次改了什么？可多选","What changed? Select all that apply.")),options,more);
     for (const key of new Set([...common,...Object.keys(catalog.changes)])) {
       const control=el("input"), label=el("label");
@@ -333,7 +522,11 @@ const NikkiRetest = (() => {
         if(limit){field.min="1";field.max=String(limit);field.step="1";field.inputMode="numeric";}
       }
       field.value=x[key]||"";
-      field.addEventListener("input",()=>{x[key]=field.value;refresh()});
+      field.addEventListener("input",()=>{
+        x[key]=field.value;
+        if(key==="result" && fields.start.parentElement.hidden!==(x.result==="not_tested"))
+          NikkiMotion.resize(grid,refresh);
+      });
       row.append(field);grid.append(row);fields[key]=field;
     }
     field("scene",t("复测场景","Retest scene"),null,catalog.scenes);
@@ -349,12 +542,19 @@ const NikkiRetest = (() => {
     box.append(reminder,warning);
     function refresh(){
       for (const k of ["start","minutes","runs"])fields[k].parentElement.hidden=x.result==="not_tested";
-      warning.textContent="";
     }
     refresh();
-    box.addEventListener("input",()=>warning.textContent="");
+    box.addEventListener("input",()=>{
+      warning.textContent="";warning.classList.remove("error");
+      for(const f of box.querySelectorAll("[aria-invalid]")){
+        f.removeAttribute("aria-invalid");f.removeAttribute("aria-describedby");
+      }
+    });
     function invalid(key, zh, en) {
-      warning.textContent=t(zh,en);
+      warning.classList.add("error");
+      NikkiMotion.status(warning,t(zh,en));
+      fields[key].setAttribute("aria-invalid","true");
+      fields[key].setAttribute("aria-describedby",warning.id);
       fields[key].focus();
       return false;
     }
@@ -383,25 +583,31 @@ const NikkiRetest = (() => {
     const text=el("pre",null,"rt-preview"), buttons=el("div",null,"rt-actions");
     for(const b of [review,clear,copy])b.type="button";
     text.hidden=copy.hidden=true;
-    box.addEventListener("input",()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    const preview=el("div",null,"rt-output");
+    preview.append(text);
+    box.addEventListener("input",()=>{
+      if(!text.hidden)NikkiMotion.resize(preview,()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    });
     review.addEventListener("click",()=>{
       if(!valid())return;
-      text.textContent=note(data,lang);text.hidden=copy.hidden=false;
-      warning.textContent=t("核对后复制到对话。","Check the text and copy it to chat.");
+      NikkiMotion.resize(preview,()=>{
+        text.textContent=note(data,lang);text.hidden=copy.hidden=false;
+      });
+      NikkiMotion.enter(text);
+      NikkiMotion.status(warning,t("核对后复制到对话。","Check the text and copy it to chat."));
     });
-    clear.addEventListener("click",()=>report(editor,lang));
-    copy.addEventListener("click",async()=>{
+    clear.addEventListener("click",()=>{
+      NikkiMotion.resize(editor,()=>report(editor,lang));
+      editor.querySelector("input").focus();
+      NikkiMotion.enter(editor.firstElementChild);
+    });
+    copy.addEventListener("click",()=>{
       if(text.hidden || !valid() || text.textContent!==note(data,lang))return;
-      try {
-        await navigator.clipboard.writeText(text.textContent);
-        warning.textContent=t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.");
-      } catch {
-        const range=document.createRange();range.selectNodeContents(text);
-        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-        warning.textContent=t("文字已选中，请手动复制。","Text selected. Copy manually.");
-      }
+      copyNoteText(text,ok=>NikkiMotion.status(warning,ok
+        ?t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.")
+        :t("文字已选中，请手动复制。","Text selected. Copy manually.")));
     });
-    buttons.append(review,copy,clear);box.append(text,buttons);
+    buttons.append(review,copy,clear);box.append(preview,buttons);
   }
   return {mount,report,note,localStamp,validVersion};
 })();
@@ -443,9 +649,20 @@ function make(name,text,cls){
   if(cls)node.className=cls;
   return node;
 }
-function feedback(value,err=false){
-  $("status").textContent=value;
-  $("status").className=err?"error":"";
+function feedback(value,field){
+  const previous=$("content").querySelector('[aria-describedby="status"]');
+  if(previous){
+    previous.removeAttribute("aria-invalid");
+    previous.removeAttribute("aria-describedby");
+  }
+  $("status").className=field?"error":"";
+  NikkiMotion.status($("status"),value);
+  if(field){
+    field.setAttribute("aria-invalid","true");
+    field.setAttribute("aria-describedby","status");
+    field.focus();
+  }
+  return false;
 }
 function choices(key,options,prompt,selected,update){
   const group=make("fieldset");
@@ -528,18 +745,15 @@ function detailsValid(){
   const input=$("errorText"), msg=input.value.trim();
   if(/(?:[A-Z]:[\\/]|\\\\|https?:|@|\b(?:UID|ID)\s*[:=]?\s*\d|账号|密[码鑰]|验证码|token|password|(?<![A-Za-z0-9])\d{6,}(?![A-Za-z0-9])|[\u202a-\u202e\u2066-\u2069])/i.test(msg)
        || /(?:执行|确认清理|确认恢复|run\s+(?:a\d|all))/i.test(msg)){
-    feedback(t("请删去个人信息、路径或操作指令，只留下报错短句。","Remove personal details, paths and instructions. Keep only the error."),true);
-    input.focus();return false;
+    return feedback(t("请删去个人信息、路径或操作指令，只留下报错短句。","Remove personal details, paths and instructions. Keep only the error."),input);
   }
   const version=$("gameVersion");
   if(!NikkiRetest.validVersion(version.value)){
-    feedback(t("游戏版本请填数字和点，例如 3.0，或留空。","Use numbers and dots, such as 3.0, or leave the game version blank."),true);
-    version.focus();return false;
+    return feedback(t("游戏版本请填数字和点，例如 3.0，或留空。","Use numbers and dots, such as 3.0, or leave the game version blank."),version);
   }
   for(const el of document.querySelectorAll(".extras input[type=number]")){
     if(!el.validity.valid){
-      feedback(t("请核对读数和单位，或留空。","Check the reading and unit or leave it empty."),true);
-      el.focus();return false;
+      return feedback(t("请核对读数和单位，或留空。","Check the reading and unit or leave it empty."),el);
     }
   }
   return true;
@@ -583,17 +797,10 @@ function note(){
   lines.push(t("请先只读排查，说明依据和下一步。","Please start with read-only checks and explain the evidence and next step."));
   return lines.join("\n");
 }
-async function copyNote(){
-  const text=$("preview");
-  try{
-    await navigator.clipboard.writeText(text.textContent);
-    if(text.isConnected)feedback(t("已复制，请粘贴到 AI 对话。","Copied. Paste it into your chat."));
-  }catch{
-    if(!text.isConnected)return;
-    const range=document.createRange();range.selectNodeContents(text);
-    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-    feedback(t("已选中文字，请按 Ctrl+C 或长按复制。","Text selected. Press Ctrl+C or long-press to copy."));
-  }
+function copyNote(){
+  return copyNoteText($("preview"),ok=>feedback(ok
+    ?t("已复制，请粘贴到 AI 对话。","Copied. Paste it into your chat.")
+    :t("已选中文字，请按 Ctrl+C 或长按复制。","Text selected. Press Ctrl+C or long-press to copy.")));
 }
 const routes={
   diagnosis:[["排查故障","Troubleshoot"],["闪退、黑屏、卡顿或掉线","Crashes, blank screens, stutters or disconnects"],icons.performance],
@@ -646,11 +853,21 @@ function cacheNote(){
     restore:["先预览从我指定的备份恢复哪些缓存，说明冲突项和风险，等我确认。","preview restoration of my selected backup. Explain conflicts and risks and wait for confirmation."]
   })[state.cache][en];
 }
-function qualityFields(area){
-  const q=state.quality;
-  choices("qualityTask",qualityActions,t("选择一项需求","Choose a task"),q.action,value=>{
-    q.action=value;draw();$("content").querySelector("input:checked").focus();
+function branch(key,options,prompt,selected,render){
+  const node=make("div",null,"branch");
+  choices(key,options,prompt,selected,value=>{
+    NikkiMotion.resize(node,()=>{
+      node.replaceChildren();
+      render(node,value);
+    });
+    for(const child of node.children)NikkiMotion.enter(child);
   });
+  render(node,selected);
+  $("content").append(node);
+}
+function qualityFields(area,action){
+  const q=state.quality;
+  q.action=action;
   const grid=make("div",null,"field-grid quality-fields");
   function field(key,title,opts,placeholder){
     const label=make("label",title), el=make(opts?"select":"input");
@@ -690,7 +907,7 @@ function qualityFields(area){
 }
 function qualityValid(){
   const q=state.quality;
-  function fail(key,zh,eng){feedback(t(zh,eng),true);$("q-"+key).focus();return false}
+  function fail(key,zh,eng){return feedback(t(zh,eng),$("q-"+key))}
   if(q.action==="trial"){
     for(const metric of ["FPS","VRAM"]){
       const a="before"+metric,b="after"+metric;
@@ -759,18 +976,23 @@ function draw(){
   $("lang").textContent=t("English","简体中文");
   $("reset").textContent=t("重新开始","Start over");
   $("guide").textContent=t("离线排查向导","OFFLINE GUIDE");
-  $("steps").replaceChildren();
   const landing=route==="home", quick=route!=="diagnosis"&&!landing;
   $("app").classList.toggle("home",landing);
   $("intro").hidden=!landing;
   const names=landing?[]:quick?[routes[route][0],stepNames[4]]:stepNames;
   const pos=quick&&step===4?1:step;
+  const steps=$("steps");
+  if(steps.children.length!==names.length)steps.replaceChildren();
   names.forEach((pair,i)=>{
-    const item=make("li");const done=i<pos&&!state.stop;
-    if(i===pos)item.setAttribute("aria-current","step");
-    if(done)item.className="done";
-    item.append(make("span",done?"✓":String(i+1)),document.createTextNode(pair[en]));
-    $("steps").append(item);
+    const item=steps.children[i]||make("li"), done=i<pos&&!state.stop;
+    if(!item.parentNode){
+      item.append(make("span"),document.createTextNode(""));
+      steps.append(item);
+    }
+    if(i===pos)item.setAttribute("aria-current","step");else item.removeAttribute("aria-current");
+    item.classList.toggle("done",done);
+    item.firstChild.textContent=done?"✓":String(i+1);
+    item.lastChild.data=pair[en];
   });
   $("progressText").textContent=state.stop?t("系统异常","System alert"):(landing?"":"0"+(pos+1)+" / 0"+names.length+"   ·   "+names[pos][en]);
   $("title").textContent=state.stop?t("请先保存工作，暂停复测","Save work and pause tests"):titles[step][en];
@@ -785,7 +1007,7 @@ function draw(){
   $("next").textContent=step===4?t("复制描述","Copy note"):step===3?t("生成描述","Review note"):t("下一步","Next");
   feedback("");
   const area=$("content");
-  area.replaceChildren();area.classList.remove("enter");void area.offsetWidth;area.classList.add("enter");
+  area.replaceChildren();
   if(landing)return home(area);
   if(quick && step===0){
     $("title").textContent=routes[route][0][en];
@@ -810,15 +1032,15 @@ function draw(){
       area.append(make("p",t("只核对版本、配置、驱动、画质、公告和可比的本人记录。遇到具体故障可另选「排查故障」。","Review version, hardware, driver, settings, announcements and comparable personal records. Choose Troubleshoot for a separate fault check."),"route-help"));
     }else if(route==="quality"){
       $("hint").textContent=t("可获取新建议，也可以在对话中调出已保存的方案。","Request new suggestions or bring up your saved profiles in chat.");
-      qualityFields(area);
+      branch("qualityTask",qualityActions,t("选择一项需求","Choose a task"),state.quality.action,qualityFields);
     }else{
       $("hint").textContent=t("告诉助手这次尝试后发生了什么。","Tell the assistant what happened after your last change.");
-      choices("followTask",{test:["复测反馈","Retest feedback"],progress:["查看修复进度","Review progress"],recovery:["恢复预览","Preview recovery"]},
-        null,state.follow,v=>{state.follow=v;draw();$("content").querySelector("input:checked").focus()});
-      if(state.follow==="test"){
-        const editor=make("div");area.append(editor);
-        retest=NikkiRetest.mount(editor,en,state.test);
-      }else area.append(make("p",t("待重启时先核对生效状态。恢复原设置需重新预览并在对话中单独确认。","Verify pending changes after restart. Restoring settings requires a fresh preview and individual approval in chat."),"route-help"));
+      branch("followTask",{test:["复测反馈","Retest feedback"],progress:["查看修复进度","Review progress"],recovery:["恢复预览","Preview recovery"]},
+        null,state.follow,(outlet,choice)=>{
+          state.follow=choice;
+          if(choice==="test")retest=NikkiRetest.mount(outlet,en,state.test);
+          else outlet.append(make("p",t("待重启时先核对生效状态。恢复原设置需重新预览并在对话中单独确认。","Verify pending changes after restart. Restoring settings requires a fresh preview and individual approval in chat."),"route-help"));
+        });
     }
     return;
   }
@@ -852,13 +1074,19 @@ function draw(){
     area.append(make("p",t("这段文字不会授权执行任何操作。","This text does not authorize any action.")));
   }
 }
-function go(to){
-  step=to;draw();$("title").focus({preventScroll:true});window.scrollTo(0,0);
+function go(to,direction=1){
+  step=to;
+  if(state.stop||window.scrollY>100){NikkiMotion.stop();draw()}
+  else NikkiMotion.resize($("app"),draw);
+  $("title").focus({preventScroll:true});
+  window.scrollTo(0,0);
+  if(!state.stop)NikkiMotion.enter($("question"),direction*10,0,240);
+  NikkiMotion.enter($("progressText"),0,0,160);
 }
-function reset(){route="home";state=blank();retest=null;go(0)}
+function reset(){route="home";state=blank();retest=null;go(0,-1)}
 $("back").onclick=()=>{
   if(step===0)return reset();
-  const to=state.stop||route!=="diagnosis"?0:step-1;state.stop=false;go(to);
+  const to=state.stop||route!=="diagnosis"?0:step-1;state.stop=false;go(to,-1);
 };
 $("skip").onclick=()=>{
   if(step===1)state.scene=null;
@@ -870,26 +1098,24 @@ $("next").onclick=()=>{
   if(step===4)return copyNote();
   if(route!=="diagnosis"){
     if(route==="update"&&!NikkiRetest.validVersion(state.update.version)){
-      feedback(t("请填数字和点，例如 3.0，或留空。","Enter a version such as 3.0, or leave it blank."),true);
-      $("update-version").focus();return;
+      return feedback(t("请填数字和点，例如 3.0，或留空。","Enter a version such as 3.0, or leave it blank."),$("update-version"));
     }
     if(route==="retest"&&state.follow==="test"&&!retest.valid() || route==="quality"&&!qualityValid())return;
     return go(4);
   }
   if(step===3&&!detailsValid())return;
   if(step===0&&!state.symptom){
-    feedback(t("请选择一种现象，也可以选“暂时无法判断出错阶段”。","Choose a symptom, or select Symptom unclear."),true);
-    $("content").querySelector("input").focus();return;
+    return feedback(t("请选择一种现象，也可以选“暂时无法判断出错阶段”。","Choose a symptom, or select Symptom unclear."),$("content").querySelector("input"));
   }
   if(step===2&&(!localTime()||!$("datetime").validity.valid)){
-    feedback(t("请填入有效的过去时间，或选择跳过。","Enter a valid past time or choose Skip."),true);
-    $("datetime").focus();return;
+    return feedback(t("请填入有效的过去时间，或选择跳过。","Enter a valid past time or choose Skip."),$("datetime"));
   }
   go(step+1);
 };
-$("lang").onclick=()=>{en=1-en;draw()};
+$("lang").onclick=()=>{en=1-en;NikkiMotion.resize($("app"),draw);NikkiMotion.enter($("question"),0,0,150)};
 $("reset").onclick=reset;
 draw();$("app").hidden=false;$("lang").hidden=false;
+NikkiMotion.enter($("question"),0,6,260);
 </script>
 </body>
 </html>

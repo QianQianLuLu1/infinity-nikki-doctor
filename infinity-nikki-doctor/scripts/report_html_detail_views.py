@@ -199,14 +199,13 @@ def render_cards(report: dict, lang: str) -> str:
     for card in cards:
         steps = bullets(card.get("steps"))
         links = [f'<li class="mono">{esc(_link_text(link))}</li>' for link in dict_items(card.get("links")) if link.get("url")]
-        open_attr = " open" if card.get("emphasized") else ""
-        out.append(
-            f"<details{open_attr}><summary>{esc(card.get('title') or card.get('card_id') or '')}</summary>"
-            f'<div class="body"><p>{esc(card.get("summary") or "")}</p>{steps}'
+        out.append(details(
+            esc(card.get("title") or card.get("card_id") or ""),
+            f'<p>{esc(card.get("summary") or "")}</p>{steps}'
             + (f'<p class="small muted">{esc(card.get("safety_note"))}</p>' if card.get("safety_note") else "")
-            + (f'<p class="small"><strong>{esc(tr(lang, "html.label.official_links"))}</strong></p><ul>{"".join(links)}</ul>' if links else "")
-            + "</div></details>"
-        )
+            + (f'<p class="small"><strong>{esc(tr(lang, "html.label.official_links"))}</strong></p><ul>{"".join(links)}</ul>' if links else ""),
+            opened=bool(card.get("emphasized")),
+        ))
     return "".join(out)
 
 

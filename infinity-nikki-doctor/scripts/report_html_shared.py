@@ -133,12 +133,14 @@ def section(anchor: str, title: str, body: str, cls: str = "", head: str = "") -
     return f'<section{class_attr} id="{esc(anchor)}"><h2>{esc(title)}{head}</h2>{body}</section>'
 
 
-def details(summary: str, body: str, cls: str = "") -> str:
+def details(summary: str, body: str, cls: str = "", *, opened: bool = False) -> str:
     """Native disclosure; `summary` and `body` are fragments the caller has already escaped."""
     if not body:
         return ""
     class_attr = f' class="{esc(cls)}"' if cls else ""
-    return f"<details{class_attr}><summary>{summary}</summary><div class=\"body\">{body}</div></details>"
+    # A single unpadded grid child can collapse all the way to zero.
+    content = f'<div><div class="body">{body}</div></div>'
+    return f'<details{class_attr}{" open" if opened else ""}><summary>{summary}</summary>{content}</details>'
 
 
 def counted(label: str, count: int, lang: str) -> str:

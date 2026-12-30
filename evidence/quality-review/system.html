@@ -36,7 +36,7 @@ h1,.audit-title{font-size:21px;font-weight:650;letter-spacing:.015em;line-height
 .privacy::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#66dacf;margin:0 7px 2px 0}
 .report-info{position:relative}
 .report-info>summary{color:#fff}
-.report-info>.body{position:absolute;right:0;top:100%;z-index:8;padding:15px;width:min(460px,80vw);border-radius:9px;
+.report-info .body{position:absolute;right:0;top:100%;z-index:8;padding:15px;width:min(460px,80vw);border-radius:9px;
 background:white;color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 34px #0c294d24}
 .report-info .chips{margin:10px 0}
 .metrics{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;border-top:1px solid #ffffff2e;margin-top:9px;padding-top:8px}
@@ -51,7 +51,6 @@ background:white;color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 
 .filter-title{font-size:13px;color:var(--muted);margin-right:5px;cursor:help}
 .filters button{display:flex;align-items:center;gap:7px;border:1px solid #cfdae6;background:var(--card);border-radius:7px;
 padding:5px 11px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;min-height:32px}
-.filters button:hover{border-color:var(--brand);color:var(--brand)}
 .filters button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:white}
 .filters .count{color:var(--muted);font-size:12px}
 .filters [aria-pressed="true"] .count{color:#fff}
@@ -79,20 +78,13 @@ padding:5px 11px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;min-
 .bar.none>span{background:var(--none)}
 .score{font-weight:600}
 details>summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;font-weight:550;color:var(--brand);font-size:13px}
-details>summary::-webkit-details-marker{display:none}
-details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
-border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
-details[open]>summary::after{transform:rotate(225deg);margin-top:3px}
-details>summary:hover{color:#07418e}
-details>.body{margin-top:9px}
+details .body{margin-top:9px}
 details .body details{margin-top:8px}
 .scope-note>summary{font-weight:400;color:var(--muted)}
 .rank-row+.rank-row{border-top:1px solid var(--line)}
 .rank-row.is-match{background:#edf5ff;box-shadow:inset 3px 0 var(--brand)}
 .reason>summary{padding:11px 0;align-items:flex-start;color:var(--fg);gap:12px}
 .reason>summary::after{margin-top:6px;color:var(--muted)}
-.reason[open]>summary::after{margin-top:10px}
-.reason>summary:hover .rank-title{color:var(--brand)}
 .rank-no{font-size:21px;font-weight:650;line-height:1.1;color:#627c99;min-width:30px;text-align:center}
 .rank-row[data-rank="1"] .rank-no,.rank-row.is-match .rank-no{color:var(--brand)}
 .rank-main{min-width:0;flex:1}
@@ -123,7 +115,7 @@ display:grid;place-items:center;border-radius:50%;color:white;text-decoration:no
 .tl-mark::before{content:"";width:10px;height:10px;background:var(--dot);border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px var(--dot)}
 .tl-mark.clustered{background:var(--dot);box-shadow:0 0 0 2px white}
 .tl-mark.clustered::before{display:none}
-.tl-mark:hover,.tl-mark.is-match{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
+.tl-mark.is-match{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
 .tl-mark.is-muted{--dot:#7d899b}
 .kind-ue_log{--dot:#0b7d77}
 .kind-wer{--dot:#8743a0}
@@ -190,11 +182,11 @@ footer p{margin:2px 0}
 .toc{position:sticky;top:0;z-index:5;display:flex;gap:4px;align-items:center;background:var(--bg);padding:6px 0 9px;
 overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
 .toc a{padding:6px 10px;text-decoration:none;font-weight:550;font-size:13px;border-radius:6px;color:var(--muted)}
-.toc a:first-child,.toc a:hover{background:#e0ebfb;color:var(--brand)}
+.toc a[aria-current],.toc:not(:has([aria-current])) a:first-child{background:#e0ebfb;color:var(--brand)}
 section.detail{margin-bottom:6px;border-radius:8px}
 .detail-fold>summary{padding:12px 18px;color:var(--fg)}
 .detail-fold h2{font-size:15px}
-.detail-fold>.body{border-top:1px solid var(--line);padding:14px 18px;margin-top:0}
+.detail-fold>div>.body{border-top:1px solid var(--line);padding:14px 18px;margin-top:0}
 .detail-fold[open]>summary,section.detail:target summary:first-child{color:var(--brand)}
 .detail .callout{margin:0 18px 12px}
 #optional{padding:16px}
@@ -203,19 +195,22 @@ section.detail{margin-bottom:6px;border-radius:8px}
 body{background:radial-gradient(ellipse at 80% -20%,#fce5eb,transparent 55%),#faf7f5}
 .mode-toggle{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .mode-bar,#player,footer,.sample-note{max-width:1160px;margin-inline:auto}
-.mode-bar,.switch,.switch label,h1,.copy-phrase,.copy-line,.plan-jumps a{display:flex;align-items:center}
+.mode-bar,.switch label,h1,.copy-phrase,.copy-line,.plan-jumps a{display:flex;align-items:center}
 .mode-bar{gap:12px;justify-content:space-between;padding:10px 0 18px}
 h1{gap:11px;color:#382938}
 .glyph{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
 stroke-linejoin:round;flex:none}
 h1 .glyph{width:34px;height:34px;padding:5px;color:white;background:#9d4863;border-radius:12px;
 box-shadow:0 3px 10px #a64e6524;stroke-width:1.6}
-.switch{border:1px solid #e5d8dc;background:#ffffffa6;border-radius:12px;padding:3px;gap:4px}
-.switch label{cursor:pointer;border-radius:9px;padding:7px 14px;gap:7px;font-weight:600;color:#645467}
-.switch label:hover{background:#fff0f2}
+.switch{display:grid;grid-template-columns:1fr 1fr;position:relative;isolation:isolate;
+border:1px solid #e5d8dc;background:#ffffffa6;border-radius:12px;padding:3px;gap:4px}
+.switch label{justify-content:center;cursor:pointer;border-radius:9px;padding:7px 14px;gap:7px;font-weight:600;color:#645467}
 .switch .glyph,.copy-phrase .glyph{width:16px;height:16px}
-#mode-player:checked~.mode-bar [for=mode-player]{background:#93435e;color:#fff}
-#mode-professional:checked~.mode-bar [for=mode-professional]{background:#183757;color:#fff}
+.switch::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 5px);
+border-radius:9px;z-index:-1;background:#f6dde6;box-shadow:inset 0 0 0 1px #73516a1c}
+#mode-professional:checked~.mode-bar .switch::before{transform:translateX(calc(100% + 4px));background:#deebfa}
+#mode-player:checked~.mode-bar [for=mode-player]{color:#7d2948}
+#mode-professional:checked~.mode-bar [for=mode-professional]{color:#183757}
 #mode-player:focus-visible~.mode-bar [for=mode-player],#mode-professional:focus-visible~.mode-bar [for=mode-professional]{
 outline:3px solid #3186e9;outline-offset:3px}
 #mode-player:checked~main #professional,#mode-professional:checked~main #player{display:none}
@@ -268,7 +263,6 @@ border-radius:9px;background:#fff;margin:8px 0}
 .phrase{font-size:16px;user-select:all;cursor:text;color:#114e48}
 .copy-phrase{font:inherit;font-size:13px;font-weight:600;gap:5px;padding:6px 10px;color:#fff;background:#17665b;
 border:0;border-radius:6px;cursor:pointer}
-.copy-phrase:hover{background:#0d554b}
 .consent-note{font-size:13px;color:#48645f}
 .plan-item{padding:18px 0}
 .plan-item+.plan-item,.support-draft{border-top:1px solid var(--seam)}
@@ -280,7 +274,6 @@ border-radius:6px;text-align:center;flex:none;padding:1px 5px}
 .item-meta strong{color:var(--tone)}
 .item-meta .single-copy{margin-left:auto;padding:0;border:0}
 .single-copy .copy-phrase{color:var(--tone);background:var(--wash);font-size:12px;padding:5px 8px}
-.single-copy .copy-phrase:hover{background:#d0eee8}
 .item-meta .risk-medium{color:#865312}
 .item-meta .risk-high,.item-meta .state-failed,.item-meta .state-blocked{color:#9f362f}
 #player .result{color:var(--tone);background:var(--wash);border-radius:8px;padding:8px 10px;margin-bottom:8px}
@@ -304,12 +297,6 @@ border-top:1px solid;border-right:1px solid}
 .support-draft{padding-bottom:16px}
 .support-draft pre{background:#fcf6f6;font:inherit;user-select:all}
 #player h2,#player h3,.cause{text-wrap:balance}
-@media (prefers-reduced-motion:no-preference) and screen{
-@keyframes enter{from{opacity:.1;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-#player,#professional,details[open]>.body{animation:enter .24s ease-out both}
-.bar span{animation:grow .55s ease-out;transform-origin:left}
-@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-}
 @media (max-width:950px){
 .finding{padding-right:140px}
 .orbit{right:3px;transform:translateY(-50%) rotate(15deg) scale(.65)}
@@ -330,7 +317,7 @@ border-top:1px solid;border-right:1px solid}
 h1{font-size:18px;margin-bottom:6px}
 .privacy,.stamp{font-size:12px}
 .stamp{display:block;margin:3px 0}
-.report-info>.body{position:static;width:100%;box-shadow:none}
+.report-info .body{position:static;width:100%;box-shadow:none}
 .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .metrics>div{padding:0;border:0;flex-wrap:wrap;gap:2px 6px}
 .metrics dt{font-size:12px}
@@ -349,7 +336,7 @@ h1{font-size:18px;margin-bottom:6px}
 .tl-axis>div span{flex:1 1 100%;text-align:right}
 .s-stat{font-size:11.5px}
 .grid-3,.facts{grid-template-columns:minmax(0,1fr)}
-.detail-fold>summary,.detail-fold>.body{padding:12px}
+.detail-fold>summary,.detail-fold>div>.body{padding:12px}
 .mode-bar{padding:3px 0 10px;flex-wrap:wrap;gap:8px}
 h1{font-size:17px;margin:0;gap:8px}
 h1 .glyph{width:28px;height:28px;padding:4px;border-radius:10px}
@@ -380,7 +367,6 @@ font-size:13px;color:var(--ink);text-decoration:none}
 }
 @media (max-width:540px){
 .switch{width:100%}
-.switch label{flex:1 1 0;justify-content:center}
 html:lang(en) #player .field{display:block}
 html:lang(en) .field strong{margin-right:6px}
 html:lang(en) .finding{line-height:1.45}
@@ -449,8 +435,35 @@ display:flex;flex-direction:column;justify-content:flex-end;min-width:0;break-in
 white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;border-radius:8px}
 .copy-summary{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:8px;
 color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px}
-.copy-summary:hover{background:#0d554b}
-.copy-summary:active{transform:translateY(1px)}
+.copy-status{position:fixed;z-index:9;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+width:max-content;max-width:90%;padding:10px 18px;border-radius:12px;background:#104f48;color:white;pointer-events:none;
+box-shadow:0 4px 18px #1935461f}
+.copy-status.above{bottom:auto;top:max(18px,env(safe-area-inset-top))}
+.copy-status:not(.visible){opacity:0;visibility:hidden}
+@media (hover:hover) and (pointer:fine){
+.filters button:not([aria-pressed=true]):hover,.toc a:hover{border-color:var(--brand);color:var(--brand);background:#eaf4ff}
+.reason>summary:hover .rank-title,.detail-fold>summary:hover{color:var(--brand)}
+.switch label:hover,details>summary:hover{background-color:#b6899910}
+.tl-mark:hover{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
+.copy-phrase:hover,.copy-summary:hover,.copy-recovery:hover{background:#0d554b}
+.single-copy .copy-phrase:hover{background:#d0eee8}
+.plan-jumps a:hover,.review-links a:hover{border-color:var(--rose)}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+.copy-status:not(.visible){transition:opacity var(--touch),visibility 150ms}
+.switch::before{transition:transform var(--move),background-color var(--move)}
+#player,#professional{animation:settle var(--move)}
+h1 .glyph,.orbit i{animation:bloom 420ms var(--ease-out-3)}
+.orbit i+i{animation-delay:45ms;animation-fill-mode:backwards}
+.rank-row,.tl-mark::before{transition:background-color var(--touch),box-shadow var(--touch)}
+.rank-title,.filters .count{transition:color var(--touch)}
+.bar span{animation:grow 320ms var(--ease-out-3);transform-origin:left}
+@keyframes grow{from{scale:.65 1}}
+.traces svg,[data-empty]:not([hidden]){animation:settle 180ms var(--ease-out-3)}
+html.follow{scroll-behavior:smooth}
+.follow details::details-content{transition:none!important}
+@media (hover:hover) and (pointer:fine){.tl-mark:hover{scale:1.1}}
+}
 .incidents li{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 @media(max-width:700px){
 .traces,.rounds,.source-review{padding:12px 14px}
@@ -460,7 +473,7 @@ color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px
 .rounds li b{grid-column:2}
 }
 @media print{
-.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share{display:none}
+.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share,.copy-status{display:none}
 body{background:white}
 .wrap{padding:0}
 .finding,.plan-group{padding:8px;border:0;box-shadow:none;background:white}
@@ -471,7 +484,7 @@ body{background:white}
 .overview,.overview-tail{display:block}
 .block,.report-head{display:block;margin-bottom:10px}
 .report-head,.report-head *{background:white!important;color:var(--fg)!important}
-.report-info>.body{position:static;width:100%;box-shadow:none}
+.report-info .body{position:static;width:100%;box-shadow:none}
 .sig-card,.action-card,.rank-row,.lane,tr{break-inside:avoid}
 .table-wrap{overflow:visible}
 table{table-layout:fixed}
@@ -480,16 +493,19 @@ th{white-space:normal}
 
 .retest-card{background:#fff;border:1px solid #e7d9d9;border-radius:16px;padding:16px 20px;margin:16px 0}
 .retest-card>summary{cursor:pointer;font-size:16px;color:#893950;font-weight:650}
-.retest-card[open]>summary{margin-bottom:14px}
+#retest-editor{display:flow-root}
+#retest-editor>:first-child{margin-top:14px}
 .rt-form{font-size:15px;color:#382e34;max-width:100%;min-width:0}
 .rt-form p{font-size:14px;line-height:1.65;color:#685961;margin:6px 0 12px}
 .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .rt-fields .rt-start{grid-column:1/-1}
 .rt-fields label[hidden],.rt-form [hidden]{display:none!important}
 .rt-more{margin-top:10px}
-.rt-more>summary{cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
-.rt-more[open]>summary{margin-bottom:6px}
+.rt-more>summary{display:flex;align-items:center;width:fit-content;gap:9px;list-style:none;
+cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
+.rt-more .rt-options{padding:6px 2px 2px}
 @media(max-width:540px){.rt-fields{grid-template-columns:1fr}}
+.rt-fields{align-content:start;overflow-clip-margin:7px}
 .rt-fields label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
 .rt-fields input,.rt-fields select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;
 border:1px solid #bfaeb4;background:#fff;border-radius:9px;padding:8px 10px;color:#362f32;font:inherit;font-weight:400}
@@ -505,19 +521,21 @@ border-radius:9px;padding:7px 10px;font-size:14px;min-height:38px}
 .rt-actions button{background:#933754;border:1px solid #933754;color:white;min-height:42px;
 font:inherit;padding:8px 16px;border-radius:10px;cursor:pointer}
 .rt-actions .rt-clear{background:none;color:#82364e}
+.rt-output{display:flow-root}
 .rt-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:14px;border-radius:12px;
 background:#fbf5f4;user-select:all;margin-bottom:0}
-.rt-form .rt-warning{color:#982f35;margin:9px 0 0}
+.rt-form .rt-warning{color:#186658;margin:9px 0 0}
+.rt-form .rt-warning.error{color:#982f35}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
 
 .review-links{display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:10px}
 .review-links a{padding:5px 10px;background:#fffc;border-radius:10px;border:1px solid var(--seam);
  color:#7a314d;font-size:13px;font-weight:600;text-decoration:none}
-.review-links a:hover,.review-links a:focus{border-color:var(--rose);text-decoration:underline}
+.review-links a:focus-visible{border-color:var(--rose);text-decoration:underline}
 .insight:target{outline:2px solid #b46c86;outline-offset:2px;scroll-margin:14px}
 .copy-recovery{font:inherit;font-size:14px;color:white;background:#17665b;border:0;padding:10px 16px;
- border-radius:12px;min-height:44px;cursor:pointer}.copy-recovery:hover{background:#0d554b}
+ border-radius:12px;min-height:44px;cursor:pointer}
 @media print{.copy-recovery,.review-links{display:none}.insight:target{outline:none}}
 .insight{background:white;border:1px solid var(--seam,var(--line));border-radius:18px;
  padding:clamp(15px,2.6vw,30px);margin:16px auto;color:var(--ink,var(--fg));overflow-wrap:anywhere}
@@ -545,19 +563,96 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 }
 @media print{.insight{padding:8px;break-inside:auto}.insight tr{break-inside:avoid}
  .insight td,.insight th{font-size:9pt;padding:4px}.insight h3{break-after:avoid}}
+
+/*! Open Props 1.7.23 · MIT License
+Copyright (c) 2021 Adam Argyle
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+:root{--ease-out-3:cubic-bezier(0,0,.3,1);--ease-3:cubic-bezier(.25,0,.3,1);
+--touch:150ms var(--ease-out-3);--move:220ms var(--ease-3)}
+details>summary{border-radius:6px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
+border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
+details[open]>summary::after{transform:translateY(3px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){
+.rt-options label:hover{border-color:#b2677f}
+.rt-actions button:hover{background:#79273f;color:white}
+.rt-actions .rt-clear:hover{background:#fff1f4;color:#79273f}
+}
+:is(.rt-fields,.field-grid) :is(input,select):focus,#datetime:focus{border-color:#187663;box-shadow:0 0 0 3px #18766315}
+:is(input,select)[aria-invalid=true],.option:has([aria-invalid=true]){
+outline:2px solid #a63744!important;outline-offset:2px;border-color:#a63744!important;box-shadow:none!important}
+@media screen and (pointer:coarse){
+details>summary,.switch label,.filters button,.rt-actions button,.rt-options label,.copy-phrase,.review-links a{min-height:44px}
+.review-links a{display:flex;align-items:center}
+.tl-mark::after{content:"";position:absolute;inset:-8px -3px}
+}
+@media screen and (forced-colors:active){
+.switch::before,.copy-status{outline:2px solid Highlight;outline-offset:-2px}
+.option:has(:checked),.filters [aria-pressed=true],.toc [aria-current]{text-decoration:underline;text-underline-offset:.2em}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+@keyframes settle{from{opacity:.56;translate:0 5px}}
+@keyframes bloom{from{opacity:.55;scale:.94}}
+:where(button,.option,.rt-options label,.checklist label,.switch label,summary,a,input,select){
+transition:color var(--touch),background-color var(--touch),border-color var(--touch),
+box-shadow var(--touch),translate var(--touch),scale var(--touch)}
+@media (hover:hover) and (pointer:fine){
+:where(button:enabled,.option,.plan-jumps a,.review-links a):hover{translate:0 -1px}
+}
+:where(button:enabled,.option,.plan-jumps a,.review-links a):active{
+translate:0 1px;scale:.985;transition-duration:90ms}
+summary::after{transition:transform var(--move)}
+@supports selector(details::details-content) and (transition-behavior:allow-discrete){
+/* Delay hiding on the host. WebKit skips the exit on the pseudo-element. */
+details[open]{--fold:visible}
+details:not([open]){--fold:hidden;transition:--fold 0s 220ms allow-discrete}
+details::details-content{
+display:grid;grid-template:0fr/minmax(0,1fr);overflow:clip;overflow-clip-margin:6px;opacity:0;
+content-visibility:var(--fold);transition:grid-template-rows var(--move),opacity var(--touch)}
+details[open]::details-content{grid-template-rows:1fr;opacity:1}
+@media(min-width:761px){.report-info::details-content{overflow:visible}}
+details>div{min-height:0;min-width:0}
+details:not([open])>div{pointer-events:none}
+details:not([open])>div *{animation:none;transition:none}
+}
+}
+@media print,(prefers-reduced-motion:reduce){
+*,*::before,*::after{transition:none!important;animation:none!important}
+details::details-content{transition:none!important}
+}
+.printing *,.printing *::before,.printing *::after{transition:none!important;animation:none!important}
+.printing details::details-content{transition:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
 <input class="mode-toggle" name="view" id="mode-player" type="radio" autocomplete="off" checked><input class="mode-toggle" name="view" id="mode-professional" type="radio" autocomplete="off"><header class="mode-bar"><h1><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2Q11 12 19 13Q11 14 10 23Q9 14 1 13Q9 12 10 2ZM19 1V9M15 5H23"></path></svg>无限暖暖 PC 端闪退诊断报告</h1><div class="switch" role="group" aria-label="选择报告模式"><label for="mode-player"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H14"></path></svg>普通模式</label><label for="mode-professional"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V14M9 20V8M15 20V12M21 20V4"></path></svg>专业模式</label></div></header><p class="sample-note">演示样例 · 模拟数据，未对真实设备执行操作</p>
 <main data-dim-scope>
-<div id="player"><section id="analysis" class="finding"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div><h2>分析结论<span>证据不足</span><span>可信度 · 低</span></h2><p class="cause">你提到电脑出现蓝屏、意外重启或断电，需要先排查系统稳定性。</p><p class="field "><strong>判断依据</strong>Windows 还记录了严重硬件错误（WHEA）。需要核对发生时间，不能据此确定是哪个部件出了问题。</p><p class="field "><strong>下一步</strong>保存工作并暂停复测。记录出错时间，如曾蓝屏再记下停止代码，联系设备技术支持。</p><details class="analysis-details"><summary>查看详细依据与官方资料</summary><div class="body"><h3>判断依据</h3><ul><li>整机异常可能影响其他程序，仅凭游戏日志无法确定原因。</li><li>查询时段内的 WHEA 记录共含 0 条已纠正事件、1 条严重事件。</li></ul><p class="field "><strong>记录时间</strong>2026-12-25T12:31:04+00:00</p><p class="field "><strong>官方核验</strong>已查阅官方配置表（2026-12-25T20:00:00+08:00）。其他公告的适用情况见专业模式。</p><h3>请你补充或确认</h3><ul><li>如需核对版本，请查看已有记录，不要为此启动游戏。</li></ul></div></details></section><nav class="plan-jumps"><a href="#agent-plan"><strong>AI 可协助 · 0 项</strong><span>暂无适用项目</span></a><a href="#manual-plan"><strong>由你操作 · 1 项</strong><span>暂停复测并联系技术支持</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>AI 可以帮你做的<span>0</span></h2><p class="empty-plan">目前没有适合 AI 执行的操作，无需确认。</p></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>需要你操作的<span>1</span></h2><article class="plan-item"><h3><span class="item-code">U1</span>暂停复测并联系技术支持</h3><div class="item-meta"><span>手动操作</span><span class="risk-low">低风险</span><strong class="state-pending">待你操作</strong></div><p class="field "><strong>建议原因</strong>你提到了整机异常，需要先确认电脑是否稳定。</p><p class="field "><strong>为什么需要你操作</strong>你需判断系统状态并决定分享哪些资料。</p><p class="field "><strong>可能影响</strong>暂停游戏，避免未保存的工作丢失。</p><figure class="step-map" aria-label="步骤示意"><ol><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M9 8v8M15 8v8"></path></svg><span><b aria-hidden="true">1</b>暂停游戏</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"></path></svg><span><b aria-hidden="true">2</b>保留错误码</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13h-9l-6 4v-4H3zM7 9h10M7 13h6"></path></svg><span><b aria-hidden="true">3</b>联系设备支持</span></li></ol></figure><details class="step-details"><summary>查看操作步骤和注意事项</summary><div class="body"><ol><li>先保存工作，不要反复触发崩溃。</li><li>在「事件查看器 → Windows 日志 → 系统」中核对 WHEA-Logger 的时间、部件和次数。事件 41 只说明曾异常关机。</li><li>记录出错时间，向设备支持人员提供脱敏事件摘要。</li></ol><h4>如何确认效果</h4><ul><li>确认系统稳定后再测试。</li></ul><h4>如何恢复</h4><ul><li>无需修改设置。</li></ul></div></details></article></section></div><aside class="share"><h2>复制求助摘要</h2><p>先预览，再复制。只包含本轮信息，不会自动发送。</p><details class="preview-community" open><summary>玩家社群版</summary><pre>《无限暖暖》PC 端求助
+<div id="player"><section id="analysis" class="finding"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div><h2>分析结论<span>证据不足</span><span>可信度 · 低</span></h2><p class="cause">你提到电脑出现蓝屏、意外重启或断电，需要先排查系统稳定性。</p><p class="field "><strong>判断依据</strong>Windows 还记录了严重硬件错误（WHEA）。需要核对发生时间，不能据此确定是哪个部件出了问题。</p><p class="field "><strong>下一步</strong>保存工作并暂停复测。记录出错时间，如曾蓝屏再记下停止代码，联系设备技术支持。</p><details class="analysis-details"><summary>查看详细依据与官方资料</summary><div><div class="body"><h3>判断依据</h3><ul><li>整机异常可能影响其他程序，仅凭游戏日志无法确定原因。</li><li>查询时段内的 WHEA 记录共含 0 条已纠正事件、1 条严重事件。</li></ul><p class="field "><strong>记录时间</strong>2026-12-25T12:31:04+00:00</p><p class="field "><strong>官方核验</strong>已查阅官方配置表（2026-12-25T20:00:00+08:00）。其他公告的适用情况见专业模式。</p><h3>请你补充或确认</h3><ul><li>如需核对版本，请查看已有记录，不要为此启动游戏。</li></ul></div></div></details></section><nav class="plan-jumps"><a href="#agent-plan"><strong>AI 可协助 · 0 项</strong><span>暂无适用项目</span></a><a href="#manual-plan"><strong>由你操作 · 1 项</strong><span>暂停复测并联系技术支持</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>AI 可以帮你做的<span>0</span></h2><p class="empty-plan">目前没有适合 AI 执行的操作，无需确认。</p></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>需要你操作的<span>1</span></h2><article class="plan-item"><h3><span class="item-code">U1</span>暂停复测并联系技术支持</h3><div class="item-meta"><span>手动操作</span><span class="risk-low">低风险</span><strong class="state-pending">待你操作</strong></div><p class="field "><strong>建议原因</strong>你提到了整机异常，需要先确认电脑是否稳定。</p><p class="field "><strong>为什么需要你操作</strong>你需判断系统状态并决定分享哪些资料。</p><p class="field "><strong>可能影响</strong>暂停游戏，避免未保存的工作丢失。</p><figure class="step-map" aria-label="步骤示意"><ol><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M9 8v8M15 8v8"></path></svg><span><b aria-hidden="true">1</b>暂停游戏</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"></path></svg><span><b aria-hidden="true">2</b>保留错误码</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13h-9l-6 4v-4H3zM7 9h10M7 13h6"></path></svg><span><b aria-hidden="true">3</b>联系设备支持</span></li></ol></figure><details class="step-details"><summary>查看操作步骤和注意事项</summary><div><div class="body"><ol><li>先保存工作，不要反复触发崩溃。</li><li>在「事件查看器 → Windows 日志 → 系统」中核对 WHEA-Logger 的时间、部件和次数。事件 41 只说明曾异常关机。</li><li>记录出错时间，向设备支持人员提供脱敏事件摘要。</li></ol><h4>如何确认效果</h4><ul><li>确认系统稳定后再测试。</li></ul><h4>如何恢复</h4><ul><li>无需修改设置。</li></ul></div></div></details></article></section></div><aside class="share"><h2>复制求助摘要</h2><p>先预览，再复制。只包含本轮信息，不会自动发送。</p><details class="preview-community" open><summary>玩家社群版</summary><div><pre>《无限暖暖》PC 端求助
 现象  电脑异常，请先暂停复测
 场景  场景未说明
 配置  RTX4070 · 32 GB RAM
 错误  未记录
 已尝试  未记录
-结果  尚未复测</pre><button type="button" class="copy-summary" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><span aria-live="polite">复制社群求助摘要</span></button></details><details class="preview-support"><summary>客服版</summary><pre>《无限暖暖》PC 端求助
+结果  尚未复测</pre><button type="button" class="copy-summary" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><span aria-live="polite">复制社群求助摘要</span></button></div></details><details class="preview-support"><summary>客服版</summary><div><pre>《无限暖暖》PC 端求助
 现象  电脑异常，请先暂停复测
 场景  场景未说明
 配置  RTX4070 · 32 GB RAM
@@ -569,9 +664,9 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 驱动版本  32.0.15.6590
 Windows 版本号  22631
 已完成检查  读取独立显卡驱动版本、系统策略只读检查、读取崩溃记录、查询系统事件
-复现步骤　[请补充当时的操作]</pre><button type="button" class="copy-summary" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><span aria-live="polite">复制客服反馈摘要</span></button></details></aside></div>
+复现步骤　[请补充当时的操作]</pre><button type="button" class="copy-summary" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><span aria-live="polite">复制客服反馈摘要</span></button></div></details></aside></div>
 <div id="professional">
-<header class="report-head"><div class="mast"><strong class="audit-title">诊断详情</strong><span class="privacy">只读 · 已脱敏</span><span class="stamp">2026-12-29T08:00:00+00:00</span></div><details class="report-info"><summary>报告信息</summary><div class="body"><p>这里列出各项检查的结果和依据。具体操作与进度见普通模式。</p><div class="chips"><span class="chip">Skill 版本 · 0.12.0</span><span class="chip">数据格式 · m2.v1</span><span class="chip">报告类型 · 只读诊断</span></div><p class="muted">生成时间（UTC） · 2026-12-29T08:00:00+00:00</p></div></details><dl class="metrics"><div><dt>显卡对应的官方配置档位</dt><dd>极致档</dd></div><div><dt>优先排查</dt><dd>系统与驱动策略</dd></div><div><dt>错误种类</dt><dd>3</dd></div><div><dt>事件数量</dt><dd>2</dd></div></dl></header><div class="audit-note"><p class="field "><strong>分析结论</strong>你提到电脑出现蓝屏、意外重启或断电，需要先排查系统稳定性。</p><ul><li>Windows 还记录了严重硬件错误（WHEA）。需要核对发生时间，不能据此确定是哪个部件出了问题。</li><li>整机异常可能影响其他程序，仅凭游戏日志无法确定原因。</li><li>查询时段内的 WHEA 记录共含 0 条已纠正事件、1 条严重事件。</li></ul><p class="field "><strong>暂停复测并联系技术支持</strong>你提到了整机异常，需要先确认电脑是否稳定。</p><ul><li>先保存工作，不要反复触发崩溃。</li><li>在「事件查看器 → Windows 日志 → 系统」中核对 WHEA-Logger 的时间、部件和次数。事件 41 只说明曾异常关机。</li><li>记录出错时间，向设备支持人员提供脱敏事件摘要。</li></ul><p class="muted">这里保留了判断依据和其他可能原因。适合本次处理的步骤和结果请看普通模式。</p></div><div class="overview" id="overview"><div class="filters" role="group" aria-label="按问题类型筛选"><span class="filter-title" title="数字包含该类别下的可能原因和错误种类">按问题类型筛选</span><button type="button" data-dim="all" aria-pressed="true">全部</button><button type="button" data-dim="gpu_crash" aria-pressed="false">显卡与驱动 <span class="count">2</span></button><button type="button" data-dim="cache_corruption" aria-pressed="false">着色器与资源文件 <span class="count">0</span></button><button type="button" data-dim="resource_exhaustion" aria-pressed="false">内存与显存 <span class="count">2</span></button><button type="button" data-dim="init_failure" aria-pressed="false">初始化失败 <span class="count">0</span></button><button type="button" data-dim="scene_or_version_issue" aria-pressed="false">场景或版本问题 <span class="count">0</span></button><button type="button" data-dim="system_policy" aria-pressed="false">系统与驱动策略 <span class="count">2</span></button></div><section class="block block-top3" id="top3"><h2>可能原因与排查顺序<span class="badge mid">尚待验证</span></h2><article class="rank-row" data-dim="gpu_crash" data-dim-mode="highlight" data-rank="1"><details class="reason"><summary><span class="rank-no">01</span><span class="rank-main"><span class="rank-title">画面处理异常（CrashContext GPUCrash，具体诱因待验证）</span><span class="rank-metrics"><span class="bar"><span style="width:74%"></span></span><span class="rank-score" title="得分">74/100</span><span class="badge mid">置信度 中</span><span class="rank-dim">显卡与驱动</span><span class="rank-count">5 条摘录</span></span></span></summary><div class="body"><div class="chips"><span class="badge mid">本机证据</span><span class="badge">需要再次确认的操作</span></div><div class="small muted">同类记录 · 1 类错误 · 0 条时间记录</div><h4>证据摘录</h4><ul class="excerpt"><li>有 1 份崩溃记录标为 CrashType=GPUCrash，表示游戏渲染中断。</li><li>这类记录未必包含具体的 DXGI 错误码，仍需结合出错时的内存和驱动状态判断。</li><li>最近一次崩溃报告和 Windows 当前记录的驱动版本号相符。</li><li>其中有 1 份崩溃记录显示，当时可用内存低于总量的 8%。</li><li>内存压力原始摘录示例（已脱敏）：崩溃时可用物理内存约 525 MB / 总量约 32 GB（1.6%）</li></ul></div></details></article><article class="rank-row" data-dim="system_policy" data-dim-mode="highlight" data-rank="2"><details class="reason"><summary><span class="rank-no">02</span><span class="rank-main"><span class="rank-title">Windows 记录了硬件错误（WHEA）</span><span class="rank-metrics"><span class="bar"><span style="width:74%"></span></span><span class="rank-score" title="得分">74/100</span><span class="badge mid">置信度 中</span><span class="rank-dim">系统与驱动策略</span><span class="rank-count">2 条摘录</span></span></span></summary><div class="body"><div class="chips"><span class="badge mid">本机证据</span><span class="badge">需要再次确认的操作</span></div><div class="small muted">同类记录 · 1 类错误 · 1 条时间记录</div><h4>证据摘录</h4><ul class="excerpt"><li>系统事件日志中存在 WHEA 严重硬件错误记录 1 次（WHEA 是 Windows 的硬件错误记录机制）</li><li>单凭 WHEA 记录无法确认哪个部件出现了问题。</li></ul></div></details></article><article class="rank-row" data-dim="resource_exhaustion" data-dim-mode="highlight" data-rank="3"><details class="reason"><summary><span class="rank-no">03</span><span class="rank-main"><span class="rank-title">崩溃时可用物理内存较少，可能存在换页压力</span><span class="rank-metrics"><span class="bar"><span style="width:68%"></span></span><span class="rank-score" title="得分">68/100</span><span class="badge mid">置信度 中</span><span class="rank-dim">内存与显存</span><span class="rank-count">2 条摘录</span></span></span></summary><div class="body"><div class="chips"><span class="badge low">技术推断</span><span class="badge">需要再次确认的操作</span></div><div class="small muted">同类记录 · 1 类错误 · 0 条时间记录</div><h4>证据摘录</h4><ul class="excerpt"><li>有 1 份崩溃记录显示当时可用内存低于总量的 8%。</li><li>可用内存不足时，加载场景或编译着色器可能出现停顿。</li></ul></div></details></article><details class="scope-note"><summary>如何理解这些结果</summary><div class="body"><p class="small">分数用来排列检查顺序，不能当作故障概率。普通模式的结论还考虑了发生时间、记录来源和相互矛盾的信息。</p></div></details></section><section class="block block-evidence" id="evidence"><h2>错误记录与来源<span class="time-title">时间线 · UTC</span></h2><div class="timeline" role="group" aria-label="证据来源可用性"><div class="lane off" data-kind="ue_log" data-source="ue_logs"><div class="lane-label">UE 日志<span class="s-stat">未取得</span></div><div class="lane-track"></div></div><div class="lane" data-kind="crash_context" data-source="crash_contexts"><div class="lane-label">CrashContext<span class="s-stat">1 份崩溃上下文</span></div><div class="lane-track"><a class="tl-mark kind-crash_context" href="#event-1" style="left:0%" title="CrashContext · 2026-12-25T12:31:04+00:00 · CrashContext（GPUCrash）" aria-label="CrashContext · 2026-12-25T12:31:04+00:00 · CrashContext（GPUCrash）"></a></div></div><div class="lane off" data-kind="wer" data-source="wer"><div class="lane-label">WER<span class="s-stat">未取得</span></div><div class="lane-track"></div></div><div class="lane" data-kind="event_log" data-source="event_log"><div class="lane-label">事件日志<span class="s-stat">相关 1 / 扫描 1（近 7 天）</span></div><div class="lane-track"><a class="tl-mark kind-event_log" href="#event-2" data-dim="system_policy" data-dim-mode="highlight" style="left:100%" title="事件日志 · 2026-12-25T12:31:10+00:00 · 事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。" aria-label="事件日志 · 2026-12-25T12:31:10+00:00 · 事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。"></a></div></div></div><div class="tl-axis"><span>时间范围 · UTC</span><div><span>12:31:04</span><span>12:31:10</span></div></div><div class="cluster-summary"><span>1 组相近时间的记录</span><span>跨源 1</span><span>单源 0</span></div><div class="filter-feedback" aria-live="polite"><span data-empty="events" hidden>此类问题没有相关事件</span><span data-empty="signatures" hidden>没有找到此类错误</span></div><details class="events-fold"><summary>事件原文</summary><div class="body"><ol class="tl-list" data-filter-list="events"><li id="event-1" tabindex="-1"><span class="tl-time">2026-12-25T12:31:04+00:00</span><span class="badge">CrashContext</span><span class="badge">背景事件</span> <span class="excerpt">CrashContext（GPUCrash）</span></li><li id="event-2" tabindex="-1" data-dim="system_policy" data-dim-mode="hide"><span class="tl-time">2026-12-25T12:31:10+00:00</span><span class="badge">事件日志</span> <span class="excerpt">事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。</span> <code>WHEA · 严重硬件错误</code></li></ol></div></details><details class="signals-fold"><summary>错误详情与发生时间</summary><div class="body"><h3>相同错误合并显示</h3><div data-filter-list="signatures"><article class="sig-card" data-dim="gpu_crash" data-dim-mode="hide"><div class="sig-head"><span class="sig-title">UE 崩溃记录包含 CrashType=GPUCrash</span><span class="badge mid">本机证据</span><span class="badge">记录有限</span><span class="sig-meta">1 次 · 权重 30</span></div><div class="sig-meta">首次 2026-12-25T12:31:04+00:00 → 最近 2026-12-25T12:31:04+00:00</div><div class="chips"><span class="badge">CrashContext</span></div><details><summary>来源明细（1）</summary><div class="body"><ul><li>CrashContext（GPUCrash）：<code>simulated/25/CrashContext.runtime-xml</code></li></ul></div></details><details><summary>证据摘录（1）</summary><div class="body"><ul class="excerpt"><li>CrashContext CrashType=GPUCrash（GPU Crash）</li></ul></div></details><div class="small">参考链接（纯文本，不自动跳转）：<code>https://dev.epicgames.com/documentation/en-us/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine</code></div></article><article class="sig-card" data-dim="resource_exhaustion" data-dim-mode="hide"><div class="sig-head"><span class="sig-title">崩溃瞬间物理内存可用余量极低（低于总量 8%）</span><span class="badge low">技术推断</span><span class="badge">记录有限</span><span class="sig-meta">1 次 · 权重 24</span></div><div class="sig-meta">首次 2026-12-25T12:31:04+00:00 → 最近 2026-12-25T12:31:04+00:00</div><div class="chips"><span class="badge">CrashContext</span></div><details><summary>来源明细（1）</summary><div class="body"><ul><li>CrashContext（GPUCrash）：<code>simulated/25/CrashContext.runtime-xml</code></li></ul></div></details><details><summary>证据摘录（1）</summary><div class="body"><ul class="excerpt"><li>崩溃时可用物理内存约 525 MB / 总量约 32 GB（1.6%）</li></ul></div></details><div class="small">参考链接（纯文本，不自动跳转）：<code>https://dev.epicgames.com/documentation/en-us/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine</code></div></article><article class="sig-card" data-dim="system_policy" data-dim-mode="hide"><div class="sig-head"><span class="sig-title">WHEA 记录的硬件错误（致命/无法更正）</span><span class="badge mid">本机证据</span><span class="badge">记录有限</span><span class="sig-meta">1 次 · 权重 40</span></div><div class="sig-meta">首次 2026-12-25T12:31:10+00:00 → 最近 2026-12-25T12:31:10+00:00</div><div class="chips"><span class="badge">事件日志</span></div><details><summary>来源明细（1）</summary><div class="body"><ul><li>事件日志 Microsoft-Windows-WHEA-Logger (18)：<code></code></li></ul></div></details><details><summary>证据摘录（1）</summary><div class="body"><ul class="excerpt"><li>事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。</li></ul></div></details><div class="small">参考链接（纯文本，不自动跳转）：<code>https://learn.microsoft.com/zh-cn/windows-hardware/drivers/whea/</code></div></article></div><h3>按时间分组（相邻事件间隔不超过 10 分钟）</h3><div class="chips"><span class="cluster-chip cross"><span class="badge hi">跨源</span>2026-12-25T12:31:04+00:00 → 2026-12-25T12:31:10+00:00 · 2 个事件<span class="small muted"> · CrashContext + 事件日志</span></span></div></div></details></section><div class="overview-tail"><section class="block block-device" id="device"><h2>你的设备与建议档位</h2><div class="tail-summary"><div class="tail-meta"><span>显卡对应的官方配置档位</span><strong>极致档</strong><span class="badge">按官方参考卡推算</span></div><p class="tail-title">NVIDIA GeForce RTX 4070 / 32GB 内存 / Windows 11 Pro（Build 22631）</p></div><details class="tail-details"><summary>设备明细与官方配置对照</summary><div class="body"><p class="anchor">官方极致配置参考：RTX 3060 / RX 7600 XT / Arc A750</p><h3>设备明细</h3><dl><div><dt>处理器</dt><dd>未获取</dd></div><div><dt>显卡</dt><dd>NVIDIA GeForce RTX 4070（独立显卡），驱动 32.0.15.6590（2025-12-23 构建）</dd></div><div><dt>显存</dt><dd>容量待核对</dd></div><div><dt>内存</dt><dd>32GB</dd></div><div><dt>系统</dt><dd>Windows 11 Pro（Build 22631）</dd></div><div><dt>游戏位置</dt><dd>&lt;GAME_ROOT&gt;</dd></div></dl><h3>本机配置与官方要求</h3><div class="spec-row"><div><span class="spec-item">显卡</span><div class="spec-ref">官方各档参考：平衡档 GTX 1060 6GB / RX 580 8GB / Arc A380；精致档 RTX 2060 / RTX 3050 Laptop / RX 5700 XT / Arc A580；极致档 RTX 3060 / RX 7600 XT / Arc A750</div><div>你的设备：NVIDIA GeForce RTX 4070（独立显卡），按官方参考卡推算：极致档</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">内存</span><div class="spec-ref">官方各档参考：平衡档/精致档/极致档 16GB</div><div>你的设备：32GB</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">操作系统</span><div class="spec-ref">官方各档参考：平衡档 Windows 10 22H2 及以上；精致档/极致档 Windows 11 24H2 及以上</div><div>你的设备：Windows 11 Pro（Build 22631）（低于极致档参考值）</div></div><span class="badge mid">部分满足</span></div><div class="spec-row"><div><span class="spec-item">处理器</span><div class="spec-ref">官方各档参考：平衡档 i5 6600 / R5 1600X；精致档 i7 6700 / R5 2600；极致档 i7 10700 / R5 5600</div><div>你的设备：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">预留空间</span><div class="spec-ref">官方各档参考：60GB 以上（SSD 为佳）</div><div>你的设备：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">独显模式</span><div class="spec-ref">官方各档参考：建议使用独立显卡运行（官方帮助中心排查指引）</div><div>你的设备：检测到独立显卡，已设置按应用高性能偏好</div></div><span class="badge low">满足</span></div><p class="small">显卡对照结果为极致档（按官方参考卡推算）。对照中存在差异的项目有操作系统。处理器、预留空间缺少可比较的数据。配置对照不能单独确定闪退原因。</p><details><summary>查看当前设置和判断依据</summary><div class="body"><p><strong>当前设置（本地读取）</strong>：未找到画质设置文件 GameUserSettings.ini。</p><p class="small muted">读取结果：首次保存画质设置前，游戏可能还没有生成这个文件。</p><ol class="small"><li>打开游戏「设置 → 图像」，核对当前预设和各项画质设置。</li></ol><p><strong>判断依据</strong>：对照官方配置表，NVIDIA GeForce RTX 4070 对应极致档。RTX 40 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060【技术推断】。参考资料　《无限暖暖》机型配置说明 / 2026-11-25 / 适用 3.0（https://infinitynikki.nuanpaper.com/news/1173）。</p><p><strong>与官方配置要求的差异</strong></p><ul><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li></ul><p><strong>判断方法</strong></p><ul><li>未读到 UE 日志中的专用显存字段。如公告对同型号有容量要求，请另行核对显存版本。</li><li>缺少同一时刻的显存用量或预算，无法判断是否超额。</li><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li><li>显卡参考型号来自官方《机型配置说明》。具体画质设置属于技术建议。</li></ul></div></details><div class="cite">档位结论来源：《无限暖暖》机型配置说明 · 2026-11-25 · 3.0 · 已核对本次查阅的官方配置表 <code>https://infinitynikki.nuanpaper.com/news/1173</code> · <a href="#official-verification">完整来源索引见「官方核验」</a></div><p class="muted small">硬件档位根据显卡型号对照。处理器、内存和操作系统需分别核对。</p></div></details></section><section class="block block-triage" id="triage"><h2>症状分析<span class="badge mid">尚未证实</span></h2><div class="tail-summary"><div class="tail-meta"><strong>系统蓝屏或意外重启</strong><span class="badge">2 个待查原因</span></div><p class="tail-title">系统可用内存紧张 <span class="badge mid">证据强度 中</span></p></div><details class="tail-details"><summary>查看依据与验证方法</summary><div class="body"><h3>按症状排查</h3><div class="chips"><span class="chip">本次方向：<strong>系统蓝屏或意外重启</strong> · 按症状描述自动匹配</span><span class="chip">计划检查 26 项 · 跳过 1 项</span><span class="chip">匹配关键词：卡死</span></div><h3>需要进一步验证的原因</h3><details class="scope-note"><summary>如何理解这些结果</summary><div class="body"><p class="small">下列顺序结合了你描述的症状和实际记录。缺少直接证据时，需要进一步检查。</p></div></details><article class="hyp-row" data-rank="1"><div class="hyp-no">1</div><div><div class="hyp-label">系统可用内存紧张</div><div class="rank-metrics"><span class="bar mid"><span style="width:42%"></span></span><span class="rank-score">42 分</span></div><div class="chips"><span class="badge mid">尚未证实</span><span class="badge mid">证据强度 中</span><span class="badge">已发现：可用内存偏低或内存分配失败</span></div><details><summary>线索说明 · 验证方向</summary><div class="body"><p class="small"></p><ol class="small"><li>单项 A/B 对照并复跑只读诊断</li></ol></div></details></div></article><article class="hyp-row" data-rank="2"><div class="hyp-no">2</div><div><div class="hyp-label">显示驱动超时</div><div class="rank-metrics"><span class="bar low"><span style="width:33%"></span></span><span class="rank-score">33 分</span></div><div class="chips"><span class="badge mid">尚未证实</span><span class="badge low">证据强度 弱</span><span class="badge">已发现：显卡相关报错</span></div><details><summary>线索说明 · 验证方向</summary><div class="body"><p class="small"></p><ol class="small"><li>单项 A/B 对照并复跑只读诊断</li></ol></div></details></div></article><ul class="muted small"><li>请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。</li></ul><details><summary>本次跳过的检查项（1）</summary><div class="body"><ul><li><code>采集实时性能数据</code>：本次未选择实时性能采样</li></ul></div></details></div></details></section></div></div><div class="zone"><nav class="toc" aria-label="详细检查结果"><a href="#overview">专业总览</a><a href="#official-verification">官方核验</a><a href="#classification">六类问题评分</a><a href="#advice">按处理方式查看建议</a><a href="#cards">操作指南</a><a href="#env">环境</a><a href="#runtime">运行库</a><a href="#config">配置</a><a href="#dumps">转储</a><a href="#deep">性能采样</a><a href="#probes">检查记录</a><a href="#scope">检查范围</a></nav><section class="detail" id="official-verification"><details class="detail-fold"><summary><h2>官方资料核验与来源索引</h2></summary><div class="body"><div class="card"><p class="small">请核对资料适用的游戏版本。官方配置表可用于比较设备，具体设置还取决于游戏场景。</p></div><dl><div><dt>核验状态</dt><dd>已查阅官方配置表（2026-12-25T20:00:00+08:00）。其他公告的适用情况见专业模式。</dd></div><div><dt>资料来源</dt><dd>已查阅官方原文</dd></div><div><dt>核验时间</dt><dd>2026-12-29T08:00:00+00:00</dd></div><div><dt>查阅时间</dt><dd>2026-12-25T20:00:00+08:00</dd></div></dl><h3>档位结论来源</h3><dl><div><dt>资料标题</dt><dd>《无限暖暖》机型配置说明</dd></div><div><dt>来源链接（纯文本，不自动跳转）</dt><dd><code>https://infinitynikki.nuanpaper.com/news/1173</code></dd></div><div><dt>公告发布日期</dt><dd>2026-11-25</dd></div><div><dt>查阅时间</dt><dd>2026-12-25T20:00:00+08:00</dd></div><div><dt>适用游戏版本</dt><dd>3.0</dd></div><div><dt>依据来源</dt><dd>官方资料</dd></div><div><dt>依据来源</dt><dd>已核对本次查阅的官方配置表</dd></div></dl><h3>官方已知问题</h3><div class="table-wrap"><table><thead><tr><th>条目</th><th>官方说明</th><th>官方标注修复版本</th><th>来源</th></tr></thead><tbody><tr><td>特定场景 PC 客户端异常退出（官方版本说明列明修复）</td><td>官方已在版本说明中列为已修复</td><td>3.0</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td></tr></tbody></table></div><h3>公告、已知问题与帮助页面</h3><div class="table-wrap"><table><thead><tr><th>类型</th><th>资料标题</th><th>来源链接（纯文本，不自动跳转）</th><th>公告发布日期</th><th>查阅时间</th><th>适用游戏版本</th><th>依据来源</th><th>获取方式</th></tr></thead><tbody><tr><td>配置档位</td><td>《无限暖暖》机型配置说明</td><td><code>https://infinitynikki.nuanpaper.com/news/1173</code></td><td>2026-11-25</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>官方资料</td><td>全文</td></tr><tr><td>版本公告</td><td>《无限暖暖》3.0 版本更新说明</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td><td>2026-11-26</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>官方资料</td><td>全文</td></tr></tbody></table></div></div></details><div class="callout"><strong>请你补充或确认</strong><ul><li>如需核对版本，请查看已有记录，不要为此启动游戏。</li></ul></div></section><section class="detail" id="classification"><details class="detail-fold"><summary><h2>六类问题评分</h2></summary><div class="body"><p>优先排查: <strong>系统与驱动策略</strong> · <span class="badge">已归类</span> · 分类参考线为 40 分</p><p class="small muted">问题类型 · 得分 · 状态 · 依据来源</p><div data-filter-list="classification"><div class="cls-row" data-dim="gpu_crash" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">显卡与驱动</span><span class="badge mid">中</span><span class="small muted">54/100</span></div><span class="bar mid"><span style="width:54%"></span></span><details><summary>相关记录（1）</summary><div class="body"><ul class="small"><li>UE 崩溃记录包含 CrashType=GPUCrash（1 次，1 类来源）</li></ul></div></details></div><div class="cls-row" data-dim="cache_corruption" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">着色器与资源文件</span><span class="badge none">没有直接记录</span><span class="small muted">0/100</span></div><span class="bar none"><span style="width:0%"></span></span></div><div class="cls-row" data-dim="resource_exhaustion" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">内存与显存</span><span class="badge mid">中</span><span class="small muted">52/100</span></div><span class="bar mid"><span style="width:52%"></span></span><details><summary>相关记录（1）</summary><div class="body"><ul class="small"><li>崩溃瞬间物理内存可用余量极低（低于总量 8%）（1 次，1 类来源）</li></ul></div></details></div><div class="cls-row" data-dim="init_failure" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">初始化失败</span><span class="badge none">没有直接记录</span><span class="small muted">0/100</span></div><span class="bar none"><span style="width:0%"></span></span></div><div class="cls-row" data-dim="scene_or_version_issue" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">场景或版本问题</span><span class="badge none">没有直接记录</span><span class="small muted">0/100</span></div><span class="bar none"><span style="width:0%"></span></span></div><div class="cls-row" data-dim="system_policy" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">系统与驱动策略</span><span class="badge mid">中</span><span class="small muted">56/100</span></div><span class="bar mid"><span style="width:56%"></span></span><details><summary>相关记录（1）</summary><div class="body"><ul class="small"><li>WHEA 记录的硬件错误（致命/无法更正）（1 次，1 类来源）</li></ul></div></details></div></div><p class="empty" data-empty="classification" hidden>此类问题没有单独的评分记录</p><p class="small muted">评分说明：评分汇总了检查时段内的全部记录，旧故障也会影响得分。请结合本次发生时间判断。</p></div></details></section><section class="detail" id="advice"><details class="detail-fold"><summary><h2>按处理方式查看建议</h2></summary><div class="body"><div class="grid-3"><div class="card"><h3>可先尝试的步骤</h3><ul><li>请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。</li></ul></div><div class="card"><h3>需要再次确认的操作</h3><ul><li class="muted">本次没有该项数据</li></ul></div><div class="card"><h3>官方工具与支持</h3><ul><li class="muted">本次没有该项数据</li></ul></div></div></div></details></section><section class="detail" id="cards"><details class="detail-fold"><summary><h2>操作指南</h2></summary><div class="body"><p class="small">这些说明供查阅。请优先查看普通模式里与你本次情况相关的步骤。</p><details open><summary>联系设备技术支持时需要哪些记录</summary><div class="body"><p>请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。</p><ul><li>保留出错时间、蓝屏停止代码和相关 Windows 事件编号。</li><li>分享前请隐去姓名、文件路径和账号等个人信息。</li></ul></div></details></div></details></section><section class="detail" id="env"><details class="detail-fold"><summary><h2>环境</h2></summary><div class="body"><h3>系统与存储</h3><dl><div><dt>OS</dt><dd>Microsoft Windows 11 Pro · 22631</dd></div><div><dt>系统内存</dt><dd>32 GB · 可用 20 GB</dd></div><div><dt>虚拟内存设置</dt><dd>由系统管理</dd></div><div><dt>独显</dt><dd>是 · 2 个物理适配器</dd></div><div><dt>安装盘</dt><dd></dd></div><div><dt>磁盘剩余空间</dt><dd>— GB · ≥60 GB：未知</dd></div><div><dt>路径仅含英文字符和符号</dt><dd>未知</dd></div></dl><h3>GPU</h3><div class="table-wrap"><table><thead><tr><th>GPU</th><th>厂商</th><th>类型</th><th>驱动</th><th>日期</th></tr></thead><tbody><tr><td>NVIDIA GeForce RTX 4070</td><td>NVIDIA</td><td>独立显卡</td><td>32.0.15.6590</td><td>2025-12-23</td></tr><tr><td>Intel(R) UHD Graphics 770</td><td>Intel</td><td>集成显卡</td><td>32.0.101.6790</td><td>2025-11-23</td></tr></tbody></table></div><h3>后台软件与游戏内悬浮窗</h3><p class="small muted">窗口检查: 部分完成 · 扫描窗口 0 个</p><p class="small muted">进程名只能说明检查时软件在运行。窗口标题只是线索。是否开启录制或悬浮窗，需要你确认。</p><div class="table-wrap"><table><thead><tr><th>软件或功能</th><th>参考程度</th><th>进程数</th><th>窗口数</th><th>识别方式</th></tr></thead><tbody><tr><td colspan="5" class="muted">—</td></tr></tbody></table></div><h3>当前 GPU 占用（单次只读采样）</h3><p class="small muted">本次未取得 GPU 占用数据：未执行</p><h3>系统与驱动策略（只读检查）</h3><div class="table-wrap"><table><thead><tr><th>检查项</th><th>读取状态</th><th>当前值</th><th>说明</th></tr></thead><tbody><tr><td>TDR 注册表策略（TdrLevel / TdrDelay）</td><td>未取得</td><td>—</td><td>本次未采集显示驱动策略注册表项</td></tr><tr><td>页面文件策略</td><td>已完成</td><td>由系统管理</td><td>根据 Windows 的虚拟内存设置判断。</td></tr><tr><td>Windows 显卡首选项（是否为游戏指定高性能 GPU）</td><td>已完成</td><td>是</td><td>只显示是否指定了高性能显卡，实际使用的显卡请对照游戏日志。</td></tr></tbody></table></div><p class="small muted">已读取的设置中没有发现异常。未取得的数据仍需核实。</p><p class="small muted">这里只核对当前设置。设置与默认值不同，未必会导致游戏出错。</p></div></details></section><section class="detail" id="runtime"><details class="detail-fold"><summary><h2>运行库</h2></summary><div class="body"><div class="table-wrap"><table><thead><tr><th>组件</th><th>状态</th><th>版本</th></tr></thead><tbody><tr><td>VC++ 2015-2022 (x64)</td><td>未知</td><td>—</td></tr><tr><td>VC++ 2015-2022 (x86)</td><td>未知</td><td>—</td></tr><tr><td>.NET Framework</td><td>未知</td><td>—</td></tr></tbody></table></div><p class="small"><strong>缺失组件</strong>: 未知</p></div></details></section><section class="detail" id="config"><details class="detail-fold"><summary><h2>配置</h2></summary><div class="body"><h3>PSOVersion.ini 中可读取的设置</h3><p class="small muted">—</p><h3>GameUserSettings.ini 中可读取的设置</h3><p class="small muted">—</p></div></details></section><section class="detail" id="dumps"><details class="detail-fold"><summary><h2>转储</h2></summary><div class="body"><p class="muted">本次没有该项数据 · 转储文件 0 个</p></div></details></section><section class="detail" id="deep"><details class="detail-fold"><summary><h2>性能采样</h2></summary><div class="body"><p class="muted">本次未采集实时性能数据。</p></div></details></section><section class="detail" id="probes"><details class="detail-fold"><summary><h2>检查记录</h2><span class="small muted">共 27 项 · 完成 27 项 · 其他 0 项</span></summary><div class="body"><div class="table-wrap"><table><thead><tr><th>检查项目</th><th>状态</th><th>用时（毫秒）</th><th>说明</th></tr></thead><tbody><tr><td>Windows 设备信息</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>系统、内存和虚拟内存</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>处理器</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>显卡和驱动</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>游戏安装位置</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>磁盘空间和安装路径</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>后台软件与悬浮窗</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>运行库和系统组件</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>通用着色器缓存</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>游戏缓存文件信息</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>游戏配置文件</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>Windows 和驱动设置</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>后台显卡占用</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>查询 Windows 事件</td><td><span class="badge">已完成</span></td><td>0</td><td>检查最近 7 天的记录，找到 1 条需要核对的事件。</td></tr><tr><td>查找游戏日志和崩溃记录</td><td><span class="badge">已完成</span></td><td>0</td><td>找到日志 0 个，读取 0 个、CrashContext 读取 1 个，找到转储文件 0 个，跳过 0 个链接。</td></tr><tr><td>检查转储文件结构</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>分析游戏日志</td><td><span class="badge">已完成</span></td><td>0</td><td>解析 UE 日志 0 个，识别出错误 0 类</td></tr><tr><td>读取 CrashContext 崩溃记录</td><td><span class="badge">已完成</span></td><td>0</td><td>读取 CrashContext 1 份，跳过不安全的 XML 0 份</td></tr><tr><td>Windows 错误报告（WER）</td><td><span class="badge">已完成</span></td><td>0</td><td>读取 Windows 错误报告 0 份，保留相关 0 份。</td></tr><tr><td>分析 Windows 事件</td><td><span class="badge">已完成</span></td><td>0</td><td>相关事件 1 条，排除无关事件 0 条，异常关机事件 41 共 0 条</td></tr><tr><td>核对不同记录的出错时间</td><td><span class="badge">已完成</span></td><td>0</td><td>合并相同报错后，共 3 类（重复出现或有多个来源的记录 0 组），时间线上有 2 条记录，相关官方说明 0 条</td></tr><tr><td>排列可能原因</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>按问题类型评分</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>核对画质设置和显存用量</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>对照官方配置表</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>整理操作说明</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>根据记录核对症状</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr></tbody></table></div></div></details></section><section class="detail" id="scope"><details class="detail-fold"><summary><h2>检查范围</h2></summary><div class="body"><div class="card"><h3>检查方式</h3><p class="small">AI 在本机读取诊断信息，另行查阅官方资料。需要你在对话中确认后，AI 才会按编号处理。</p></div><div class="card"><h3>可检查的内容</h3><p class="small">设备配置、驱动、系统设置、后台程序、游戏日志、崩溃记录和 Windows 事件。只读取游戏配置和转储文件中的指定信息。实际完成的项目见检查记录。</p></div><div class="card"><h3>不会进行的操作</h3><p class="small">本次只读诊断不读取转储中的内存内容，不修改游戏文件、注册表或系统设置，不接触反作弊，不安装软件、关闭程序或上传日志。修复和缓存管理另行确认。</p></div></div></details></section></div>
+<header class="report-head"><div class="mast"><strong class="audit-title">诊断详情</strong><span class="privacy">只读 · 已脱敏</span><span class="stamp">2026-12-29T08:00:00+00:00</span></div><details class="report-info"><summary>报告信息</summary><div><div class="body"><p>这里列出各项检查的结果和依据。具体操作与进度见普通模式。</p><div class="chips"><span class="chip">Skill 版本 · 0.12.0</span><span class="chip">数据格式 · m2.v1</span><span class="chip">报告类型 · 只读诊断</span></div><p class="muted">生成时间（UTC） · 2026-12-29T08:00:00+00:00</p></div></div></details><dl class="metrics"><div><dt>显卡对应的官方配置档位</dt><dd>极致档</dd></div><div><dt>优先排查</dt><dd>系统与驱动策略</dd></div><div><dt>错误种类</dt><dd>3</dd></div><div><dt>事件数量</dt><dd>2</dd></div></dl></header><div class="audit-note"><p class="field "><strong>分析结论</strong>你提到电脑出现蓝屏、意外重启或断电，需要先排查系统稳定性。</p><ul><li>Windows 还记录了严重硬件错误（WHEA）。需要核对发生时间，不能据此确定是哪个部件出了问题。</li><li>整机异常可能影响其他程序，仅凭游戏日志无法确定原因。</li><li>查询时段内的 WHEA 记录共含 0 条已纠正事件、1 条严重事件。</li></ul><p class="field "><strong>暂停复测并联系技术支持</strong>你提到了整机异常，需要先确认电脑是否稳定。</p><ul><li>先保存工作，不要反复触发崩溃。</li><li>在「事件查看器 → Windows 日志 → 系统」中核对 WHEA-Logger 的时间、部件和次数。事件 41 只说明曾异常关机。</li><li>记录出错时间，向设备支持人员提供脱敏事件摘要。</li></ul><p class="muted">这里保留了判断依据和其他可能原因。适合本次处理的步骤和结果请看普通模式。</p></div><div class="overview" id="overview"><div class="filters" role="group" aria-label="按问题类型筛选"><span class="filter-title" title="数字包含该类别下的可能原因和错误种类">按问题类型筛选</span><button type="button" data-dim="all" aria-pressed="true">全部</button><button type="button" data-dim="gpu_crash" aria-pressed="false">显卡与驱动 <span class="count">2</span></button><button type="button" data-dim="cache_corruption" aria-pressed="false">着色器与资源文件 <span class="count">0</span></button><button type="button" data-dim="resource_exhaustion" aria-pressed="false">内存与显存 <span class="count">2</span></button><button type="button" data-dim="init_failure" aria-pressed="false">初始化失败 <span class="count">0</span></button><button type="button" data-dim="scene_or_version_issue" aria-pressed="false">场景或版本问题 <span class="count">0</span></button><button type="button" data-dim="system_policy" aria-pressed="false">系统与驱动策略 <span class="count">2</span></button></div><section class="block block-top3" id="top3"><h2>可能原因与排查顺序<span class="badge mid">尚待验证</span></h2><article class="rank-row" data-dim="gpu_crash" data-dim-mode="highlight" data-rank="1"><details class="reason"><summary><span class="rank-no">01</span><span class="rank-main"><span class="rank-title">画面处理异常（CrashContext GPUCrash，具体诱因待验证）</span><span class="rank-metrics"><span class="bar"><span style="width:74%"></span></span><span class="rank-score" title="得分">74/100</span><span class="badge mid">置信度 中</span><span class="rank-dim">显卡与驱动</span><span class="rank-count">5 条摘录</span></span></span></summary><div><div class="body"><div class="chips"><span class="badge mid">本机证据</span><span class="badge">需要再次确认的操作</span></div><div class="small muted">同类记录 · 1 类错误 · 0 条时间记录</div><h4>证据摘录</h4><ul class="excerpt"><li>有 1 份崩溃记录标为 CrashType=GPUCrash，表示游戏渲染中断。</li><li>这类记录未必包含具体的 DXGI 错误码，仍需结合出错时的内存和驱动状态判断。</li><li>最近一次崩溃报告和 Windows 当前记录的驱动版本号相符。</li><li>其中有 1 份崩溃记录显示，当时可用内存低于总量的 8%。</li><li>内存压力原始摘录示例（已脱敏）：崩溃时可用物理内存约 525 MB / 总量约 32 GB（1.6%）</li></ul></div></div></details></article><article class="rank-row" data-dim="system_policy" data-dim-mode="highlight" data-rank="2"><details class="reason"><summary><span class="rank-no">02</span><span class="rank-main"><span class="rank-title">Windows 记录了硬件错误（WHEA）</span><span class="rank-metrics"><span class="bar"><span style="width:74%"></span></span><span class="rank-score" title="得分">74/100</span><span class="badge mid">置信度 中</span><span class="rank-dim">系统与驱动策略</span><span class="rank-count">2 条摘录</span></span></span></summary><div><div class="body"><div class="chips"><span class="badge mid">本机证据</span><span class="badge">需要再次确认的操作</span></div><div class="small muted">同类记录 · 1 类错误 · 1 条时间记录</div><h4>证据摘录</h4><ul class="excerpt"><li>系统事件日志中存在 WHEA 严重硬件错误记录 1 次（WHEA 是 Windows 的硬件错误记录机制）</li><li>单凭 WHEA 记录无法确认哪个部件出现了问题。</li></ul></div></div></details></article><article class="rank-row" data-dim="resource_exhaustion" data-dim-mode="highlight" data-rank="3"><details class="reason"><summary><span class="rank-no">03</span><span class="rank-main"><span class="rank-title">崩溃时可用物理内存较少，可能存在换页压力</span><span class="rank-metrics"><span class="bar"><span style="width:68%"></span></span><span class="rank-score" title="得分">68/100</span><span class="badge mid">置信度 中</span><span class="rank-dim">内存与显存</span><span class="rank-count">2 条摘录</span></span></span></summary><div><div class="body"><div class="chips"><span class="badge low">技术推断</span><span class="badge">需要再次确认的操作</span></div><div class="small muted">同类记录 · 1 类错误 · 0 条时间记录</div><h4>证据摘录</h4><ul class="excerpt"><li>有 1 份崩溃记录显示当时可用内存低于总量的 8%。</li><li>可用内存不足时，加载场景或编译着色器可能出现停顿。</li></ul></div></div></details></article><details class="scope-note"><summary>如何理解这些结果</summary><div><div class="body"><p class="small">分数用来排列检查顺序，不能当作故障概率。普通模式的结论还考虑了发生时间、记录来源和相互矛盾的信息。</p></div></div></details></section><section class="block block-evidence" id="evidence"><h2>错误记录与来源<span class="time-title">时间线 · UTC</span></h2><div class="timeline" role="group" aria-label="证据来源可用性"><div class="lane off" data-kind="ue_log" data-source="ue_logs"><div class="lane-label">UE 日志<span class="s-stat">未取得</span></div><div class="lane-track"></div></div><div class="lane" data-kind="crash_context" data-source="crash_contexts"><div class="lane-label">CrashContext<span class="s-stat">1 份崩溃上下文</span></div><div class="lane-track"><a class="tl-mark kind-crash_context" href="#event-1" style="left:0%" title="CrashContext · 2026-12-25T12:31:04+00:00 · CrashContext（GPUCrash）" aria-label="CrashContext · 2026-12-25T12:31:04+00:00 · CrashContext（GPUCrash）"></a></div></div><div class="lane off" data-kind="wer" data-source="wer"><div class="lane-label">WER<span class="s-stat">未取得</span></div><div class="lane-track"></div></div><div class="lane" data-kind="event_log" data-source="event_log"><div class="lane-label">事件日志<span class="s-stat">相关 1 / 扫描 1（近 7 天）</span></div><div class="lane-track"><a class="tl-mark kind-event_log" href="#event-2" data-dim="system_policy" data-dim-mode="highlight" style="left:100%" title="事件日志 · 2026-12-25T12:31:10+00:00 · 事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。" aria-label="事件日志 · 2026-12-25T12:31:10+00:00 · 事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。"></a></div></div></div><div class="tl-axis"><span>时间范围 · UTC</span><div><span>12:31:04</span><span>12:31:10</span></div></div><div class="cluster-summary"><span>1 组相近时间的记录</span><span>跨源 1</span><span>单源 0</span></div><div class="filter-feedback" aria-live="polite"><span data-empty="events" hidden>此类问题没有相关事件</span><span data-empty="signatures" hidden>没有找到此类错误</span></div><details class="events-fold"><summary>事件原文</summary><div><div class="body"><ol class="tl-list" data-filter-list="events"><li id="event-1" tabindex="-1"><span class="tl-time">2026-12-25T12:31:04+00:00</span><span class="badge">CrashContext</span><span class="badge">背景事件</span> <span class="excerpt">CrashContext（GPUCrash）</span></li><li id="event-2" tabindex="-1" data-dim="system_policy" data-dim-mode="hide"><span class="tl-time">2026-12-25T12:31:10+00:00</span><span class="badge">事件日志</span> <span class="excerpt">事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。</span> <code>WHEA · 严重硬件错误</code></li></ol></div></div></details><details class="signals-fold"><summary>错误详情与发生时间</summary><div><div class="body"><h3>相同错误合并显示</h3><div data-filter-list="signatures"><article class="sig-card" data-dim="gpu_crash" data-dim-mode="hide"><div class="sig-head"><span class="sig-title">UE 崩溃记录包含 CrashType=GPUCrash</span><span class="badge mid">本机证据</span><span class="badge">记录有限</span><span class="sig-meta">1 次 · 权重 30</span></div><div class="sig-meta">首次 2026-12-25T12:31:04+00:00 → 最近 2026-12-25T12:31:04+00:00</div><div class="chips"><span class="badge">CrashContext</span></div><details><summary>来源明细（1）</summary><div><div class="body"><ul><li>CrashContext（GPUCrash）：<code>simulated/25/CrashContext.runtime-xml</code></li></ul></div></div></details><details><summary>证据摘录（1）</summary><div><div class="body"><ul class="excerpt"><li>CrashContext CrashType=GPUCrash（GPU Crash）</li></ul></div></div></details><div class="small">参考链接（纯文本，不自动跳转）：<code>https://dev.epicgames.com/documentation/en-us/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine</code></div></article><article class="sig-card" data-dim="resource_exhaustion" data-dim-mode="hide"><div class="sig-head"><span class="sig-title">崩溃瞬间物理内存可用余量极低（低于总量 8%）</span><span class="badge low">技术推断</span><span class="badge">记录有限</span><span class="sig-meta">1 次 · 权重 24</span></div><div class="sig-meta">首次 2026-12-25T12:31:04+00:00 → 最近 2026-12-25T12:31:04+00:00</div><div class="chips"><span class="badge">CrashContext</span></div><details><summary>来源明细（1）</summary><div><div class="body"><ul><li>CrashContext（GPUCrash）：<code>simulated/25/CrashContext.runtime-xml</code></li></ul></div></div></details><details><summary>证据摘录（1）</summary><div><div class="body"><ul class="excerpt"><li>崩溃时可用物理内存约 525 MB / 总量约 32 GB（1.6%）</li></ul></div></div></details><div class="small">参考链接（纯文本，不自动跳转）：<code>https://dev.epicgames.com/documentation/en-us/unreal-engine/dealing-with-a-gpu-crash-when-using-unreal-engine</code></div></article><article class="sig-card" data-dim="system_policy" data-dim-mode="hide"><div class="sig-head"><span class="sig-title">WHEA 记录的硬件错误（致命/无法更正）</span><span class="badge mid">本机证据</span><span class="badge">记录有限</span><span class="sig-meta">1 次 · 权重 40</span></div><div class="sig-meta">首次 2026-12-25T12:31:10+00:00 → 最近 2026-12-25T12:31:10+00:00</div><div class="chips"><span class="badge">事件日志</span></div><details><summary>来源明细（1）</summary><div><div class="body"><ul><li>事件日志 Microsoft-Windows-WHEA-Logger (18)：<code></code></li></ul></div></div></details><details><summary>证据摘录（1）</summary><div><div class="body"><ul class="excerpt"><li>事件日志 Microsoft-Windows-WHEA-Logger (18)；Windows 记录了硬件错误（WHEA），请核对事件时间和涉及的部件。</li></ul></div></div></details><div class="small">参考链接（纯文本，不自动跳转）：<code>https://learn.microsoft.com/zh-cn/windows-hardware/drivers/whea/</code></div></article></div><h3>按时间分组（相邻事件间隔不超过 10 分钟）</h3><div class="chips"><span class="cluster-chip cross"><span class="badge hi">跨源</span>2026-12-25T12:31:04+00:00 → 2026-12-25T12:31:10+00:00 · 2 个事件<span class="small muted"> · CrashContext + 事件日志</span></span></div></div></div></details></section><div class="overview-tail"><section class="block block-device" id="device"><h2>你的设备与建议档位</h2><div class="tail-summary"><div class="tail-meta"><span>显卡对应的官方配置档位</span><strong>极致档</strong><span class="badge">按官方参考卡推算</span></div><p class="tail-title">NVIDIA GeForce RTX 4070 / 32GB 内存 / Windows 11 Pro（Build 22631）</p></div><details class="tail-details"><summary>设备明细与官方配置对照</summary><div><div class="body"><p class="anchor">官方极致配置参考：RTX 3060 / RX 7600 XT / Arc A750</p><h3>设备明细</h3><dl><div><dt>处理器</dt><dd>未获取</dd></div><div><dt>显卡</dt><dd>NVIDIA GeForce RTX 4070（独立显卡），驱动 32.0.15.6590（2025-12-23 构建）</dd></div><div><dt>显存</dt><dd>容量待核对</dd></div><div><dt>内存</dt><dd>32GB</dd></div><div><dt>系统</dt><dd>Windows 11 Pro（Build 22631）</dd></div><div><dt>游戏位置</dt><dd>&lt;GAME_ROOT&gt;</dd></div></dl><h3>本机配置与官方要求</h3><div class="spec-row"><div><span class="spec-item">显卡</span><div class="spec-ref">官方各档参考：平衡档 GTX 1060 6GB / RX 580 8GB / Arc A380；精致档 RTX 2060 / RTX 3050 Laptop / RX 5700 XT / Arc A580；极致档 RTX 3060 / RX 7600 XT / Arc A750</div><div>你的设备：NVIDIA GeForce RTX 4070（独立显卡），按官方参考卡推算：极致档</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">内存</span><div class="spec-ref">官方各档参考：平衡档/精致档/极致档 16GB</div><div>你的设备：32GB</div></div><span class="badge low">满足</span></div><div class="spec-row"><div><span class="spec-item">操作系统</span><div class="spec-ref">官方各档参考：平衡档 Windows 10 22H2 及以上；精致档/极致档 Windows 11 24H2 及以上</div><div>你的设备：Windows 11 Pro（Build 22631）（低于极致档参考值）</div></div><span class="badge mid">部分满足</span></div><div class="spec-row"><div><span class="spec-item">处理器</span><div class="spec-ref">官方各档参考：平衡档 i5 6600 / R5 1600X；精致档 i7 6700 / R5 2600；极致档 i7 10700 / R5 5600</div><div>你的设备：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">预留空间</span><div class="spec-ref">官方各档参考：60GB 以上（SSD 为佳）</div><div>你的设备：未获取</div></div><span class="badge">未获取</span></div><div class="spec-row"><div><span class="spec-item">独显模式</span><div class="spec-ref">官方各档参考：建议使用独立显卡运行（官方帮助中心排查指引）</div><div>你的设备：检测到独立显卡，已设置按应用高性能偏好</div></div><span class="badge low">满足</span></div><p class="small">显卡对照结果为极致档（按官方参考卡推算）。对照中存在差异的项目有操作系统。处理器、预留空间缺少可比较的数据。配置对照不能单独确定闪退原因。</p><details><summary>查看当前设置和判断依据</summary><div><div class="body"><p><strong>当前设置（本地读取）</strong>：未找到画质设置文件 GameUserSettings.ini。</p><p class="small muted">读取结果：首次保存画质设置前，游戏可能还没有生成这个文件。</p><ol class="small"><li>打开游戏「设置 → 图像」，核对当前预设和各项画质设置。</li></ol><p><strong>判断依据</strong>：对照官方配置表，NVIDIA GeForce RTX 4070 对应极致档。RTX 40 系 70/80/90 级定位高于官方极致配置参考显卡 RTX 3060【技术推断】。参考资料　《无限暖暖》机型配置说明 / 2026-11-25 / 适用 3.0（https://infinitynikki.nuanpaper.com/news/1173）。</p><p><strong>与官方配置要求的差异</strong></p><ul><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li></ul><p><strong>判断方法</strong></p><ul><li>未读到 UE 日志中的专用显存字段。如公告对同型号有容量要求，请另行核对显存版本。</li><li>缺少同一时刻的显存用量或预算，无法判断是否超额。</li><li>本机 Microsoft Windows 11 Pro Build 22631 低于极致档系统参考 Windows 11 24H2 及以上</li><li>显卡参考型号来自官方《机型配置说明》。具体画质设置属于技术建议。</li></ul></div></div></details><div class="cite">档位结论来源：《无限暖暖》机型配置说明 · 2026-11-25 · 3.0 · 已核对本次查阅的官方配置表 <code>https://infinitynikki.nuanpaper.com/news/1173</code> · <a href="#official-verification">完整来源索引见「官方核验」</a></div><p class="muted small">硬件档位根据显卡型号对照。处理器、内存和操作系统需分别核对。</p></div></div></details></section><section class="block block-triage" id="triage"><h2>症状分析<span class="badge mid">尚未证实</span></h2><div class="tail-summary"><div class="tail-meta"><strong>系统蓝屏或意外重启</strong><span class="badge">2 个待查原因</span></div><p class="tail-title">系统可用内存紧张 <span class="badge mid">证据强度 中</span></p></div><details class="tail-details"><summary>查看依据与验证方法</summary><div><div class="body"><h3>按症状排查</h3><div class="chips"><span class="chip">本次方向：<strong>系统蓝屏或意外重启</strong> · 按症状描述自动匹配</span><span class="chip">计划检查 26 项 · 跳过 1 项</span><span class="chip">匹配关键词：卡死</span></div><h3>需要进一步验证的原因</h3><details class="scope-note"><summary>如何理解这些结果</summary><div><div class="body"><p class="small">下列顺序结合了你描述的症状和实际记录。缺少直接证据时，需要进一步检查。</p></div></div></details><article class="hyp-row" data-rank="1"><div class="hyp-no">1</div><div><div class="hyp-label">系统可用内存紧张</div><div class="rank-metrics"><span class="bar mid"><span style="width:42%"></span></span><span class="rank-score">42 分</span></div><div class="chips"><span class="badge mid">尚未证实</span><span class="badge mid">证据强度 中</span><span class="badge">已发现：可用内存偏低或内存分配失败</span></div><details><summary>线索说明 · 验证方向</summary><div><div class="body"><p class="small"></p><ol class="small"><li>单项 A/B 对照并复跑只读诊断</li></ol></div></div></details></div></article><article class="hyp-row" data-rank="2"><div class="hyp-no">2</div><div><div class="hyp-label">显示驱动超时</div><div class="rank-metrics"><span class="bar low"><span style="width:33%"></span></span><span class="rank-score">33 分</span></div><div class="chips"><span class="badge mid">尚未证实</span><span class="badge low">证据强度 弱</span><span class="badge">已发现：显卡相关报错</span></div><details><summary>线索说明 · 验证方向</summary><div><div class="body"><p class="small"></p><ol class="small"><li>单项 A/B 对照并复跑只读诊断</li></ol></div></div></details></div></article><ul class="muted small"><li>请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。</li></ul><details><summary>本次跳过的检查项（1）</summary><div><div class="body"><ul><li><code>采集实时性能数据</code>：本次未选择实时性能采样</li></ul></div></div></details></div></div></details></section></div></div><div class="zone"><nav class="toc" aria-label="详细检查结果"><a href="#overview">专业总览</a><a href="#official-verification">官方核验</a><a href="#classification">六类问题评分</a><a href="#advice">按处理方式查看建议</a><a href="#cards">操作指南</a><a href="#env">环境</a><a href="#runtime">运行库</a><a href="#config">配置</a><a href="#dumps">转储</a><a href="#deep">性能采样</a><a href="#probes">检查记录</a><a href="#scope">检查范围</a></nav><section class="detail" id="official-verification"><details class="detail-fold"><summary><h2>官方资料核验与来源索引</h2></summary><div><div class="body"><div class="card"><p class="small">请核对资料适用的游戏版本。官方配置表可用于比较设备，具体设置还取决于游戏场景。</p></div><dl><div><dt>核验状态</dt><dd>已查阅官方配置表（2026-12-25T20:00:00+08:00）。其他公告的适用情况见专业模式。</dd></div><div><dt>资料来源</dt><dd>已查阅官方原文</dd></div><div><dt>核验时间</dt><dd>2026-12-29T08:00:00+00:00</dd></div><div><dt>查阅时间</dt><dd>2026-12-25T20:00:00+08:00</dd></div></dl><h3>档位结论来源</h3><dl><div><dt>资料标题</dt><dd>《无限暖暖》机型配置说明</dd></div><div><dt>来源链接（纯文本，不自动跳转）</dt><dd><code>https://infinitynikki.nuanpaper.com/news/1173</code></dd></div><div><dt>公告发布日期</dt><dd>2026-11-25</dd></div><div><dt>查阅时间</dt><dd>2026-12-25T20:00:00+08:00</dd></div><div><dt>适用游戏版本</dt><dd>3.0</dd></div><div><dt>依据来源</dt><dd>官方资料</dd></div><div><dt>依据来源</dt><dd>已核对本次查阅的官方配置表</dd></div></dl><h3>官方已知问题</h3><div class="table-wrap"><table><thead><tr><th>条目</th><th>官方说明</th><th>官方标注修复版本</th><th>来源</th></tr></thead><tbody><tr><td>特定场景 PC 客户端异常退出（官方版本说明列明修复）</td><td>官方已在版本说明中列为已修复</td><td>3.0</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td></tr></tbody></table></div><h3>公告、已知问题与帮助页面</h3><div class="table-wrap"><table><thead><tr><th>类型</th><th>资料标题</th><th>来源链接（纯文本，不自动跳转）</th><th>公告发布日期</th><th>查阅时间</th><th>适用游戏版本</th><th>依据来源</th><th>获取方式</th></tr></thead><tbody><tr><td>配置档位</td><td>《无限暖暖》机型配置说明</td><td><code>https://infinitynikki.nuanpaper.com/news/1173</code></td><td>2026-11-25</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>官方资料</td><td>全文</td></tr><tr><td>版本公告</td><td>《无限暖暖》3.0 版本更新说明</td><td><code>https://infinitynikki.nuanpaper.com/m/news/1183</code></td><td>2026-11-26</td><td>2026-12-25T20:00:00+08:00</td><td>3.0</td><td>官方资料</td><td>全文</td></tr></tbody></table></div></div></div></details><div class="callout"><strong>请你补充或确认</strong><ul><li>如需核对版本，请查看已有记录，不要为此启动游戏。</li></ul></div></section><section class="detail" id="classification"><details class="detail-fold"><summary><h2>六类问题评分</h2></summary><div><div class="body"><p>优先排查: <strong>系统与驱动策略</strong> · <span class="badge">已归类</span> · 分类参考线为 40 分</p><p class="small muted">问题类型 · 得分 · 状态 · 依据来源</p><div data-filter-list="classification"><div class="cls-row" data-dim="gpu_crash" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">显卡与驱动</span><span class="badge mid">中</span><span class="small muted">54/100</span></div><span class="bar mid"><span style="width:54%"></span></span><details><summary>相关记录（1）</summary><div><div class="body"><ul class="small"><li>UE 崩溃记录包含 CrashType=GPUCrash（1 次，1 类来源）</li></ul></div></div></details></div><div class="cls-row" data-dim="cache_corruption" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">着色器与资源文件</span><span class="badge none">没有直接记录</span><span class="small muted">0/100</span></div><span class="bar none"><span style="width:0%"></span></span></div><div class="cls-row" data-dim="resource_exhaustion" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">内存与显存</span><span class="badge mid">中</span><span class="small muted">52/100</span></div><span class="bar mid"><span style="width:52%"></span></span><details><summary>相关记录（1）</summary><div><div class="body"><ul class="small"><li>崩溃瞬间物理内存可用余量极低（低于总量 8%）（1 次，1 类来源）</li></ul></div></div></details></div><div class="cls-row" data-dim="init_failure" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">初始化失败</span><span class="badge none">没有直接记录</span><span class="small muted">0/100</span></div><span class="bar none"><span style="width:0%"></span></span></div><div class="cls-row" data-dim="scene_or_version_issue" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">场景或版本问题</span><span class="badge none">没有直接记录</span><span class="small muted">0/100</span></div><span class="bar none"><span style="width:0%"></span></span></div><div class="cls-row" data-dim="system_policy" data-dim-mode="hide"><div class="cls-head"><span class="cls-name">系统与驱动策略</span><span class="badge mid">中</span><span class="small muted">56/100</span></div><span class="bar mid"><span style="width:56%"></span></span><details><summary>相关记录（1）</summary><div><div class="body"><ul class="small"><li>WHEA 记录的硬件错误（致命/无法更正）（1 次，1 类来源）</li></ul></div></div></details></div></div><p class="empty" data-empty="classification" hidden>此类问题没有单独的评分记录</p><p class="small muted">评分说明：评分汇总了检查时段内的全部记录，旧故障也会影响得分。请结合本次发生时间判断。</p></div></div></details></section><section class="detail" id="advice"><details class="detail-fold"><summary><h2>按处理方式查看建议</h2></summary><div><div class="body"><div class="grid-3"><div class="card"><h3>可先尝试的步骤</h3><ul><li>请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。</li></ul></div><div class="card"><h3>需要再次确认的操作</h3><ul><li class="muted">本次没有该项数据</li></ul></div><div class="card"><h3>官方工具与支持</h3><ul><li class="muted">本次没有该项数据</li></ul></div></div></div></div></details></section><section class="detail" id="cards"><details class="detail-fold"><summary><h2>操作指南</h2></summary><div><div class="body"><p class="small">这些说明供查阅。请优先查看普通模式里与你本次情况相关的步骤。</p><details open><summary>联系设备技术支持时需要哪些记录</summary><div><div class="body"><p>请暂停游戏测试，联系设备技术支持。目前只需核对已有记录。</p><ul><li>保留出错时间、蓝屏停止代码和相关 Windows 事件编号。</li><li>分享前请隐去姓名、文件路径和账号等个人信息。</li></ul></div></div></details></div></div></details></section><section class="detail" id="env"><details class="detail-fold"><summary><h2>环境</h2></summary><div><div class="body"><h3>系统与存储</h3><dl><div><dt>OS</dt><dd>Microsoft Windows 11 Pro · 22631</dd></div><div><dt>系统内存</dt><dd>32 GB · 可用 20 GB</dd></div><div><dt>虚拟内存设置</dt><dd>由系统管理</dd></div><div><dt>独显</dt><dd>是 · 2 个物理适配器</dd></div><div><dt>安装盘</dt><dd></dd></div><div><dt>磁盘剩余空间</dt><dd>— GB · ≥60 GB：未知</dd></div><div><dt>路径仅含英文字符和符号</dt><dd>未知</dd></div></dl><h3>GPU</h3><div class="table-wrap"><table><thead><tr><th>GPU</th><th>厂商</th><th>类型</th><th>驱动</th><th>日期</th></tr></thead><tbody><tr><td>NVIDIA GeForce RTX 4070</td><td>NVIDIA</td><td>独立显卡</td><td>32.0.15.6590</td><td>2025-12-23</td></tr><tr><td>Intel(R) UHD Graphics 770</td><td>Intel</td><td>集成显卡</td><td>32.0.101.6790</td><td>2025-11-23</td></tr></tbody></table></div><h3>后台软件与游戏内悬浮窗</h3><p class="small muted">窗口检查: 部分完成 · 扫描窗口 0 个</p><p class="small muted">进程名只能说明检查时软件在运行。窗口标题只是线索。是否开启录制或悬浮窗，需要你确认。</p><div class="table-wrap"><table><thead><tr><th>软件或功能</th><th>参考程度</th><th>进程数</th><th>窗口数</th><th>识别方式</th></tr></thead><tbody><tr><td colspan="5" class="muted">—</td></tr></tbody></table></div><h3>当前 GPU 占用（单次只读采样）</h3><p class="small muted">本次未取得 GPU 占用数据：未执行</p><h3>系统与驱动策略（只读检查）</h3><div class="table-wrap"><table><thead><tr><th>检查项</th><th>读取状态</th><th>当前值</th><th>说明</th></tr></thead><tbody><tr><td>TDR 注册表策略（TdrLevel / TdrDelay）</td><td>未取得</td><td>—</td><td>本次未采集显示驱动策略注册表项</td></tr><tr><td>页面文件策略</td><td>已完成</td><td>由系统管理</td><td>根据 Windows 的虚拟内存设置判断。</td></tr><tr><td>Windows 显卡首选项（是否为游戏指定高性能 GPU）</td><td>已完成</td><td>是</td><td>只显示是否指定了高性能显卡，实际使用的显卡请对照游戏日志。</td></tr></tbody></table></div><p class="small muted">已读取的设置中没有发现异常。未取得的数据仍需核实。</p><p class="small muted">这里只核对当前设置。设置与默认值不同，未必会导致游戏出错。</p></div></div></details></section><section class="detail" id="runtime"><details class="detail-fold"><summary><h2>运行库</h2></summary><div><div class="body"><div class="table-wrap"><table><thead><tr><th>组件</th><th>状态</th><th>版本</th></tr></thead><tbody><tr><td>VC++ 2015-2022 (x64)</td><td>未知</td><td>—</td></tr><tr><td>VC++ 2015-2022 (x86)</td><td>未知</td><td>—</td></tr><tr><td>.NET Framework</td><td>未知</td><td>—</td></tr></tbody></table></div><p class="small"><strong>缺失组件</strong>: 未知</p></div></div></details></section><section class="detail" id="config"><details class="detail-fold"><summary><h2>配置</h2></summary><div><div class="body"><h3>PSOVersion.ini 中可读取的设置</h3><p class="small muted">—</p><h3>GameUserSettings.ini 中可读取的设置</h3><p class="small muted">—</p></div></div></details></section><section class="detail" id="dumps"><details class="detail-fold"><summary><h2>转储</h2></summary><div><div class="body"><p class="muted">本次没有该项数据 · 转储文件 0 个</p></div></div></details></section><section class="detail" id="deep"><details class="detail-fold"><summary><h2>性能采样</h2></summary><div><div class="body"><p class="muted">本次未采集实时性能数据。</p></div></div></details></section><section class="detail" id="probes"><details class="detail-fold"><summary><h2>检查记录</h2><span class="small muted">共 27 项 · 完成 27 项 · 其他 0 项</span></summary><div><div class="body"><div class="table-wrap"><table><thead><tr><th>检查项目</th><th>状态</th><th>用时（毫秒）</th><th>说明</th></tr></thead><tbody><tr><td>Windows 设备信息</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>系统、内存和虚拟内存</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>处理器</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>显卡和驱动</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>游戏安装位置</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>磁盘空间和安装路径</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>后台软件与悬浮窗</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>运行库和系统组件</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>通用着色器缓存</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>游戏缓存文件信息</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>游戏配置文件</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>Windows 和驱动设置</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>后台显卡占用</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>查询 Windows 事件</td><td><span class="badge">已完成</span></td><td>0</td><td>检查最近 7 天的记录，找到 1 条需要核对的事件。</td></tr><tr><td>查找游戏日志和崩溃记录</td><td><span class="badge">已完成</span></td><td>0</td><td>找到日志 0 个，读取 0 个、CrashContext 读取 1 个，找到转储文件 0 个，跳过 0 个链接。</td></tr><tr><td>检查转储文件结构</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>分析游戏日志</td><td><span class="badge">已完成</span></td><td>0</td><td>解析 UE 日志 0 个，识别出错误 0 类</td></tr><tr><td>读取 CrashContext 崩溃记录</td><td><span class="badge">已完成</span></td><td>0</td><td>读取 CrashContext 1 份，跳过不安全的 XML 0 份</td></tr><tr><td>Windows 错误报告（WER）</td><td><span class="badge">已完成</span></td><td>0</td><td>读取 Windows 错误报告 0 份，保留相关 0 份。</td></tr><tr><td>分析 Windows 事件</td><td><span class="badge">已完成</span></td><td>0</td><td>相关事件 1 条，排除无关事件 0 条，异常关机事件 41 共 0 条</td></tr><tr><td>核对不同记录的出错时间</td><td><span class="badge">已完成</span></td><td>0</td><td>合并相同报错后，共 3 类（重复出现或有多个来源的记录 0 组），时间线上有 2 条记录，相关官方说明 0 条</td></tr><tr><td>排列可能原因</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>按问题类型评分</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>核对画质设置和显存用量</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>对照官方配置表</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>整理操作说明</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr><tr><td>根据记录核对症状</td><td><span class="badge">已完成</span></td><td>0</td><td>—</td></tr></tbody></table></div></div></div></details></section><section class="detail" id="scope"><details class="detail-fold"><summary><h2>检查范围</h2></summary><div><div class="body"><div class="card"><h3>检查方式</h3><p class="small">AI 在本机读取诊断信息，另行查阅官方资料。需要你在对话中确认后，AI 才会按编号处理。</p></div><div class="card"><h3>可检查的内容</h3><p class="small">设备配置、驱动、系统设置、后台程序、游戏日志、崩溃记录和 Windows 事件。只读取游戏配置和转储文件中的指定信息。实际完成的项目见检查记录。</p></div><div class="card"><h3>不会进行的操作</h3><p class="small">本次只读诊断不读取转储中的内存内容，不修改游戏文件、注册表或系统设置，不接触反作弊，不安装软件、关闭程序或上传日志。修复和缓存管理另行确认。</p></div></div></div></details></section></div>
 
 </div>
 </main>
@@ -582,6 +677,92 @@ Windows 版本号  22631
 </footer>
 </div>
 <script>
+const NikkiMotion=(()=>{
+  const media=matchMedia("screen and (prefers-reduced-motion:no-preference)");
+  const active=new Map();
+  const enabled=()=>media.matches && !!Element.prototype.animate && !document.documentElement.classList.contains("printing");
+  function stop(){
+    for(const a of active.values())a.cancel();
+    active.clear();
+  }
+  if(media.addEventListener)media.addEventListener("change",stop);
+  else media.addListener(stop);
+  // A closing disclosure is still rendered. Skip it when tabbing until it settles.
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Tab"||!enabled()||!document.getAnimations)return;
+    for(const a of document.getAnimations()){
+      if(a.transitionProperty!=="--fold")continue;
+      const body=a.effect.target.lastElementChild;
+      body.inert=true;
+      const release=()=>{body.inert=false};
+      a.finished.then(release,release);
+    }
+  },true);
+  window.addEventListener("beforeprint",()=>{
+    stop();
+    document.documentElement.classList.add("printing");
+  });
+  window.addEventListener("afterprint",()=>{
+    requestAnimationFrame(()=>document.documentElement.classList.remove("printing"));
+  });
+  function cancel(el){
+    const a=active.get(el);
+    if(a){a.cancel();active.delete(el)}
+  }
+  function play(el,from,to,ms){
+    if(!enabled())return;
+    if(active.has(el)){
+      const style=getComputedStyle(el);
+      for(const key of Object.keys(from))from[key]=style[key];
+      cancel(el);
+    }
+    const a=el.animate([from,to],{duration:ms,easing:"cubic-bezier(0,0,.3,1)"});
+    active.set(el,a);
+    a.onfinish=a.oncancel=()=>{if(active.get(el)===a)active.delete(el)};
+  }
+  function enter(el,x=0,y=4,ms=200){
+    play(el,{opacity:.55,translate:x+"px "+y+"px"},{opacity:1,translate:"0 0"},ms);
+  }
+  function resize(box,change){
+    if(!enabled()||!box.isConnected)return change();
+    const before=box.getBoundingClientRect().height;
+    cancel(box);
+    change();
+    const after=box.getBoundingClientRect().height;
+    const frame=h=>({height:h+"px",overflow:"clip"});
+    if(before!==after&&Math.abs(before-after)<innerHeight)play(box,frame(before),frame(after),220);
+  }
+  function status(el,value){
+    el.textContent=value;
+    if(value)enter(el,0,3,150);
+  }
+  return {play,enter,resize,status,stop};
+})();
+
+let copyRequest=0;
+async function copyNoteText(node,done){
+  const request=++copyRequest, text=node.textContent;
+  let copied=true;
+  try{await navigator.clipboard.writeText(text)}catch{copied=false}
+  if(request!==copyRequest||!node.isConnected||node.textContent!==text||
+     node.closest("details:not([open])")||!node.parentElement.getClientRects().length)return;
+  if(!copied){
+    const range=document.createRange(), selection=window.getSelection();
+    const label=node.hidden && node.nextElementSibling?.querySelector("span")?.firstChild;
+    const start=label?label.data.indexOf(text):-1;
+    if(start>=0){
+      range.setStart(label,start);
+      range.setEnd(label,start+text.length);
+    }else{
+      node.hidden=false;
+      range.selectNodeContents(node);
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  done(copied);
+}
+
 const NikkiRetest = (() => {
   const catalog = {"scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"changes":{"rt_off":["关闭光追","Ray tracing off"],"texture_down":["降低贴图质量","Lower textures"],"cache_clean":["清理缓存","Cache cleared"],"cache_restore":["恢复缓存","Cache restored"],"driver":["更换驱动","Driver changed"],"verify_files":["验证游戏文件","Game files verified"],"overlay_off":["关闭悬浮窗","Overlay off"],"recording_off":["停止录制","Recording off"],"close_app":["退出后台程序","Background app closed"],"runtime":["更改运行库","Runtime changed"],"power_plan":["临时切换电源计划","Power plan trial"],"gpu_preference":["更改游戏显卡偏好","Changed GPU preference"],"graphics_reset":["重置画面配置","Reset display settings"],"pagefile_auto":["自动管理虚拟内存","Automatic paging"],"dism":["修复组件存储","Component store repair"],"sfc":["修复系统文件","System file repair"],"restore":["恢复原设置","Restored settings"],"shadow_down":["降低阴影质量","Lower shadows"],"other":["其他改动","Other change"]},"outcomes":{"not_tested":["尚未复测","Not retested"],"recurred":["仍然复现","Recurred"],"no_recurrence":["暂未复现","No recurrence so far"],"inconclusive":["结果不明","Inconclusive"]}};
   function el(tag, text, cls) {
@@ -629,6 +810,7 @@ const NikkiRetest = (() => {
     const t = (zh, en) => lang ? en : zh;
     const box=el("div",null,"rt-form"), grid=el("div",null,"rt-fields"), fields={};
     const warning=el("p",null,"rt-warning");
+    warning.id="rt-warning";
     warning.setAttribute("role","status");
     root.replaceChildren(box);
     box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
@@ -636,7 +818,8 @@ const NikkiRetest = (() => {
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
-    more.append(el("summary",t("其他改动","More changes")),extra);
+    const fold=el("div");fold.append(extra);
+    more.append(el("summary",t("其他改动","More changes")),fold);
     group.append(el("legend",t("这次改了什么？可多选","What changed? Select all that apply.")),options,more);
     for (const key of new Set([...common,...Object.keys(catalog.changes)])) {
       const control=el("input"), label=el("label");
@@ -658,7 +841,11 @@ const NikkiRetest = (() => {
         if(limit){field.min="1";field.max=String(limit);field.step="1";field.inputMode="numeric";}
       }
       field.value=x[key]||"";
-      field.addEventListener("input",()=>{x[key]=field.value;refresh()});
+      field.addEventListener("input",()=>{
+        x[key]=field.value;
+        if(key==="result" && fields.start.parentElement.hidden!==(x.result==="not_tested"))
+          NikkiMotion.resize(grid,refresh);
+      });
       row.append(field);grid.append(row);fields[key]=field;
     }
     field("scene",t("复测场景","Retest scene"),null,catalog.scenes);
@@ -674,12 +861,19 @@ const NikkiRetest = (() => {
     box.append(reminder,warning);
     function refresh(){
       for (const k of ["start","minutes","runs"])fields[k].parentElement.hidden=x.result==="not_tested";
-      warning.textContent="";
     }
     refresh();
-    box.addEventListener("input",()=>warning.textContent="");
+    box.addEventListener("input",()=>{
+      warning.textContent="";warning.classList.remove("error");
+      for(const f of box.querySelectorAll("[aria-invalid]")){
+        f.removeAttribute("aria-invalid");f.removeAttribute("aria-describedby");
+      }
+    });
     function invalid(key, zh, en) {
-      warning.textContent=t(zh,en);
+      warning.classList.add("error");
+      NikkiMotion.status(warning,t(zh,en));
+      fields[key].setAttribute("aria-invalid","true");
+      fields[key].setAttribute("aria-describedby",warning.id);
       fields[key].focus();
       return false;
     }
@@ -708,25 +902,31 @@ const NikkiRetest = (() => {
     const text=el("pre",null,"rt-preview"), buttons=el("div",null,"rt-actions");
     for(const b of [review,clear,copy])b.type="button";
     text.hidden=copy.hidden=true;
-    box.addEventListener("input",()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    const preview=el("div",null,"rt-output");
+    preview.append(text);
+    box.addEventListener("input",()=>{
+      if(!text.hidden)NikkiMotion.resize(preview,()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    });
     review.addEventListener("click",()=>{
       if(!valid())return;
-      text.textContent=note(data,lang);text.hidden=copy.hidden=false;
-      warning.textContent=t("核对后复制到对话。","Check the text and copy it to chat.");
+      NikkiMotion.resize(preview,()=>{
+        text.textContent=note(data,lang);text.hidden=copy.hidden=false;
+      });
+      NikkiMotion.enter(text);
+      NikkiMotion.status(warning,t("核对后复制到对话。","Check the text and copy it to chat."));
     });
-    clear.addEventListener("click",()=>report(editor,lang));
-    copy.addEventListener("click",async()=>{
+    clear.addEventListener("click",()=>{
+      NikkiMotion.resize(editor,()=>report(editor,lang));
+      editor.querySelector("input").focus();
+      NikkiMotion.enter(editor.firstElementChild);
+    });
+    copy.addEventListener("click",()=>{
       if(text.hidden || !valid() || text.textContent!==note(data,lang))return;
-      try {
-        await navigator.clipboard.writeText(text.textContent);
-        warning.textContent=t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.");
-      } catch {
-        const range=document.createRange();range.selectNodeContents(text);
-        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-        warning.textContent=t("文字已选中，请手动复制。","Text selected. Copy manually.");
-      }
+      copyNoteText(text,ok=>NikkiMotion.status(warning,ok
+        ?t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.")
+        :t("文字已选中，请手动复制。","Text selected. Copy manually.")));
     });
-    buttons.append(review,copy,clear);box.append(text,buttons);
+    buttons.append(review,copy,clear);box.append(preview,buttons);
   }
   return {mount,report,note,localStamp,validVersion};
 })();
@@ -738,7 +938,8 @@ const NikkiRetest = (() => {
   if (editor) NikkiRetest.report(editor, Number(document.documentElement.lang === "en"));
   if (!scope) return;
   const buttons = Array.from(scope.querySelectorAll('.filters button'));
-  const items = scope.querySelectorAll('[data-dim-mode]');
+  const items = scope.querySelectorAll('[data-dim-mode="highlight"]');
+  const lists = scope.querySelectorAll('[data-filter-list]');
   const tracks = Array.from(scope.querySelectorAll('.lane-track'), track => {
     const points = Array.from(track.querySelectorAll('.tl-mark'), mark => ({
       mark, position: parseFloat(mark.style.left), title: mark.title, href: mark.getAttribute('href')
@@ -750,8 +951,9 @@ const NikkiRetest = (() => {
   // Group only dots which collide on this track at the current width. Original event rows
   // and timestamps remain intact. A mixed group opens the first matching event.
   function placeMarkers() {
-    for (const {track, points} of tracks) {
-      const width = track.clientWidth;
+    const widths = tracks.map(({track}) => track.clientWidth);
+    for (const [i, {points}] of tracks.entries()) {
+      const width = widths[i];
       if (!width) continue;
       const groups = [];
       for (const point of points) {
@@ -775,18 +977,31 @@ const NikkiRetest = (() => {
     }
   }
 
-  function apply(dim) {
+  function apply(dim, animate = false) {
+    const filter = dim !== 'all';
     selected = dim;
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dim === dim)));
     items.forEach(item => {
       const matches = dim === item.dataset.dim;
-      const filter = dim !== 'all';
-      item.hidden = filter && !matches && item.dataset.dimMode === 'hide';
-      item.classList.toggle('is-match', filter && matches && item.dataset.dimMode === 'highlight');
+      item.classList.toggle('is-match', filter && matches);
       if (filter && !matches && item.classList.contains('rank-row')) {
         item.querySelector('details').open = false;
       }
     });
+    for (const list of lists) {
+      const live = animate && !list.closest('details:not([open])');
+      const update = () => {
+        for (const row of list.children) {
+          if (!row.dataset.dim) continue;
+          const hide = filter && row.dataset.dim !== dim;
+          if (row.hidden === hide) continue;
+          row.hidden = hide;
+          if (live && !hide) NikkiMotion.enter(row, 0, 3, 160);
+        }
+      };
+      if (live) NikkiMotion.resize(list, update);
+      else update();
+    }
     scope.querySelectorAll('[data-empty]').forEach(message => {
       const list = scope.querySelector('[data-filter-list="' + message.dataset.empty + '"]');
       message.hidden = dim === 'all' || Boolean(list && list.querySelector('[data-dim]:not([hidden])'));
@@ -794,46 +1009,70 @@ const NikkiRetest = (() => {
     placeMarkers();
   }
 
-  buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
+  buttons.forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.dim !== selected) apply(button.dataset.dim, true);
+  }));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
+  const toast = document.createElement('div');
+  toast.className = 'copy-status';
+  toast.setAttribute('role', 'status');
+  document.body.append(toast);
+  let reset;
   scope.querySelectorAll('.copy-phrase,.copy-summary,.copy-recovery').forEach(button => {
     button.hidden = false;
-    const label = button.querySelector('span');
-    const original = label.textContent;
-    let reset;
-    button.addEventListener('click', async () => {
-      const phrase = button.previousElementSibling;
-      try {
-        await navigator.clipboard.writeText(phrase.textContent);
-        label.textContent = button.dataset.copied;
-      } catch {
-        phrase.hidden = false;
-        const range = document.createRange();
-        range.selectNodeContents(phrase);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        label.textContent = button.dataset.select;
-      }
+    button.addEventListener('click', () => copyNoteText(button.previousElementSibling, ok => {
       clearTimeout(reset);
-      reset = setTimeout(() => { label.textContent = original; }, 3000);
-    });
+      toast.classList.toggle('above', button.getBoundingClientRect().bottom > innerHeight - 90);
+      toast.classList.add('visible');
+      NikkiMotion.status(toast, ok ? button.dataset.copied : button.dataset.select);
+      reset = setTimeout(() => toast.classList.remove('visible'), 3000);
+    }));
   });
+  const info = scope.querySelector('.report-info');
+  if (info) {
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && info.open && info.contains(event.target)) {
+        info.open = false;
+        info.querySelector('summary').focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (info.open && !info.contains(event.target) && matchMedia('(min-width:761px)').matches) info.open = false;
+    });
+  }
+  function markSection() {
+    scope.querySelectorAll('.toc a').forEach(a => {
+      if (a.hash === location.hash) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', markSection);
+  markSection();
   scope.addEventListener('click', event => {
     const reason = event.target.closest('.reason > summary');
     if (reason && selected !== 'all') {
       const dim = reason.closest('.rank-row').dataset.dim;
-      if (dim !== selected) apply(dim || 'all');
+      if (dim !== selected) apply(dim || 'all', true);
     }
     const link = event.target.closest('a[href^="#"]');
-    if (!link) return;
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const destination = document.getElementById(link.getAttribute('href').slice(1));
     if (!destination) return;
+    const root = document.documentElement;
+    root.classList.add('follow');
     if (destination.hidden) apply(destination.dataset.dim || 'all');
     const fold = destination.closest('details') || destination.querySelector('.detail-fold');
     if (fold) fold.open = true;
+    requestAnimationFrame(() => {
+      root.classList.remove('follow');
+      NikkiMotion.play(destination, {boxShadow:'0 0 0 3px #9586ba77'}, {boxShadow:'0 0 0 7px transparent'}, 480);
+    });
   });
-  window.addEventListener('resize', placeMarkers);
+  let frame;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(placeMarkers);
+  });
   let printState;
   window.addEventListener('beforeprint', () => {
     if (printState) return;

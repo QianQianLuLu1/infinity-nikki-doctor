@@ -43,9 +43,9 @@ try {
 
 ### 离线向导与报告 · Offline guide and reports
 
-第一条命令更新[离线向导](infinity-nikki-doctor/assets/guide.html)的内嵌题库和复测表单，第二条重新生成[模拟报告](evidence/quality-review/README.md)。按改动选择命令。第三条是可选的离线浏览器检查，需预装 Python Playwright、Chromium 和 Firefox。
+第一条命令更新[离线向导](infinity-nikki-doctor/assets/guide.html)的内嵌题库、复测表单和动效，第二条重新生成[模拟报告](evidence/quality-review/README.md)。按改动选择命令。第三条是可选的离线浏览器检查，需预装 Python Playwright、Chromium 和 Firefox。
 
-The first command updates the embedded catalog and retest form in the [offline guide](infinity-nikki-doctor/assets/guide.html). The second regenerates the [sample reports](evidence/quality-review/README.md). Run whichever applies to your changes. The optional third command checks the pages offline and requires Python Playwright, Chromium and Firefox.
+The first command updates the embedded catalog, retest form and motion in the [offline guide](infinity-nikki-doctor/assets/guide.html). The second regenerates the [sample reports](evidence/quality-review/README.md). Run whichever applies to your changes. The optional third command checks the pages offline and requires Python Playwright, Chromium and Firefox.
 
 ```powershell
 python -X utf8 -B tools\render_guide.py
@@ -57,9 +57,13 @@ python -X utf8 -B tools\check_reports.py
 
 The guide reads bilingual scene names from `SCENES` in `scripts/scene_guidance.py`. Maintain triage questions and options in `scripts/triage_symptom_branches.py` and their English translations in `EN` in `tools/render_guide.py`. Regenerate both the guide and reports after changing the shared form styles or scripts in `scripts/retest_ui.py`. The generated guide works offline without Python.
 
-浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
+共享缓动参数、折叠过渡和可中断动画在 `scripts/html_motion.py` 维护。修改后依次运行上面两条生成命令，保留内嵌的 Open Props 许可。页面应在动效开始前提交真实状态，禁用动效时也可完成操作。报告和向导都是独立离线文件，无需加载外部资源。
 
-Browser checks cover desktop and mobile widths, both report views with JavaScript on and off, offline resources and approval text. Chromium also checks A4 printing for selected samples. Simulated reports test logic and interaction. Frame rates and recurrence require separate checks on the affected device in the same scene.
+Maintain shared easing, disclosures and interruptible animations in `scripts/html_motion.py`. Run both generators after changes and keep the embedded Open Props license. Commit the UI state before motion starts so the same interaction works with motion disabled. Each page runs offline as a single file.
+
+浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。默认还检查动画中间帧、快速切换、键盘、触屏、高对比度、折叠内容查找和打印状态。可追加 `--motion-only` 只跑动效专项检查，或追加 `--full-motion` 让全部场景在开启动效时也跑一遍。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
+
+Browser checks cover desktop and mobile widths, both report views with JavaScript on and off, offline resources and approval text. They also check intermediate frames, rapid changes, keyboard and touch input, forced colors, search inside collapsed sections and print state. Append `--motion-only` for the focused checks or `--full-motion` to replay every scenario with motion enabled as well. Chromium also checks A4 printing for selected samples. Simulated reports test logic and interaction. Frame rates and recurrence require separate checks on the affected device in the same scene.
 
 ## 复核资料 · Review sources
 

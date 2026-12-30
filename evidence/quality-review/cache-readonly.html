@@ -36,7 +36,7 @@ h1,.audit-title{font-size:21px;font-weight:650;letter-spacing:.015em;line-height
 .privacy::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#66dacf;margin:0 7px 2px 0}
 .report-info{position:relative}
 .report-info>summary{color:#fff}
-.report-info>.body{position:absolute;right:0;top:100%;z-index:8;padding:15px;width:min(460px,80vw);border-radius:9px;
+.report-info .body{position:absolute;right:0;top:100%;z-index:8;padding:15px;width:min(460px,80vw);border-radius:9px;
 background:white;color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 34px #0c294d24}
 .report-info .chips{margin:10px 0}
 .metrics{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;border-top:1px solid #ffffff2e;margin-top:9px;padding-top:8px}
@@ -51,7 +51,6 @@ background:white;color:var(--fg);border:1px solid var(--line);box-shadow:0 10px 
 .filter-title{font-size:13px;color:var(--muted);margin-right:5px;cursor:help}
 .filters button{display:flex;align-items:center;gap:7px;border:1px solid #cfdae6;background:var(--card);border-radius:7px;
 padding:5px 11px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;min-height:32px}
-.filters button:hover{border-color:var(--brand);color:var(--brand)}
 .filters button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:white}
 .filters .count{color:var(--muted);font-size:12px}
 .filters [aria-pressed="true"] .count{color:#fff}
@@ -79,20 +78,13 @@ padding:5px 11px;font:inherit;font-size:13px;color:var(--fg);cursor:pointer;min-
 .bar.none>span{background:var(--none)}
 .score{font-weight:600}
 details>summary{display:flex;align-items:center;gap:9px;list-style:none;cursor:pointer;font-weight:550;color:var(--brand);font-size:13px}
-details>summary::-webkit-details-marker{display:none}
-details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
-border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
-details[open]>summary::after{transform:rotate(225deg);margin-top:3px}
-details>summary:hover{color:#07418e}
-details>.body{margin-top:9px}
+details .body{margin-top:9px}
 details .body details{margin-top:8px}
 .scope-note>summary{font-weight:400;color:var(--muted)}
 .rank-row+.rank-row{border-top:1px solid var(--line)}
 .rank-row.is-match{background:#edf5ff;box-shadow:inset 3px 0 var(--brand)}
 .reason>summary{padding:11px 0;align-items:flex-start;color:var(--fg);gap:12px}
 .reason>summary::after{margin-top:6px;color:var(--muted)}
-.reason[open]>summary::after{margin-top:10px}
-.reason>summary:hover .rank-title{color:var(--brand)}
 .rank-no{font-size:21px;font-weight:650;line-height:1.1;color:#627c99;min-width:30px;text-align:center}
 .rank-row[data-rank="1"] .rank-no,.rank-row.is-match .rank-no{color:var(--brand)}
 .rank-main{min-width:0;flex:1}
@@ -123,7 +115,7 @@ display:grid;place-items:center;border-radius:50%;color:white;text-decoration:no
 .tl-mark::before{content:"";width:10px;height:10px;background:var(--dot);border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px var(--dot)}
 .tl-mark.clustered{background:var(--dot);box-shadow:0 0 0 2px white}
 .tl-mark.clustered::before{display:none}
-.tl-mark:hover,.tl-mark.is-match{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
+.tl-mark.is-match{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
 .tl-mark.is-muted{--dot:#7d899b}
 .kind-ue_log{--dot:#0b7d77}
 .kind-wer{--dot:#8743a0}
@@ -190,11 +182,11 @@ footer p{margin:2px 0}
 .toc{position:sticky;top:0;z-index:5;display:flex;gap:4px;align-items:center;background:var(--bg);padding:6px 0 9px;
 overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
 .toc a{padding:6px 10px;text-decoration:none;font-weight:550;font-size:13px;border-radius:6px;color:var(--muted)}
-.toc a:first-child,.toc a:hover{background:#e0ebfb;color:var(--brand)}
+.toc a[aria-current],.toc:not(:has([aria-current])) a:first-child{background:#e0ebfb;color:var(--brand)}
 section.detail{margin-bottom:6px;border-radius:8px}
 .detail-fold>summary{padding:12px 18px;color:var(--fg)}
 .detail-fold h2{font-size:15px}
-.detail-fold>.body{border-top:1px solid var(--line);padding:14px 18px;margin-top:0}
+.detail-fold>div>.body{border-top:1px solid var(--line);padding:14px 18px;margin-top:0}
 .detail-fold[open]>summary,section.detail:target summary:first-child{color:var(--brand)}
 .detail .callout{margin:0 18px 12px}
 #optional{padding:16px}
@@ -203,19 +195,22 @@ section.detail{margin-bottom:6px;border-radius:8px}
 body{background:radial-gradient(ellipse at 80% -20%,#fce5eb,transparent 55%),#faf7f5}
 .mode-toggle{position:absolute;opacity:0;width:1px;height:1px;margin:0}
 .mode-bar,#player,footer,.sample-note{max-width:1160px;margin-inline:auto}
-.mode-bar,.switch,.switch label,h1,.copy-phrase,.copy-line,.plan-jumps a{display:flex;align-items:center}
+.mode-bar,.switch label,h1,.copy-phrase,.copy-line,.plan-jumps a{display:flex;align-items:center}
 .mode-bar{gap:12px;justify-content:space-between;padding:10px 0 18px}
 h1{gap:11px;color:#382938}
 .glyph{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;
 stroke-linejoin:round;flex:none}
 h1 .glyph{width:34px;height:34px;padding:5px;color:white;background:#9d4863;border-radius:12px;
 box-shadow:0 3px 10px #a64e6524;stroke-width:1.6}
-.switch{border:1px solid #e5d8dc;background:#ffffffa6;border-radius:12px;padding:3px;gap:4px}
-.switch label{cursor:pointer;border-radius:9px;padding:7px 14px;gap:7px;font-weight:600;color:#645467}
-.switch label:hover{background:#fff0f2}
+.switch{display:grid;grid-template-columns:1fr 1fr;position:relative;isolation:isolate;
+border:1px solid #e5d8dc;background:#ffffffa6;border-radius:12px;padding:3px;gap:4px}
+.switch label{justify-content:center;cursor:pointer;border-radius:9px;padding:7px 14px;gap:7px;font-weight:600;color:#645467}
 .switch .glyph,.copy-phrase .glyph{width:16px;height:16px}
-#mode-player:checked~.mode-bar [for=mode-player]{background:#93435e;color:#fff}
-#mode-professional:checked~.mode-bar [for=mode-professional]{background:#183757;color:#fff}
+.switch::before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(50% - 5px);
+border-radius:9px;z-index:-1;background:#f6dde6;box-shadow:inset 0 0 0 1px #73516a1c}
+#mode-professional:checked~.mode-bar .switch::before{transform:translateX(calc(100% + 4px));background:#deebfa}
+#mode-player:checked~.mode-bar [for=mode-player]{color:#7d2948}
+#mode-professional:checked~.mode-bar [for=mode-professional]{color:#183757}
 #mode-player:focus-visible~.mode-bar [for=mode-player],#mode-professional:focus-visible~.mode-bar [for=mode-professional]{
 outline:3px solid #3186e9;outline-offset:3px}
 #mode-player:checked~main #professional,#mode-professional:checked~main #player{display:none}
@@ -268,7 +263,6 @@ border-radius:9px;background:#fff;margin:8px 0}
 .phrase{font-size:16px;user-select:all;cursor:text;color:#114e48}
 .copy-phrase{font:inherit;font-size:13px;font-weight:600;gap:5px;padding:6px 10px;color:#fff;background:#17665b;
 border:0;border-radius:6px;cursor:pointer}
-.copy-phrase:hover{background:#0d554b}
 .consent-note{font-size:13px;color:#48645f}
 .plan-item{padding:18px 0}
 .plan-item+.plan-item,.support-draft{border-top:1px solid var(--seam)}
@@ -280,7 +274,6 @@ border-radius:6px;text-align:center;flex:none;padding:1px 5px}
 .item-meta strong{color:var(--tone)}
 .item-meta .single-copy{margin-left:auto;padding:0;border:0}
 .single-copy .copy-phrase{color:var(--tone);background:var(--wash);font-size:12px;padding:5px 8px}
-.single-copy .copy-phrase:hover{background:#d0eee8}
 .item-meta .risk-medium{color:#865312}
 .item-meta .risk-high,.item-meta .state-failed,.item-meta .state-blocked{color:#9f362f}
 #player .result{color:var(--tone);background:var(--wash);border-radius:8px;padding:8px 10px;margin-bottom:8px}
@@ -304,12 +297,6 @@ border-top:1px solid;border-right:1px solid}
 .support-draft{padding-bottom:16px}
 .support-draft pre{background:#fcf6f6;font:inherit;user-select:all}
 #player h2,#player h3,.cause{text-wrap:balance}
-@media (prefers-reduced-motion:no-preference) and screen{
-@keyframes enter{from{opacity:.1;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-#player,#professional,details[open]>.body{animation:enter .24s ease-out both}
-.bar span{animation:grow .55s ease-out;transform-origin:left}
-@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-}
 @media (max-width:950px){
 .finding{padding-right:140px}
 .orbit{right:3px;transform:translateY(-50%) rotate(15deg) scale(.65)}
@@ -330,7 +317,7 @@ border-top:1px solid;border-right:1px solid}
 h1{font-size:18px;margin-bottom:6px}
 .privacy,.stamp{font-size:12px}
 .stamp{display:block;margin:3px 0}
-.report-info>.body{position:static;width:100%;box-shadow:none}
+.report-info .body{position:static;width:100%;box-shadow:none}
 .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .metrics>div{padding:0;border:0;flex-wrap:wrap;gap:2px 6px}
 .metrics dt{font-size:12px}
@@ -349,7 +336,7 @@ h1{font-size:18px;margin-bottom:6px}
 .tl-axis>div span{flex:1 1 100%;text-align:right}
 .s-stat{font-size:11.5px}
 .grid-3,.facts{grid-template-columns:minmax(0,1fr)}
-.detail-fold>summary,.detail-fold>.body{padding:12px}
+.detail-fold>summary,.detail-fold>div>.body{padding:12px}
 .mode-bar{padding:3px 0 10px;flex-wrap:wrap;gap:8px}
 h1{font-size:17px;margin:0;gap:8px}
 h1 .glyph{width:28px;height:28px;padding:4px;border-radius:10px}
@@ -380,7 +367,6 @@ font-size:13px;color:var(--ink);text-decoration:none}
 }
 @media (max-width:540px){
 .switch{width:100%}
-.switch label{flex:1 1 0;justify-content:center}
 html:lang(en) #player .field{display:block}
 html:lang(en) .field strong{margin-right:6px}
 html:lang(en) .finding{line-height:1.45}
@@ -449,8 +435,35 @@ display:flex;flex-direction:column;justify-content:flex-end;min-width:0;break-in
 white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:12px;border-radius:8px}
 .copy-summary{font:inherit;min-height:44px;padding:8px 14px;border:0;border-radius:8px;
 color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px}
-.copy-summary:hover{background:#0d554b}
-.copy-summary:active{transform:translateY(1px)}
+.copy-status{position:fixed;z-index:9;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+width:max-content;max-width:90%;padding:10px 18px;border-radius:12px;background:#104f48;color:white;pointer-events:none;
+box-shadow:0 4px 18px #1935461f}
+.copy-status.above{bottom:auto;top:max(18px,env(safe-area-inset-top))}
+.copy-status:not(.visible){opacity:0;visibility:hidden}
+@media (hover:hover) and (pointer:fine){
+.filters button:not([aria-pressed=true]):hover,.toc a:hover{border-color:var(--brand);color:var(--brand);background:#eaf4ff}
+.reason>summary:hover .rank-title,.detail-fold>summary:hover{color:var(--brand)}
+.switch label:hover,details>summary:hover{background-color:#b6899910}
+.tl-mark:hover{outline:3px solid #85bcff;outline-offset:1px;z-index:2}
+.copy-phrase:hover,.copy-summary:hover,.copy-recovery:hover{background:#0d554b}
+.single-copy .copy-phrase:hover{background:#d0eee8}
+.plan-jumps a:hover,.review-links a:hover{border-color:var(--rose)}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+.copy-status:not(.visible){transition:opacity var(--touch),visibility 150ms}
+.switch::before{transition:transform var(--move),background-color var(--move)}
+#player,#professional{animation:settle var(--move)}
+h1 .glyph,.orbit i{animation:bloom 420ms var(--ease-out-3)}
+.orbit i+i{animation-delay:45ms;animation-fill-mode:backwards}
+.rank-row,.tl-mark::before{transition:background-color var(--touch),box-shadow var(--touch)}
+.rank-title,.filters .count{transition:color var(--touch)}
+.bar span{animation:grow 320ms var(--ease-out-3);transform-origin:left}
+@keyframes grow{from{scale:.65 1}}
+.traces svg,[data-empty]:not([hidden]){animation:settle 180ms var(--ease-out-3)}
+html.follow{scroll-behavior:smooth}
+.follow details::details-content{transition:none!important}
+@media (hover:hover) and (pointer:fine){.tl-mark:hover{scale:1.1}}
+}
 .incidents li{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
 @media(max-width:700px){
 .traces,.rounds,.source-review{padding:12px 14px}
@@ -460,7 +473,7 @@ color:white;background:#17665b;font-weight:600;cursor:pointer;margin-bottom:10px
 .rounds li b{grid-column:2}
 }
 @media print{
-.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share{display:none}
+.interactive .filters,.toc,.switch,.copy-phrase,.plan-jumps,.orbit,.share,.copy-status{display:none}
 body{background:white}
 .wrap{padding:0}
 .finding,.plan-group{padding:8px;border:0;box-shadow:none;background:white}
@@ -471,7 +484,7 @@ body{background:white}
 .overview,.overview-tail{display:block}
 .block,.report-head{display:block;margin-bottom:10px}
 .report-head,.report-head *{background:white!important;color:var(--fg)!important}
-.report-info>.body{position:static;width:100%;box-shadow:none}
+.report-info .body{position:static;width:100%;box-shadow:none}
 .sig-card,.action-card,.rank-row,.lane,tr{break-inside:avoid}
 .table-wrap{overflow:visible}
 table{table-layout:fixed}
@@ -480,16 +493,19 @@ th{white-space:normal}
 
 .retest-card{background:#fff;border:1px solid #e7d9d9;border-radius:16px;padding:16px 20px;margin:16px 0}
 .retest-card>summary{cursor:pointer;font-size:16px;color:#893950;font-weight:650}
-.retest-card[open]>summary{margin-bottom:14px}
+#retest-editor{display:flow-root}
+#retest-editor>:first-child{margin-top:14px}
 .rt-form{font-size:15px;color:#382e34;max-width:100%;min-width:0}
 .rt-form p{font-size:14px;line-height:1.65;color:#685961;margin:6px 0 12px}
 .rt-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
 .rt-fields .rt-start{grid-column:1/-1}
 .rt-fields label[hidden],.rt-form [hidden]{display:none!important}
 .rt-more{margin-top:10px}
-.rt-more>summary{cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
-.rt-more[open]>summary{margin-bottom:6px}
+.rt-more>summary{display:flex;align-items:center;width:fit-content;gap:9px;list-style:none;
+cursor:pointer;color:#893950;font-size:14px;padding-block:5px}
+.rt-more .rt-options{padding:6px 2px 2px}
 @media(max-width:540px){.rt-fields{grid-template-columns:1fr}}
+.rt-fields{align-content:start;overflow-clip-margin:7px}
 .rt-fields label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
 .rt-fields input,.rt-fields select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:44px;
 border:1px solid #bfaeb4;background:#fff;border-radius:9px;padding:8px 10px;color:#362f32;font:inherit;font-weight:400}
@@ -505,19 +521,21 @@ border-radius:9px;padding:7px 10px;font-size:14px;min-height:38px}
 .rt-actions button{background:#933754;border:1px solid #933754;color:white;min-height:42px;
 font:inherit;padding:8px 16px;border-radius:10px;cursor:pointer}
 .rt-actions .rt-clear{background:none;color:#82364e}
+.rt-output{display:flow-root}
 .rt-form pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;padding:14px;border-radius:12px;
 background:#fbf5f4;user-select:all;margin-bottom:0}
-.rt-form .rt-warning{color:#982f35;margin:9px 0 0}
+.rt-form .rt-warning{color:#186658;margin:9px 0 0}
+.rt-form .rt-warning.error{color:#982f35}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
 
 .review-links{display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:10px}
 .review-links a{padding:5px 10px;background:#fffc;border-radius:10px;border:1px solid var(--seam);
  color:#7a314d;font-size:13px;font-weight:600;text-decoration:none}
-.review-links a:hover,.review-links a:focus{border-color:var(--rose);text-decoration:underline}
+.review-links a:focus-visible{border-color:var(--rose);text-decoration:underline}
 .insight:target{outline:2px solid #b46c86;outline-offset:2px;scroll-margin:14px}
 .copy-recovery{font:inherit;font-size:14px;color:white;background:#17665b;border:0;padding:10px 16px;
- border-radius:12px;min-height:44px;cursor:pointer}.copy-recovery:hover{background:#0d554b}
+ border-radius:12px;min-height:44px;cursor:pointer}
 @media print{.copy-recovery,.review-links{display:none}.insight:target{outline:none}}
 .insight{background:white;border:1px solid var(--seam,var(--line));border-radius:18px;
  padding:clamp(15px,2.6vw,30px);margin:16px auto;color:var(--ink,var(--fg));overflow-wrap:anywhere}
@@ -545,13 +563,90 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 }
 @media print{.insight{padding:8px;break-inside:auto}.insight tr{break-inside:avoid}
  .insight td,.insight th{font-size:9pt;padding:4px}.insight h3{break-after:avoid}}
+
+/*! Open Props 1.7.23 · MIT License
+Copyright (c) 2021 Adam Argyle
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
+:root{--ease-out-3:cubic-bezier(0,0,.3,1);--ease-3:cubic-bezier(.25,0,.3,1);
+--touch:150ms var(--ease-out-3);--move:220ms var(--ease-3)}
+details>summary{border-radius:6px}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"";width:6px;height:6px;flex-shrink:0;transform:rotate(45deg);border:solid currentColor;
+border-width:0 1.5px 1.5px 0;margin:-3px 3px 0 auto}
+details[open]>summary::after{transform:translateY(3px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){
+.rt-options label:hover{border-color:#b2677f}
+.rt-actions button:hover{background:#79273f;color:white}
+.rt-actions .rt-clear:hover{background:#fff1f4;color:#79273f}
+}
+:is(.rt-fields,.field-grid) :is(input,select):focus,#datetime:focus{border-color:#187663;box-shadow:0 0 0 3px #18766315}
+:is(input,select)[aria-invalid=true],.option:has([aria-invalid=true]){
+outline:2px solid #a63744!important;outline-offset:2px;border-color:#a63744!important;box-shadow:none!important}
+@media screen and (pointer:coarse){
+details>summary,.switch label,.filters button,.rt-actions button,.rt-options label,.copy-phrase,.review-links a{min-height:44px}
+.review-links a{display:flex;align-items:center}
+.tl-mark::after{content:"";position:absolute;inset:-8px -3px}
+}
+@media screen and (forced-colors:active){
+.switch::before,.copy-status{outline:2px solid Highlight;outline-offset:-2px}
+.option:has(:checked),.filters [aria-pressed=true],.toc [aria-current]{text-decoration:underline;text-underline-offset:.2em}
+}
+@media screen and (prefers-reduced-motion:no-preference){
+@keyframes settle{from{opacity:.56;translate:0 5px}}
+@keyframes bloom{from{opacity:.55;scale:.94}}
+:where(button,.option,.rt-options label,.checklist label,.switch label,summary,a,input,select){
+transition:color var(--touch),background-color var(--touch),border-color var(--touch),
+box-shadow var(--touch),translate var(--touch),scale var(--touch)}
+@media (hover:hover) and (pointer:fine){
+:where(button:enabled,.option,.plan-jumps a,.review-links a):hover{translate:0 -1px}
+}
+:where(button:enabled,.option,.plan-jumps a,.review-links a):active{
+translate:0 1px;scale:.985;transition-duration:90ms}
+summary::after{transition:transform var(--move)}
+@supports selector(details::details-content) and (transition-behavior:allow-discrete){
+/* Delay hiding on the host. WebKit skips the exit on the pseudo-element. */
+details[open]{--fold:visible}
+details:not([open]){--fold:hidden;transition:--fold 0s 220ms allow-discrete}
+details::details-content{
+display:grid;grid-template:0fr/minmax(0,1fr);overflow:clip;overflow-clip-margin:6px;opacity:0;
+content-visibility:var(--fold);transition:grid-template-rows var(--move),opacity var(--touch)}
+details[open]::details-content{grid-template-rows:1fr;opacity:1}
+@media(min-width:761px){.report-info::details-content{overflow:visible}}
+details>div{min-height:0;min-width:0}
+details:not([open])>div{pointer-events:none}
+details:not([open])>div *{animation:none;transition:none}
+}
+}
+@media print,(prefers-reduced-motion:reduce){
+*,*::before,*::after{transition:none!important;animation:none!important}
+details::details-content{transition:none!important}
+}
+.printing *,.printing *::before,.printing *::after{transition:none!important;animation:none!important}
+.printing details::details-content{transition:none!important}
 </style>
 </head>
 <body>
 <div class="wrap">
 <input class="mode-toggle" name="view" id="mode-player" type="radio" autocomplete="off" checked><input class="mode-toggle" name="view" id="mode-professional" type="radio" autocomplete="off"><header class="mode-bar"><h1><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2Q11 12 19 13Q11 14 10 23Q9 14 1 13Q9 12 10 2ZM19 1V9M15 5H23"></path></svg>无限暖暖 · 着色器缓存清理</h1><div class="switch" role="group" aria-label="选择报告模式"><label for="mode-player"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H14"></path></svg>普通模式</label><label for="mode-professional"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V14M9 20V8M15 20V12M21 20V4"></path></svg>专业模式</label></div></header><p class="sample-note">演示样例 · 模拟数据，未对真实设备执行操作</p>
 <main data-dim-scope>
-<div id="player"><section id="analysis" class="finding"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div><h2>本次需求<span>缓存操作</span><span></span></h2><p class="cause">查看可清理的着色器缓存</p><p class="field "><strong>说明</strong>当前只能查看缓存信息，不会改动文件。</p><p class="field "><strong>下一步</strong>回到对话发送「执行 A1」，查看文件清单。</p></section><nav class="plan-jumps"><a href="#agent-plan"><strong>AI 可协助 · 1 项</strong><span>查看可清理的着色器缓存</span></a><a href="#manual-plan"><strong>由你操作 · 0 项</strong><span>暂无适用项目</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>AI 可以帮你做的<span>1</span></h2><div class="approval"><p><strong>尚未执行。</strong> 请回到对话发送</p><div class="copy-line"><strong class="phrase">执行 A1</strong><button type="button" class="copy-phrase" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9H21V21H9ZM15 5V3H3V15H5"></path></svg><span aria-live="polite">复制指令</span></button></div><p class="consent-note">复制后不会自动执行。AI 只会处理你在对话中确认的项目。</p></div><article class="plan-item"><h3><span class="item-code">A1</span>查看可清理的着色器缓存</h3><div class="item-meta"><span>仅查看</span><span class="risk-low">低风险</span><strong class="state-pending">待确认</strong></div><p class="field "><strong>建议原因</strong>AI 会先列出 DirectX 的缓存文件数量和占用空间。</p><p class="field "><strong>可能影响</strong>只能查看文件数量和占用空间，当前无法清理文件。</p><figure class="step-map" aria-label="步骤示意"><ol><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h8l2 3h10v12H2zM3 11h18"></path></svg><span><b aria-hidden="true">1</b>确认范围</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14M15 15l6 6"></path></svg><span><b aria-hidden="true">2</b>核对清单</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14M15 15l6 6"></path></svg><span><b aria-hidden="true">3</b>仅查看</span></li></ol></figure><details class="step-details"><summary>查看操作步骤和注意事项</summary><div class="body"><ol><li>统计 DirectX 缓存的文件数量、占用空间和备份所需空间。</li></ol><h4>如何确认效果</h4><ul><li>查看缓存占用的空间。</li></ul><h4>如何恢复</h4><ul><li>没有更改文件。</li></ul></div></details></article></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>需要你操作的<span>0</span></h2><p class="empty-plan">目前没有需要你手动处理的项目。</p></section></div></div>
+<div id="player"><section id="analysis" class="finding"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div><h2>本次需求<span>缓存操作</span><span></span></h2><p class="cause">查看可清理的着色器缓存</p><p class="field "><strong>说明</strong>当前只能查看缓存信息，不会改动文件。</p><p class="field "><strong>下一步</strong>回到对话发送「执行 A1」，查看文件清单。</p></section><nav class="plan-jumps"><a href="#agent-plan"><strong>AI 可协助 · 1 项</strong><span>查看可清理的着色器缓存</span></a><a href="#manual-plan"><strong>由你操作 · 0 项</strong><span>暂无适用项目</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>AI 可以帮你做的<span>1</span></h2><div class="approval"><p><strong>尚未执行。</strong> 请回到对话发送</p><div class="copy-line"><strong class="phrase">执行 A1</strong><button type="button" class="copy-phrase" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9H21V21H9ZM15 5V3H3V15H5"></path></svg><span aria-live="polite">复制指令</span></button></div><p class="consent-note">复制后不会自动执行。AI 只会处理你在对话中确认的项目。</p></div><article class="plan-item"><h3><span class="item-code">A1</span>查看可清理的着色器缓存</h3><div class="item-meta"><span>仅查看</span><span class="risk-low">低风险</span><strong class="state-pending">待确认</strong></div><p class="field "><strong>建议原因</strong>AI 会先列出 DirectX 的缓存文件数量和占用空间。</p><p class="field "><strong>可能影响</strong>只能查看文件数量和占用空间，当前无法清理文件。</p><figure class="step-map" aria-label="步骤示意"><ol><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h8l2 3h10v12H2zM3 11h18"></path></svg><span><b aria-hidden="true">1</b>确认范围</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14M15 15l6 6"></path></svg><span><b aria-hidden="true">2</b>核对清单</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14M15 15l6 6"></path></svg><span><b aria-hidden="true">3</b>仅查看</span></li></ol></figure><details class="step-details"><summary>查看操作步骤和注意事项</summary><div><div class="body"><ol><li>统计 DirectX 缓存的文件数量、占用空间和备份所需空间。</li></ol><h4>如何确认效果</h4><ul><li>查看缓存占用的空间。</li></ul><h4>如何恢复</h4><ul><li>没有更改文件。</li></ul></div></div></details></article></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>需要你操作的<span>0</span></h2><p class="empty-plan">目前没有需要你手动处理的项目。</p></section></div></div>
 <div id="professional">
 <section class="finding" id="overview"><h2>查看可清理的着色器缓存</h2><div class="card"><ul><li>统计 DirectX 缓存的文件数量、占用空间和备份所需空间。</li></ul></div><h3>涉及的缓存文件夹</h3><ul><li>%LOCALAPPDATA%/D3DSCache</li></ul></section><section class="plan-group" id="scope"><h2>可能影响</h2><ul><li>只能查看文件数量和占用空间，当前无法清理文件。</li><li>没有更改文件。</li></ul></section>
 
@@ -564,6 +659,92 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 </footer>
 </div>
 <script>
+const NikkiMotion=(()=>{
+  const media=matchMedia("screen and (prefers-reduced-motion:no-preference)");
+  const active=new Map();
+  const enabled=()=>media.matches && !!Element.prototype.animate && !document.documentElement.classList.contains("printing");
+  function stop(){
+    for(const a of active.values())a.cancel();
+    active.clear();
+  }
+  if(media.addEventListener)media.addEventListener("change",stop);
+  else media.addListener(stop);
+  // A closing disclosure is still rendered. Skip it when tabbing until it settles.
+  document.addEventListener("keydown",e=>{
+    if(e.key!=="Tab"||!enabled()||!document.getAnimations)return;
+    for(const a of document.getAnimations()){
+      if(a.transitionProperty!=="--fold")continue;
+      const body=a.effect.target.lastElementChild;
+      body.inert=true;
+      const release=()=>{body.inert=false};
+      a.finished.then(release,release);
+    }
+  },true);
+  window.addEventListener("beforeprint",()=>{
+    stop();
+    document.documentElement.classList.add("printing");
+  });
+  window.addEventListener("afterprint",()=>{
+    requestAnimationFrame(()=>document.documentElement.classList.remove("printing"));
+  });
+  function cancel(el){
+    const a=active.get(el);
+    if(a){a.cancel();active.delete(el)}
+  }
+  function play(el,from,to,ms){
+    if(!enabled())return;
+    if(active.has(el)){
+      const style=getComputedStyle(el);
+      for(const key of Object.keys(from))from[key]=style[key];
+      cancel(el);
+    }
+    const a=el.animate([from,to],{duration:ms,easing:"cubic-bezier(0,0,.3,1)"});
+    active.set(el,a);
+    a.onfinish=a.oncancel=()=>{if(active.get(el)===a)active.delete(el)};
+  }
+  function enter(el,x=0,y=4,ms=200){
+    play(el,{opacity:.55,translate:x+"px "+y+"px"},{opacity:1,translate:"0 0"},ms);
+  }
+  function resize(box,change){
+    if(!enabled()||!box.isConnected)return change();
+    const before=box.getBoundingClientRect().height;
+    cancel(box);
+    change();
+    const after=box.getBoundingClientRect().height;
+    const frame=h=>({height:h+"px",overflow:"clip"});
+    if(before!==after&&Math.abs(before-after)<innerHeight)play(box,frame(before),frame(after),220);
+  }
+  function status(el,value){
+    el.textContent=value;
+    if(value)enter(el,0,3,150);
+  }
+  return {play,enter,resize,status,stop};
+})();
+
+let copyRequest=0;
+async function copyNoteText(node,done){
+  const request=++copyRequest, text=node.textContent;
+  let copied=true;
+  try{await navigator.clipboard.writeText(text)}catch{copied=false}
+  if(request!==copyRequest||!node.isConnected||node.textContent!==text||
+     node.closest("details:not([open])")||!node.parentElement.getClientRects().length)return;
+  if(!copied){
+    const range=document.createRange(), selection=window.getSelection();
+    const label=node.hidden && node.nextElementSibling?.querySelector("span")?.firstChild;
+    const start=label?label.data.indexOf(text):-1;
+    if(start>=0){
+      range.setStart(label,start);
+      range.setEnd(label,start+text.length);
+    }else{
+      node.hidden=false;
+      range.selectNodeContents(node);
+    }
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  done(copied);
+}
+
 const NikkiRetest = (() => {
   const catalog = {"scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"changes":{"rt_off":["关闭光追","Ray tracing off"],"texture_down":["降低贴图质量","Lower textures"],"cache_clean":["清理缓存","Cache cleared"],"cache_restore":["恢复缓存","Cache restored"],"driver":["更换驱动","Driver changed"],"verify_files":["验证游戏文件","Game files verified"],"overlay_off":["关闭悬浮窗","Overlay off"],"recording_off":["停止录制","Recording off"],"close_app":["退出后台程序","Background app closed"],"runtime":["更改运行库","Runtime changed"],"power_plan":["临时切换电源计划","Power plan trial"],"gpu_preference":["更改游戏显卡偏好","Changed GPU preference"],"graphics_reset":["重置画面配置","Reset display settings"],"pagefile_auto":["自动管理虚拟内存","Automatic paging"],"dism":["修复组件存储","Component store repair"],"sfc":["修复系统文件","System file repair"],"restore":["恢复原设置","Restored settings"],"shadow_down":["降低阴影质量","Lower shadows"],"other":["其他改动","Other change"]},"outcomes":{"not_tested":["尚未复测","Not retested"],"recurred":["仍然复现","Recurred"],"no_recurrence":["暂未复现","No recurrence so far"],"inconclusive":["结果不明","Inconclusive"]}};
   function el(tag, text, cls) {
@@ -611,6 +792,7 @@ const NikkiRetest = (() => {
     const t = (zh, en) => lang ? en : zh;
     const box=el("div",null,"rt-form"), grid=el("div",null,"rt-fields"), fields={};
     const warning=el("p",null,"rt-warning");
+    warning.id="rt-warning";
     warning.setAttribute("role","status");
     root.replaceChildren(box);
     box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
@@ -618,7 +800,8 @@ const NikkiRetest = (() => {
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
-    more.append(el("summary",t("其他改动","More changes")),extra);
+    const fold=el("div");fold.append(extra);
+    more.append(el("summary",t("其他改动","More changes")),fold);
     group.append(el("legend",t("这次改了什么？可多选","What changed? Select all that apply.")),options,more);
     for (const key of new Set([...common,...Object.keys(catalog.changes)])) {
       const control=el("input"), label=el("label");
@@ -640,7 +823,11 @@ const NikkiRetest = (() => {
         if(limit){field.min="1";field.max=String(limit);field.step="1";field.inputMode="numeric";}
       }
       field.value=x[key]||"";
-      field.addEventListener("input",()=>{x[key]=field.value;refresh()});
+      field.addEventListener("input",()=>{
+        x[key]=field.value;
+        if(key==="result" && fields.start.parentElement.hidden!==(x.result==="not_tested"))
+          NikkiMotion.resize(grid,refresh);
+      });
       row.append(field);grid.append(row);fields[key]=field;
     }
     field("scene",t("复测场景","Retest scene"),null,catalog.scenes);
@@ -656,12 +843,19 @@ const NikkiRetest = (() => {
     box.append(reminder,warning);
     function refresh(){
       for (const k of ["start","minutes","runs"])fields[k].parentElement.hidden=x.result==="not_tested";
-      warning.textContent="";
     }
     refresh();
-    box.addEventListener("input",()=>warning.textContent="");
+    box.addEventListener("input",()=>{
+      warning.textContent="";warning.classList.remove("error");
+      for(const f of box.querySelectorAll("[aria-invalid]")){
+        f.removeAttribute("aria-invalid");f.removeAttribute("aria-describedby");
+      }
+    });
     function invalid(key, zh, en) {
-      warning.textContent=t(zh,en);
+      warning.classList.add("error");
+      NikkiMotion.status(warning,t(zh,en));
+      fields[key].setAttribute("aria-invalid","true");
+      fields[key].setAttribute("aria-describedby",warning.id);
       fields[key].focus();
       return false;
     }
@@ -690,25 +884,31 @@ const NikkiRetest = (() => {
     const text=el("pre",null,"rt-preview"), buttons=el("div",null,"rt-actions");
     for(const b of [review,clear,copy])b.type="button";
     text.hidden=copy.hidden=true;
-    box.addEventListener("input",()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    const preview=el("div",null,"rt-output");
+    preview.append(text);
+    box.addEventListener("input",()=>{
+      if(!text.hidden)NikkiMotion.resize(preview,()=>{text.hidden=copy.hidden=true;text.textContent=""});
+    });
     review.addEventListener("click",()=>{
       if(!valid())return;
-      text.textContent=note(data,lang);text.hidden=copy.hidden=false;
-      warning.textContent=t("核对后复制到对话。","Check the text and copy it to chat.");
+      NikkiMotion.resize(preview,()=>{
+        text.textContent=note(data,lang);text.hidden=copy.hidden=false;
+      });
+      NikkiMotion.enter(text);
+      NikkiMotion.status(warning,t("核对后复制到对话。","Check the text and copy it to chat."));
     });
-    clear.addEventListener("click",()=>report(editor,lang));
-    copy.addEventListener("click",async()=>{
+    clear.addEventListener("click",()=>{
+      NikkiMotion.resize(editor,()=>report(editor,lang));
+      editor.querySelector("input").focus();
+      NikkiMotion.enter(editor.firstElementChild);
+    });
+    copy.addEventListener("click",()=>{
       if(text.hidden || !valid() || text.textContent!==note(data,lang))return;
-      try {
-        await navigator.clipboard.writeText(text.textContent);
-        warning.textContent=t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.");
-      } catch {
-        const range=document.createRange();range.selectNodeContents(text);
-        const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-        warning.textContent=t("文字已选中，请手动复制。","Text selected. Copy manually.");
-      }
+      copyNoteText(text,ok=>NikkiMotion.status(warning,ok
+        ?t("已复制，粘贴到暖暖诊所对话即可。","Copied. Paste into Nikki Doctor chat.")
+        :t("文字已选中，请手动复制。","Text selected. Copy manually.")));
     });
-    buttons.append(review,copy,clear);box.append(text,buttons);
+    buttons.append(review,copy,clear);box.append(preview,buttons);
   }
   return {mount,report,note,localStamp,validVersion};
 })();
@@ -720,7 +920,8 @@ const NikkiRetest = (() => {
   if (editor) NikkiRetest.report(editor, Number(document.documentElement.lang === "en"));
   if (!scope) return;
   const buttons = Array.from(scope.querySelectorAll('.filters button'));
-  const items = scope.querySelectorAll('[data-dim-mode]');
+  const items = scope.querySelectorAll('[data-dim-mode="highlight"]');
+  const lists = scope.querySelectorAll('[data-filter-list]');
   const tracks = Array.from(scope.querySelectorAll('.lane-track'), track => {
     const points = Array.from(track.querySelectorAll('.tl-mark'), mark => ({
       mark, position: parseFloat(mark.style.left), title: mark.title, href: mark.getAttribute('href')
@@ -732,8 +933,9 @@ const NikkiRetest = (() => {
   // Group only dots which collide on this track at the current width. Original event rows
   // and timestamps remain intact. A mixed group opens the first matching event.
   function placeMarkers() {
-    for (const {track, points} of tracks) {
-      const width = track.clientWidth;
+    const widths = tracks.map(({track}) => track.clientWidth);
+    for (const [i, {points}] of tracks.entries()) {
+      const width = widths[i];
       if (!width) continue;
       const groups = [];
       for (const point of points) {
@@ -757,18 +959,31 @@ const NikkiRetest = (() => {
     }
   }
 
-  function apply(dim) {
+  function apply(dim, animate = false) {
+    const filter = dim !== 'all';
     selected = dim;
     buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.dim === dim)));
     items.forEach(item => {
       const matches = dim === item.dataset.dim;
-      const filter = dim !== 'all';
-      item.hidden = filter && !matches && item.dataset.dimMode === 'hide';
-      item.classList.toggle('is-match', filter && matches && item.dataset.dimMode === 'highlight');
+      item.classList.toggle('is-match', filter && matches);
       if (filter && !matches && item.classList.contains('rank-row')) {
         item.querySelector('details').open = false;
       }
     });
+    for (const list of lists) {
+      const live = animate && !list.closest('details:not([open])');
+      const update = () => {
+        for (const row of list.children) {
+          if (!row.dataset.dim) continue;
+          const hide = filter && row.dataset.dim !== dim;
+          if (row.hidden === hide) continue;
+          row.hidden = hide;
+          if (live && !hide) NikkiMotion.enter(row, 0, 3, 160);
+        }
+      };
+      if (live) NikkiMotion.resize(list, update);
+      else update();
+    }
     scope.querySelectorAll('[data-empty]').forEach(message => {
       const list = scope.querySelector('[data-filter-list="' + message.dataset.empty + '"]');
       message.hidden = dim === 'all' || Boolean(list && list.querySelector('[data-dim]:not([hidden])'));
@@ -776,46 +991,70 @@ const NikkiRetest = (() => {
     placeMarkers();
   }
 
-  buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
+  buttons.forEach(button => button.addEventListener('click', () => {
+    if (button.dataset.dim !== selected) apply(button.dataset.dim, true);
+  }));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
+  const toast = document.createElement('div');
+  toast.className = 'copy-status';
+  toast.setAttribute('role', 'status');
+  document.body.append(toast);
+  let reset;
   scope.querySelectorAll('.copy-phrase,.copy-summary,.copy-recovery').forEach(button => {
     button.hidden = false;
-    const label = button.querySelector('span');
-    const original = label.textContent;
-    let reset;
-    button.addEventListener('click', async () => {
-      const phrase = button.previousElementSibling;
-      try {
-        await navigator.clipboard.writeText(phrase.textContent);
-        label.textContent = button.dataset.copied;
-      } catch {
-        phrase.hidden = false;
-        const range = document.createRange();
-        range.selectNodeContents(phrase);
-        const selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-        label.textContent = button.dataset.select;
-      }
+    button.addEventListener('click', () => copyNoteText(button.previousElementSibling, ok => {
       clearTimeout(reset);
-      reset = setTimeout(() => { label.textContent = original; }, 3000);
-    });
+      toast.classList.toggle('above', button.getBoundingClientRect().bottom > innerHeight - 90);
+      toast.classList.add('visible');
+      NikkiMotion.status(toast, ok ? button.dataset.copied : button.dataset.select);
+      reset = setTimeout(() => toast.classList.remove('visible'), 3000);
+    }));
   });
+  const info = scope.querySelector('.report-info');
+  if (info) {
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && info.open && info.contains(event.target)) {
+        info.open = false;
+        info.querySelector('summary').focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (info.open && !info.contains(event.target) && matchMedia('(min-width:761px)').matches) info.open = false;
+    });
+  }
+  function markSection() {
+    scope.querySelectorAll('.toc a').forEach(a => {
+      if (a.hash === location.hash) a.setAttribute('aria-current', 'location');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  window.addEventListener('hashchange', markSection);
+  markSection();
   scope.addEventListener('click', event => {
     const reason = event.target.closest('.reason > summary');
     if (reason && selected !== 'all') {
       const dim = reason.closest('.rank-row').dataset.dim;
-      if (dim !== selected) apply(dim || 'all');
+      if (dim !== selected) apply(dim || 'all', true);
     }
     const link = event.target.closest('a[href^="#"]');
-    if (!link) return;
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const destination = document.getElementById(link.getAttribute('href').slice(1));
     if (!destination) return;
+    const root = document.documentElement;
+    root.classList.add('follow');
     if (destination.hidden) apply(destination.dataset.dim || 'all');
     const fold = destination.closest('details') || destination.querySelector('.detail-fold');
     if (fold) fold.open = true;
+    requestAnimationFrame(() => {
+      root.classList.remove('follow');
+      NikkiMotion.play(destination, {boxShadow:'0 0 0 3px #9586ba77'}, {boxShadow:'0 0 0 7px transparent'}, 480);
+    });
   });
-  window.addEventListener('resize', placeMarkers);
+  let frame;
+  window.addEventListener('resize', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(placeMarkers);
+  });
   let printState;
   window.addEventListener('beforeprint', () => {
     if (printState) return;

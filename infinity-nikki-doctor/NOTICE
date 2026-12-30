@@ -2,9 +2,17 @@
 
 Nikki Doctor（`infinity-nikki-doctor`）由玩家社区开发，提供《无限暖暖》Windows PC 端故障诊断、画质建议及通用着色器缓存管理。它与游戏开发商、发行商无隶属关系。《无限暖暖》、Infinity Nikki 及其他第三方名称和商标归各自权利人所有。
 
-项目自研代码和随附文档采用 MIT License，完整许可与原始版权声明见同目录的 `LICENSE`。下列项目仅作为设计或资料来源。安装包未包含这些项目的源码、二进制、驱动或游戏资源。
+项目自研代码和随附文档采用 MIT License，完整许可与原始版权声明见同目录的 `LICENSE`。
+
+## 随附的开源内容
+
+- Open Props 1.7.23（MIT，Copyright (c) 2021 Adam Argyle）
+  https://github.com/argyleink/open-props
+  离线向导和报告采用 src/props.easing.css 中的两条缓动曲线。完整许可随 scripts/html_motion.py 一同内嵌在每个 HTML 的样式中。
 
 ## 参考项目
+
+以下项目仅作为设计或资料来源。安装包未包含这些项目的源码、二进制、驱动或游戏资源。
 
 - Hardware.Info（Jinjinov，MIT，Copyright (c) Jinjinov）
   https://www.nuget.org/packages/Hardware.Info
