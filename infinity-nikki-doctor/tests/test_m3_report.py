@@ -10,9 +10,14 @@ import re
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from html.parser import HTMLParser
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
+
+if __package__:
+    from .html_checks import ABOUT_URLS, LinkAudit, link_errors
+else:
+    from html_checks import ABOUT_URLS, LinkAudit, link_errors
 
 from scripts.actions_catalog import build_actions
 from scripts.actions_restart_gate import build_restart_gate
@@ -172,7 +177,8 @@ class TestHtmlReport(unittest.TestCase):
         self.assertIn('lang="zh-CN"', out)
         self.assertIn("<style>", out)
         self.assertIn("<script>", out)
-        for marker in ('src="http', 'href="http', "<iframe", "<link ", "<script src"):
+        self.assertEqual(link_errors(out), [])
+        for marker in ('src="http', "<iframe", "<link ", "<script src"):
             self.assertNotIn(marker, out, f"HTML 报告不得引用外部资源：{marker}")
         self.assertNotIn("url(http", out)
 
@@ -185,6 +191,54 @@ class TestHtmlReport(unittest.TestCase):
         out = render_html_report(_SAMPLE_REPORT)
         self.assertIn("https://example.invalid/x", out)
         self.assertNotIn('href="https://example.invalid/x"', out)
+
+    def test_about_is_localized_after_the_shared_footer(self):
+        for lang, title, labels in (
+            ("zh-CN", "关于", ("抖音", "小红书", "哔哩哔哩", "闲鱼")),
+            ("en", "About", ("Douyin", "Xiaohongshu", "Bilibili", "Xianyu")),
+        ):
+            out = render_html_report(_SAMPLE_REPORT, lang=lang)
+            self.assertEqual(link_errors(out), [])
+            about = out.split("</footer>", 1)[1].split("<script>", 1)[0]
+            self.assertIn(f">{title}</h2>", about)
+            self.assertEqual(about.count("<svg "), 4)
+            for link, label in zip(about.split("<a ")[1:], labels):
+                self.assertIn(label, link.split("</a>")[0])
+
+    def test_about_uses_the_same_brand_paths_as_meow_star_map(self):
+        # Hash the original SVG d attributes, independent of CSS and the inline wrapper.
+        # Simple Icons 16.42.0, identical to the three paths in Meow Star Map's About section.
+        expected = (
+            ("douyin", 3, "4ad895b5783ca940f270665bef1210fb79a34e39c15a61b3aece0eac436c36d1"),
+            ("xiaohongshu", 1, "1d15f62d2a7d33f664fe682a597ec239803c55dbb100736cc21079088d3701ef"),
+            ("bilibili", 1, "d2249110c56058dcec27af09b5a6dae0409a0020e8beba30d17727fade48deda"),
+        )
+        page = render_html_report(_SAMPLE_REPORT)
+        about = page.split("</footer>", 1)[1].split("</section>", 1)[0]
+        links = about.split("<a ")[1:]
+        self.assertEqual(len(links), 4)
+        for link, (key, layers, digest) in zip(links, expected):
+            with self.subTest(platform=key):
+                doc = _DocParser(link)
+                self.assertEqual([a["viewbox"] for tag, a in doc.tags if tag == "svg"], ["0 0 24 24"])
+                paths = [a["d"] for tag, a in doc.tags if tag == "path"]
+                self.assertEqual([sha256(d.encode("ascii")).hexdigest() for d in paths], [digest] * layers)
+        self.assertIn("Simple Icons 16.42.0", page)
+        self.assertIn("CC BY-SA 4.0", page)
+        self.assertNotIn("IconPark", page)
+
+    def test_only_fixed_safe_links_are_allowed_in_about(self):
+        out = render_html_report(_SAMPLE_REPORT)
+        self.assertEqual(link_errors(out), [])
+        for unsafe in (
+            out.replace(ABOUT_URLS[0], "https://example.invalid/"),
+            out.replace(ABOUT_URLS[1], ABOUT_URLS[2]),
+            out.replace(' target="_blank"', "", 1),
+            out.replace('rel="noopener noreferrer"', 'rel="noopener"', 1),
+            out.replace("</main>", f'<a href="{ABOUT_URLS[0]}">extra</a></main>'),
+            out.replace('class="nikki-about"', 'class="unexpected"'),
+        ):
+            self.assertTrue(_markup_violations(unsafe))
 
     def test_english_render_translates_structure(self):
         zh = render_html_report(_SAMPLE_REPORT, lang="zh-CN")
@@ -321,7 +375,7 @@ _CONDITIONAL_KEYS = frozenset({
 _ALLOWED_ATTRS = frozenset({
     "class", "id", "style", "title", "href", "role", "open", "type", "lang", "charset", "name",
     "content", "colspan", "aria-pressed", "aria-label", "data-dim", "data-dim-mode", "data-kind",
-    "aria-live", "aria-hidden", "hidden", "tabindex", "data-empty", "data-filter-list",
+    "aria-live", "aria-hidden", "aria-labelledby", "hidden", "tabindex", "data-empty", "data-filter-list",
     "data-rank", "data-source", "data-dim-scope",
     "autocomplete", "checked", "for", "viewbox", "d", "data-copied", "data-select",
 })
@@ -581,7 +635,7 @@ def _id_positions(text: str) -> dict[str, int]:
     return {match.group(1): match.start() for match in re.finditer(r'id="([a-z0-9-]+)"', text)}
 
 
-class _DocParser(HTMLParser):
+class _DocParser(LinkAudit):
     """Inspect markup separately from inert log text and collect the default disclosure state."""
 
     def __init__(self, text: str) -> None:
@@ -597,6 +651,7 @@ class _DocParser(HTMLParser):
         self.close()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        super().handle_starttag(tag, attrs)
         props = dict(attrs)
         self.tags.append((tag, props))
         if tag in ("script", "style"):
@@ -607,6 +662,7 @@ class _DocParser(HTMLParser):
             self._in_summary = True
 
     def handle_endtag(self, tag: str) -> None:
+        super().handle_endtag(tag)
         if tag == self._raw:
             self._raw = None
         elif tag == "details":
@@ -628,8 +684,8 @@ class _DocParser(HTMLParser):
 
 def _markup_violations(text: str) -> list[str]:
     """Self-containment audit: external resources, network-capable script, event handlers, stray inline styles."""
-    problems: list[str] = []
     doc = _DocParser(text)
+    problems = doc.link_errors()
     ids = [attrs["id"] for _, attrs in doc.tags if "id" in attrs]
     if len(ids) != len(set(ids)):
         problems.append("页面 id 重复")
@@ -639,11 +695,15 @@ def _markup_violations(text: str) -> list[str]:
             problems.append(f"外部资源标签 <{tag}>")
         if "src" in attrs:
             problems.append(f"<{tag} src>")
-        if "href" in attrs and (tag != "a" or attrs["href"] not in anchors):
+        if (attrs.get("href") or "").startswith("#") and attrs["href"] not in anchors:
             problems.append(f"<{tag} href> 不是有效的页内锚点：{attrs['href']}")
         if "http-equiv" in attrs:
             problems.append("<meta http-equiv>")
         for name in attrs:
+            if tag == "a" and name in ("target", "rel"):  # Checked by LinkAudit.
+                continue
+            if tag == "rect" and name in ("width", "height", "x", "y", "rx", "ry"):
+                continue
             if name.startswith("on") or name not in _ALLOWED_ATTRS:
                 problems.append(f"非法属性 {name}")
         style = attrs.get("style")
@@ -1041,13 +1101,13 @@ class TestHtmlOverviewDesign(unittest.TestCase):
         self.assertEqual(_markup_violations(self.zh), [])
 
     def test_self_contained_and_offline(self):
-        """守卫：单文件自包含、零外部资源、零网络能力；内联样式只承载数据驱动的几何值。"""
+        """单文件无外部资源或联网脚本，只有「关于」可由玩家主动打开固定外链。"""
         cases = (("rich-zh", self.zh), ("rich-en", self.en), ("none", render_html_report(None)), ("empty", render_html_report({})))
         for label, out in cases:
             with self.subTest(report=label):
                 self.assert_current_theme(out)
                 self.assertEqual(_markup_violations(out), [])
-                for marker in ('src="http', 'href="http', "<iframe", "<link ", "<script src"):
+                for marker in ('src="http', "<iframe", "<link ", "<script src"):
                     self.assertNotIn(marker, out)
 
     def test_every_new_view_escapes_its_input(self):

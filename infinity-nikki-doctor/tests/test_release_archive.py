@@ -205,7 +205,7 @@ from scripts.quality_advice import quality_delivery
 from scripts import quality_profiles as profiles, health_history as health
 from scripts.quality_trial import compare_quality
 from scripts.retest_ui import JS as retest_script
-from scripts import html_motion
+from scripts import html_about, html_motion
 from scripts.report_html_report import render_html_report
 
 # Exercise the actual parsers, analysis, redaction and renderers with synthetic data.
@@ -249,6 +249,7 @@ assert trial.report["repair_plan"]["approval_prompt"] == "执行 A1"
 assert trial.report["repair_plan"]["purpose"] == "windows_repair"
 guide = (root / "assets" / "guide.html").read_text(encoding="utf-8")
 assert 'id="catalog"' in guide and 'id="app"' in guide and retest_script.strip() in guide
+assert guide.count(html_about.render_about()) == 1
 assert (root / "references" / "quality_profiles.md").is_file()
 assert read_popup("WSAECONNREFUSED") == ["WSA 10061"]
 assert len(_catalog("version_notes")[1]) >= 20
@@ -264,7 +265,8 @@ for lang in ("zh-CN", "en"):
     assert not [p for p in report["probes"] if p["status"] == "error"]
     html = invoke(diag.main, "--lang", lang, "--format", "html")
     assert f'<html lang="{lang}">' in html and catalog["html.title"] in html
-    for source in (html_motion.CSS, html_motion.JS):
+    assert html.count(html_about.render_about(lang)) == 1
+    for source in (html_motion.CSS, html_motion.JS, html_about.CSS):
         assert guide.count(source.strip()) == html.count(source.strip()) == 1
     brand = "Nikki Doctor · 暖暖诊所" if lang == "zh-CN" else "Nikki Doctor"
     assert brand in html.split("<footer>")[1] and brand in html.split("</title>")[0]

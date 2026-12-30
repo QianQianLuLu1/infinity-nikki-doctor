@@ -3,6 +3,13 @@ from pathlib import Path
 import json
 import unittest
 
+if __package__:
+    from .html_checks import link_errors
+    from .test_v07_delivery import run_cli
+else:
+    from html_checks import link_errors
+    from test_v07_delivery import run_cli
+
 from scripts.parse_official_snapshot import build_official_verification
 
 CHECKED = "2026-12-28T12:00:00Z"
@@ -67,7 +74,6 @@ class ReferenceTests(unittest.TestCase):
 
     def test_current_player_version_overrides_an_old_snapshot_and_retrieval_needs_a_zone(self):
         import tempfile
-        from test_v07_delivery import run_cli
         record = dict(fixture(), reference_sources=[dict(SOURCE, retrieved_at="2026-12-25T15:00:01")])
         with tempfile.TemporaryDirectory() as folder:
             file = Path(folder) / "official.json"
@@ -131,7 +137,6 @@ class ReferenceTests(unittest.TestCase):
     def test_old_snapshots_and_reports_only_show_vendor_references(self):
         from scripts.report_html_report import render_html_report
         from scripts.report_markdown_report import render_markdown_report
-        from test_v07_delivery import run_cli
         data = fixture()
         legacy = dict(SOURCE, kind="community", title="Legacy workaround",
                       url="https://www.reddit.com/r/InfinityNikki/", topic="overlay", driver_version=None)
@@ -151,10 +156,12 @@ class ReferenceTests(unittest.TestCase):
             for lang, label in (("zh-CN", "厂商资料"), ("en", "Vendor source")):
                 page = render_html_report(report, lang=lang)
                 self.assertEqual(page.count(SOURCE["url"]), 2)  # One per display mode.
-                for value in (page, render_markdown_report(report, lang=lang)):
+                self.assertEqual(link_errors(page), [])
+                markdown = render_markdown_report(report, lang=lang)
+                self.assertNotIn('href="https', markdown)
+                for value in (page, markdown):
                     self.assertIn(label, value)
                     self.assertIn(SOURCE["url"], value)
                     self.assertNotIn(legacy["url"], value)
                     self.assertNotIn(legacy["title"], value)
-                    self.assertNotIn('href="https', value)
             self.assertNotIn("Driver release notes", str(report["repair_plan"]))

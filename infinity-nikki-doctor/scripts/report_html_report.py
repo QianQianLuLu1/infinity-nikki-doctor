@@ -3,9 +3,9 @@
 Both modes are server-rendered from the same redacted dictionary. The offline page
 can copy an instruction for the conversation. It cannot record approval or run a fix.
 
-Safety: all dynamic values are HTML-escaped; official links are rendered as inert text (`<code>`),
-never as auto-opening anchors, keeping the "never launch external programs" red line intact. No
-`http(s)://` resource is ever embedded as src/href.
+All dynamic values are HTML-escaped and official links remain inert text.
+Only the four fixed About links can navigate off-page, on user activation.
+Rendering loads no remote resources.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime as _dt
 from typing import Callable
 
+from scripts.html_about import render_about
 from scripts.parse_official_snapshot import DEFAULT_CONFIRMATION_STEPS
 from scripts.report_decision import ensure_decision
 from scripts.report_html_decision import render_mode_switch, render_player, render_review_note, report_title
@@ -167,6 +168,7 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
 <p>{esc(tr(code, "html.footer.privacy"))}</p>
 <p>{esc(tr(code, "html.footer.render"))}: {esc(rendered_at)}</p>
 </footer>
+{render_about(code)}
 </div>
 <script>{JS}</script>
 </body>

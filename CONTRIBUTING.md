@@ -61,6 +61,10 @@ The guide reads bilingual scene names from `SCENES` in `scripts/scene_guidance.p
 
 Maintain shared easing, disclosures and interruptible animations in `scripts/html_motion.py`. Run both generators after changes and keep the embedded Open Props license. Commit the UI state before motion starts so the same interaction works with motion disabled. Each page runs offline as a single file.
 
+页底「关于」共用 `scripts/html_about.py`，修改后重新生成向导和报告。保留内嵌图标和许可说明。只有该板块的四个固定链接可跳转到外部网站。浏览器测试会在本地拦截新标签页的请求，核对目标地址、来源信息和窗口隔离。
+
+The guide and reports share the About section in `scripts/html_about.py`. Regenerate both after changes and keep the embedded icons and license notices. Only the four fixed links in About can open external sites. Browser tests intercept new tabs locally to verify destinations, referrers and window isolation.
+
 浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。默认还检查动画中间帧、快速切换、键盘、触屏、高对比度、折叠内容查找和打印状态。可追加 `--motion-only` 只跑动效专项检查，或追加 `--full-motion` 让全部场景在开启动效时也跑一遍。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
 
 Browser checks cover desktop and mobile widths, both report views with JavaScript on and off, offline resources and approval text. They also check intermediate frames, rapid changes, keyboard and touch input, forced colors, search inside collapsed sections and print state. Append `--motion-only` for the focused checks or `--full-motion` to replay every scenario with motion enabled as well. Chromium also checks A4 printing for selected samples. Simulated reports test logic and interaction. Frame rates and recurrence require separate checks on the affected device in the same scene.

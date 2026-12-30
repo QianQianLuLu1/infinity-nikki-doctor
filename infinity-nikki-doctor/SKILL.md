@@ -51,7 +51,7 @@ metadata:
 1. **诊断只读**　初次诊断不调用清理工具或执行修复。由助手代办缓存清理或恢复时，预览和写入分两步取得玩家明确同意。只查看占用或校验备份时无写入步骤。
 2. **保护核心资源和反作弊**　官方资源校验交给客户端。可直接改动的游戏设置只限经核验的明文用户画质文件备份改名和恢复。配置探针仅从 `PSOVersion.ini` 读取 `PreCompiledPSOVersion`。该文件、`PaperBin`、`*.upipelinecache`、`pak` 均不写入、删除或改属性。劝阻修改 `PreCompiledPSOVersion` 并置只读的做法。`steamapps` 下的着色器缓存只列出，不清理。扫描跳过符号链接、硬链接和 Junction。清理仅限 `%LOCALAPPDATA%` 下的 `D3DSCache`、`NVIDIA\DXCache`、`NVIDIA\VkCache`、`NVIDIA\GLCache`、`AMD\DXCache`、`AMD\GLCache` 和 `Intel\ShaderCache`。不探测、启停 EasyAntiCheat 或 BattlEye，也不为其添加例外。
 3. **按本轮清单授权**　按 [操作流程](references/m4_actions.md) 区分助手可执行的 A 项和玩家操作的 U 项。原始 `actions`、`argv`、旧报告和页面按钮都不能授权。玩家要求协助某个 U 项时，依据本轮事实和宿主能力另开单项修复卡。只有游戏显卡偏好允许写当前用户的单个注册表值。不强制结束进程、停用防护、绕过验证、静默提权或重启。
-4. **离线与隐私**　诊断与 HTML 默认离线。经单独批准的 `network_delivery` 仅调用 `scripts/check_network.ps1` 解析固定官网并尝试一次公网 TCP 443 连接。宿主按需查阅官方资料。核验包来源和签名后才协助安装。官网校验、下载安装和系统修复可能联网，提前说明。报告内网址及系统 URI 仅作文字，不上传诊断数据。交付前核对隐私，禁止贴出本机令牌、未脱敏路径或原始 stderr。
+4. **离线与隐私**　诊断与 HTML 默认离线。经单独批准的 `network_delivery` 仅调用 `scripts/check_network.ps1` 解析固定官网并尝试一次公网 TCP 443 连接。宿主按需查阅官方资料。核验包来源和签名后才协助安装。官网校验、下载安装和系统修复可能联网，提前说明。诊断资料中的网址和系统 URI 仅作文字。报告与向导仅在玩家点击「关于」中的四个固定链接时打开外部网站，不上传诊断数据或向导答案。交付前核对隐私，禁止贴出本机令牌、未脱敏路径或原始 stderr。
 
 ## 命令示例
 

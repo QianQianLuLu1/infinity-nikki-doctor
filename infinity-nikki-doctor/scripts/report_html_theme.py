@@ -7,6 +7,7 @@ disclosures. All rendering and filtering here are local to this document.
 
 from __future__ import annotations
 
+from scripts.html_about import CSS as ABOUT_CSS
 from scripts.html_motion import CSS as MOTION_CSS, JS as MOTION_JS
 from scripts.retest_ui import CSS as RETEST_CSS, JS as RETEST_JS
 from scripts.report_extras import CSS as EXTRA_CSS
@@ -498,7 +499,7 @@ th{white-space:normal}
 }
 """
 
-CSS += RETEST_CSS + EXTRA_CSS + MOTION_CSS
+CSS += RETEST_CSS + EXTRA_CSS + MOTION_CSS + ABOUT_CSS
 JS = MOTION_JS + RETEST_JS + r"""
 (function(){
   "use strict";

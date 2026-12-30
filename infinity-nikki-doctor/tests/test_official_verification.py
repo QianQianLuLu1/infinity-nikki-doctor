@@ -30,6 +30,11 @@ SKILL_ROOT = Path(__file__).resolve().parents[1]
 if str(SKILL_ROOT) not in sys.path:
     sys.path.insert(0, str(SKILL_ROOT))
 
+if __package__:
+    from .html_checks import link_errors
+else:
+    from html_checks import link_errors
+
 from scripts.collect_game_config import inspect_game_config
 from scripts.collect_official_snapshot import load_official_snapshot
 from scripts.collect_tier_map import load_tier_map
@@ -514,7 +519,8 @@ class TestAbnormalOfficialVerification(unittest.TestCase):
         html = render_html_report(rep, lang="zh-CN")
         self.assertNotIn('<script>alert("xss")</script>', html)
         self.assertIn("&lt;script&gt;", html)
-        for forbidden in ('href="http', 'src="http', "<link ", "<script src", "url(http"):
+        self.assertEqual(link_errors(html), [])
+        for forbidden in ('src="http', "<link ", "<script src", "url(http"):
             self.assertNotIn(forbidden, html)
         self.assertEqual(html.count('<button type="button" data-dim='), 7)  # "all" + the six canonical dimensions
 

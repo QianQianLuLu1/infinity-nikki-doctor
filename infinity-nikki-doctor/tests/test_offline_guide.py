@@ -4,6 +4,11 @@ from pathlib import Path
 import re
 import unittest
 
+if __package__:
+    from .html_checks import link_errors
+else:
+    from html_checks import link_errors
+
 from scripts import SKILL_VERSION
 from scripts.scene_guidance import SCENES
 from scripts.triage_questionnaire import pick_questions
@@ -28,7 +33,8 @@ class OfflineGuideTests(unittest.TestCase):
                                  {k: v[0] for k,v in entry["options"].items()})
                 self.assertTrue(all(v[1] for v in entry["options"].values()))
         self.assertIn("<noscript>", page)
-        self.assertNotRegex(page, r'(?i)\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|sendBeacon)\b|(?:href|src)=["\x27]https?')
+        self.assertEqual(link_errors(page), [])
+        self.assertNotRegex(page, r'(?i)\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|sendBeacon)\b|\bsrc=["\x27]https?')
         self.assertNotIn("执行 A1", page)
 
     def test_history_update_trial_and_follow_up_are_chat_requests_with_offline_fallbacks(self):

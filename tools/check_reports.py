@@ -174,9 +174,119 @@ def check_retest(page: Page, js: bool, en: bool) -> None:
     page.locator(".retest-card>summary").click()
 
 
+def check_about(page: Page, en: bool, width: int) -> None:
+    """Check text, grid, tap targets and rendered brand artwork, including without JS."""
+    result = page.locator("footer + .nikki-about:last-child").evaluate("""section => {
+      const links = [...section.querySelectorAll('a')];
+      const icons = links.map(a => a.querySelector('svg'));
+      const shapes = icons.map(svg => [...svg.querySelectorAll('path,rect')]);
+      const douyin = shapes[0];
+      const footer = section.previousElementSibling.getBoundingClientRect();
+      const box = section.getBoundingClientRect();
+      return {
+        title: section.querySelector('h2').innerText,
+        labels: links.map(a => a.innerText),
+        positions: links.map((a, i) => {
+          // The label is a text node in reports and a localized span in the guide.
+          const range = document.createRange();
+          range.selectNodeContents([...a.childNodes].find(node => node.textContent === a.innerText));
+          const text = range.getBoundingClientRect();
+          const icon = icons[i].getBoundingClientRect();
+          return {icon: icon.left, text: text.left, gap: text.left - icon.right};
+        }),
+        viewBoxes: icons.slice(0, 3).map(svg => svg.getAttribute('viewBox')),
+        backgrounds: icons.map(svg => getComputedStyle(svg).backgroundColor),
+        shapes: shapes.map(nodes => nodes.map(node => node.localName)),
+        layered: new Set(douyin.map(p => p.getAttribute('d'))).size === 1 &&
+          new Set(douyin.map(p => {
+            const r = p.getBoundingClientRect();
+            return [r.x, r.y].join(',');
+          })).size === 3,
+        paints: matchMedia('(forced-colors: active)').matches ? null : shapes.flat().map(node => {
+          const style = getComputedStyle(node);
+          if (!node.getBoundingClientRect().width || style.visibility !== 'visible' || style.opacity === '0')
+            return 'hidden';
+          return [style.fill, style.stroke];
+        }),
+        rows: [...new Set(links.map(a => a.offsetTop))].length,
+        columns: [...new Set(links.map(a => a.offsetLeft))].length,
+        aligned: box.top >= footer.bottom && Math.abs(box.left - footer.left) < 1 &&
+          Math.abs(box.right - footer.right) < 1 && box.left >= 0 && box.right <= innerWidth,
+        fits: links.every(a => {
+          const svg = a.querySelector('svg');
+          const size = svg.getBoundingClientRect();
+          return size.width === (innerWidth <= 600 ? 24 : 26) && size.height === size.width &&
+            getComputedStyle(svg).borderRadius === '6px' &&
+            svg.getBBox().width > 0 && a.offsetHeight >= 44 && a.offsetHeight <= 50 &&
+            a.scrollWidth <= a.clientWidth;
+        })
+      };
+    }""")
+    labels = ["Douyin", "Xiaohongshu", "Bilibili", "Xianyu"] if en else ["抖音", "小红书", "哔哩哔哩", "闲鱼"]
+    assert result["title"] == ("About" if en else "关于") and result["labels"] == labels, result
+    assert result["viewBoxes"] == ["0 0 24 24"] * 3 and result["layered"], result
+    assert result["shapes"] == [["path"] * 3, ["path"], ["path"], ["rect", "path"]], result
+    if result["paints"] is not None:  # Forced colors can replace the brand palette.
+        assert result["backgrounds"] == [
+            "rgb(22, 34, 56)", "rgb(255, 36, 66)", "rgb(251, 114, 153)", "rgb(255, 225, 0)"
+        ], result
+        fills = ["37, 244, 238", "254, 44, 85", "255, 255, 255", "255, 255, 255", "255, 255, 255", "255, 225, 0"]
+        assert result["paints"] == [[f"rgb({rgb})", "none"] for rgb in fills] + [["none", "rgb(23, 23, 23)"]], result
+    assert (result["rows"], result["columns"]) == ((2, 2) if width <= 600 else (1, 4)), result
+    positions = result["positions"]
+    assert all(p["gap"] >= 7.5 for p in positions), (page.url, width, positions)
+    if width <= 600:
+        for top, bottom in zip(positions[:2], positions[2:]):
+            assert all(abs(top[key] - bottom[key]) < 1 for key in ("icon", "text")), (page.url, width, positions)
+    assert result["aligned"] and result["fits"], (page.url, width, result)
+
+
+def check_about_clicks(browser: Browser) -> None:
+    """Intercept every network request in a separate context, including new tabs."""
+    with browser.new_context(has_touch=True, service_workers="block", reduced_motion="reduce") as context:
+        context.set_default_timeout(5000)
+        requests = []
+
+        def intercept(route):
+            req = route.request
+            if req.url.startswith("file:"):
+                return route.continue_()
+            requests.append((req.url, req.resource_type, req.headers.get("referer")))
+            route.fulfill(content_type="text/html", body="<!doctype html><title>Local test</title>")
+
+        context.route("**/*", intercept)
+        page = context.new_page()
+        for path, touch in ((SAMPLES / "P1.html", False), (ROOT / "infinity-nikki-doctor/assets/guide.html", True)):
+            width, height = SIZES[1] if touch else SIZES[0]
+            page.set_viewport_size({"width": width, "height": height})
+            page.goto(path.as_uri())
+            assert not requests
+            links = page.locator(".nikki-about a")
+            assert links.count() == 4
+            for i, link in enumerate(links.all()):
+                url = link.get_attribute("href")
+                assert link.get_attribute("target") == "_blank"
+                assert link.get_attribute("rel") == "noopener noreferrer"
+                with context.expect_page() as opened:
+                    if touch:
+                        link.locator("svg").tap()
+                    elif i == 0:
+                        link.press("Enter")
+                    else:
+                        link.click()
+                tab = opened.value
+                tab.wait_for_load_state("domcontentloaded")
+                assert tab.url == url and tab.title() == "Local test" and page.url == path.as_uri()
+                assert tab.evaluate("window.opener === null && document.referrer === ''")
+                assert requests == [(url, "document", None)], requests
+                tab.close()
+                requests.clear()
+
+
 def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     page.set_viewport_size({"width": width, "height": height})
     page.goto((ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
+    check_about(page, False, width)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     if not js:
         assert page.locator("noscript h1").is_visible() and not page.locator("#app").is_visible()
@@ -200,6 +310,7 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     press()
     assert all(key in page.locator("#preview").inner_text() for key in ("3.0.1", "只读", "国际服"))
     press("lang")
+    check_about(page, True, width)
     assert "read-only update" in page.locator("#preview").inner_text()
     press("reset")
     press("start-history")
@@ -400,6 +511,7 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     page.set_viewport_size({"width": width, "height": height})
     page.goto((SAMPLES / f"{case}.html").as_uri())
     assert page.locator("#player").is_visible() and not page.locator("#professional").is_visible()
+    check_about(page, case in ENGLISH, width)
     if case in (STANDALONE - {"repair-recovery"}) | {"incidents", "versions", "quality-profiles", "power-loss", "system"}:
         assert not page.locator("#retest-editor").count()
     if case in READ_ONLY:
@@ -555,6 +667,7 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         details.locator(".body").wait_for(state="visible")
     page.locator("label[for=mode-professional]").click()
     assert not page.locator("#player").is_visible() and page.locator("#professional").is_visible()
+    check_about(page, case in ENGLISH, width)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     if case in PERFORMANCE:
         assert not page.locator("#professional #top3, #professional #classification").count()
@@ -796,6 +909,7 @@ def check_print(page: Page) -> None:
             before = page.locator("details[open]").count()
             page.emulate_media(media="print")
             assert page.locator(f"#{mode}").is_visible()
+            assert not page.locator(".nikki-about").is_visible()
             assert not page.locator(".copy-phrase:visible,.copy-summary:visible,.copy-recovery:visible,.retest-card:visible").count()
             payload = page.pdf(format="A4", print_background=True)
             assert payload.startswith(b"%PDF-") and len(payload) > 15000
@@ -835,13 +949,24 @@ def main() -> None:
             modes = [] if args.motion_only else [(True, "reduce"), (False, "reduce")]
             if args.full_motion:
                 modes.append((True, "no-preference"))
+            if modes:
+                check_about_clicks(browser)
+                print(f"{engine.name} passed About links and new-tab isolation", flush=True)
             for js, motion in modes:
                 page = offline_page(browser, errors, js=js, motion=motion)
                 label = f"{engine.name} JS={js} motion={motion}"
                 for width, height in (*SIZES, (320, 640), (768, 1024), (1024, 768), (1440, 900)):
                     check_guide(page, js, width, height)
                     assert not errors, errors
-                print(f"{label} passed offline guide at six sizes", flush=True)
+                for path in (SAMPLES / "english.html", ROOT / "infinity-nikki-doctor/assets/guide.html"):
+                    page.goto(path.as_uri())
+                    if path.name == "guide.html" and js:
+                        page.locator("#lang").click()
+                    for width in (320, 375, 600, 601):
+                        page.set_viewport_size({"width": width, "height": 812})
+                        check_about(page, path.name == "english.html" or js, width)
+                    assert not errors, errors
+                print(f"{label} passed offline guide and About breakpoints", flush=True)
                 for case in CASES:
                     for width, height in SIZES:
                         try:

@@ -10,6 +10,16 @@ Nikki Doctor（`infinity-nikki-doctor`）由玩家社区开发，提供《无限
   https://github.com/argyleink/open-props
   离线向导和报告采用 src/props.easing.css 中的两条缓动曲线。完整许可随 scripts/html_motion.py 一同内嵌在每个 HTML 的样式中。
 
+- Simple Icons 16.42.0（图标库采用 CC0 1.0）
+  https://github.com/simple-icons/simple-icons/tree/16.42.0/icons
+  「关于」使用 tiktok、xiaohongshu 和 bilibili 的原始图形路径，配色与抖音的三层叠色效果参考喵星图官网。
+  品牌图形、名称和商标归各自权利人所有。
+
+- Arcticons（Donnnno 和贡献者，通过 @iconify-json/arcticons 1.2.64 获取）
+  https://github.com/Arcticons-Team/Arcticons
+  「关于」使用 xianyu 图标，裁去部分留白，调整图层顺序、颜色和线宽。
+  该图标继续采用 CC BY-SA 4.0 许可，见 https://creativecommons.org/licenses/by-sa/4.0/ 。
+
 ## 参考项目
 
 以下项目仅作为设计或资料来源。安装包未包含这些项目的源码、二进制、驱动或游戏资源。

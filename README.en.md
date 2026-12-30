@@ -116,7 +116,9 @@ Graphics consultation supports photo, wardrobe, open-world and home scenes. Choo
 
 ## Privacy and follow-up
 
-Diagnostics default to offline. Reports always work offline. Approved website checks, client verification, downloads, signature checks and Windows component repair may use the network. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official documentation online. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
+Diagnostics default to offline. HTML reports and the guide work offline. Selecting a platform in **About** at the bottom opens its website in a new tab. The links carry no report data or guide answers.
+
+Approved website checks, client verification, downloads, signature checks and Windows component repair may use the network. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official documentation online. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
 
 With history enabled you can choose a previous diagnosis for a retest. For a separate file, ask to save a redacted JSON summary for that run. This is optional and off by default. The summary includes selected device details, readings, timestamps, and test results. It excludes raw logs, images, paths, and approvals. Select that file explicitly next time. A short test without another crash tells you how long the game ran successfully. It can’t establish a permanent fix. For the same problem, a summary keeps the baseline and up to nine recent retests. Older v1 and v2 summaries remain readable. Counts cover only comparable single-change tests with the same symptom, exact version and scene. See the [multi-round example](evidence/quality-review/retests.html).
 

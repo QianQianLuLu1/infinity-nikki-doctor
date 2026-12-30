@@ -70,6 +70,7 @@ scripts/collect_win_cim.py
 scripts/diagnosis_summary.py
 scripts/game_timing.py
 scripts/health_history.py
+scripts/html_about.py
 scripts/html_motion.py
 scripts/knowledge.py
 scripts/matrix_run.py
