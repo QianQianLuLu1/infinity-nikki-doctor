@@ -487,8 +487,8 @@ $ErrorActionPreference = 'SilentlyContinue'
         Select-Object TotalPhysicalMemory)
     cpu = @(Get-CimInstance -ClassName Win32_Processor -Property Name,NumberOfCores,NumberOfLogicalProcessors |
         Select-Object Name,NumberOfCores,NumberOfLogicalProcessors)
-    gpus = @(Get-CimInstance -ClassName Win32_VideoController -Property Name,PNPDeviceID |
-        Select-Object Name,PNPDeviceID)
+    gpus = @(Get-CimInstance -ClassName Win32_VideoController -Property Name,PNPDeviceID,DriverVersion |
+        Select-Object Name,PNPDeviceID,DriverVersion)
 } | ConvertTo-Json -Depth 4 -Compress
 """
 

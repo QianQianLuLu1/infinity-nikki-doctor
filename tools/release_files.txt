@@ -11,6 +11,7 @@ assets/version_notes.json
 assets/tier_map.json
 assets/wording_rules.json
 references/community_signals.md
+references/health_history.md
 references/m1_clean_safety.md
 references/m2_crash_signatures.md
 references/m3_capabilities.md
@@ -68,6 +69,7 @@ scripts/collect_wer_files.py
 scripts/collect_win_cim.py
 scripts/diagnosis_summary.py
 scripts/game_timing.py
+scripts/health_history.py
 scripts/knowledge.py
 scripts/matrix_run.py
 scripts/parse_analysis.py
@@ -83,9 +85,12 @@ scripts/parse_signature_rules.py
 scripts/parse_ue_log_parser.py
 scripts/parse_wer_parser.py
 scripts/player_context.py
+scripts/quality_adjustments.py
 scripts/quality_advice.py
 scripts/quality_profiles.py
+scripts/quality_trial.py
 scripts/report_decision.py
+scripts/report_extras.py
 scripts/report_context.py
 scripts/retest_ui.py
 scripts/report_device_card.py
@@ -113,4 +118,5 @@ scripts/triage_hypothesis.py
 scripts/triage_planner.py
 scripts/triage_questionnaire.py
 scripts/triage_symptom_branches.py
+scripts/update_check.py
 scripts/validate.py

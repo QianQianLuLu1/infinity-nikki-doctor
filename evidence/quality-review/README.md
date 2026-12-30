@@ -1,12 +1,25 @@
 # Nikki Doctor 暖暖诊所 · 模拟报告
 
-[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.11.0 变更](../../CHANGELOG.md)
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.12.0 变更](../../CHANGELOG.md)
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
-**59 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 29 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
+**67 份报告均使用模拟的诊断数据**，未对真实设备执行操作。演示时钟固定在 2026 年 12 月 29 日，模拟探针耗时按 0 计。部分样例使用测试快照，无法反映最新公告。确认按钮只复制文字，不能发送消息或执行操作。
 
-All 59 reports use simulated diagnostic data with a fixed example date of December 29, 2026. Probe durations are set to zero. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+All 67 reports use simulated diagnostic data with a fixed example date of December 29, 2026. Probe durations are set to zero. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
+
+## v0.12.0 画质实测、档案、更新体检与修复跟进
+
+| 样例 | 重点 |
+|---|---|
+| [画质实测](quality-trial.html) | 同一路线下比较阴影调整前后的采样帧率、显存、GPU 占用和温度 |
+| [两张截图 · Single readings](quality-trial-en.html) | Two individual readings cannot establish sustained gains |
+| [本机健康档案](health-history.html) | 按时间查看故障、画质、实测和操作状态。同一闪退只计一次 |
+| [近 30 天 · Health history](health-history-en.html) | Review the recent timeline, measurements and device information |
+| [更新体检](update-check.html) | 比较两个已确认的版本和可读设置，对照适用的官方资料 |
+| [缺少版本 · Update check](update-check-en.html) | An unknown build stays unverified. Private settings need an in-game check |
+| [恢复预览](repair-recovery.html) | 展示操作核验、待复测和只复制请求的恢复入口 |
+| [下次使用](next-visit.html) | 再次咨询画质时，查看待跟进操作和因已确认版本变化附上的只读体检 |
 
 ## v0.11.0 场景、丢包、画质方案和复测反馈
 
@@ -17,7 +30,7 @@ All 59 reports use simulated diagnostic data with a fixed example date of Decemb
 | [丢包时也掉帧 · Packet loss and FPS](packet-loss-en.html) | Review simultaneous changes in ping, reported loss and FPS, then try the offline retest editor |
 | [传送卡加载](scene-resources.html) | 3.0 的资源管理功能提供一处核对入口，无法据此判定资源损坏 |
 | [订制工坊无响应](scene-studio.html) | 核对 2.11 公告的具体界面与触发条件。不能套用到任意版本的换装卡顿 |
-| [只按玩家反馈复测](feedback.html) | 用上次脱敏摘要接续本次反馈。展开「填写复测反馈」，预览后可复制回对话，不会自动存档 |
+| [只按玩家反馈复测](feedback.html) | 用上次脱敏摘要接续本次反馈。展开「填写复测反馈」，预览后可复制回对话，页面本身不存档 |
 
 ## v0.10.0 单项修复、报错与画质
 

@@ -41,7 +41,7 @@ _URL_PROTECT_RE = re.compile(r"https?://[^\s\"'<>，。；、（）【】]+")
 
 _VERSION_KEYS = {
     "driver_version", "os_version", "version", "file_version", "product_version",
-    "engine_version", "build_version", "driver_version_unified", "driver_version_internal",
+    "game_version", "engine_version", "build_version", "driver_version_unified", "driver_version_internal",
 }
 _PATH_KEYS = {
     "path", "install_dir", "x6game_dir", "exe_key", "steam_libraries",

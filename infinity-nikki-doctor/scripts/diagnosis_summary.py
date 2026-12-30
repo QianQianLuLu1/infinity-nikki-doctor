@@ -213,6 +213,10 @@ def _performance(report):
 
 def device_facts(report):
     adapter = primary_gpu_adapter(report)
+    # A summary has room for one adapter. Enumeration order is not proof of which GPU was used.
+    if adapter.get("gpu_kind") == "discrete" and sum(
+            isinstance(card, dict) and card.get("gpu_kind") == "discrete" for card in report["gpu"]["adapters"]) > 1:
+        adapter = {}
     gpu = gpu_model(str(adapter.get("name") or ""))[0]
     cpu_raw = str((report.get("cpu") or {}).get("name") or "").upper()
     cpu = re.search(r"\b(I[3579]|RYZEN\s*[3579]|ULTRA\s*[579])[ -]+([0-9]{3,5}(?:X3D|[A-Z]{0,3}))\b", cpu_raw)

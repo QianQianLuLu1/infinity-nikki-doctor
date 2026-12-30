@@ -12,9 +12,25 @@ Issues and commits are public. Use synthetic examples and remove account details
 
 ## 本地验证 · Local checks
 
-在 Windows 上打开 PowerShell，进入仓库根目录。单元测试只需 Python 3.10 或更高版本的标准库。检查兼容性时，分别用最低支持版本和日常开发版本运行同一套测试，记录实际使用的解释器版本及失败或跳过的用例。
+在 Windows 上打开 PowerShell，进入仓库根目录。测试使用 Python 3.10+ 标准库，完整测试中的环境、网络和修复用例还会调用 Windows PowerShell（`powershell.exe`）。本文的 `scripts/` 和 `assets/` 路径均相对于 `infinity-nikki-doctor/`。
 
-On Windows, run these commands in PowerShell from the repository root. The unit tests use only the Python 3.10+ standard library. For compatibility checks, repeat the suite with Python 3.10 and your development interpreter. Record the versions, failures and skipped cases.
+On Windows, open PowerShell at the repository root. Tests use the Python 3.10+ standard library. The full suite also calls Windows PowerShell (`powershell.exe`) for environment, network and repair checks. Paths under `scripts/` and `assets/` are relative to `infinity-nikki-doctor/`.
+
+自动化测试使用模拟的玩家输入、传感器读数和网站连接结果。调用诊断入口时用 `--no-history` 跳过档案。测试自动保存或实际修复流程时，把 `LOCALAPPDATA` 指向临时目录，避免模拟结果进入个人档案。Windows 网络测试还会离线解析 PowerShell 脚本，验证地址过滤及缺少授权时的行为。
+
+Automated tests use synthetic player input, sensor readings and website connection results. Pass `--no-history` to skip local records. When testing automatic history or repair workflows, point `LOCALAPPDATA` at a temporary directory to keep synthetic results out of personal history. The Windows network test also parses the PowerShell script and checks address filtering and missing approval offline.
+
+仅修改文档时，可先检查本地链接、命令中的文件路径和样例索引。
+
+For documentation changes, start by checking local links, file paths in commands and the sample index.
+
+```powershell
+python -X utf8 -B -m unittest discover -s .\infinity-nikki-doctor\tests -p test_docs_consistency.py -v
+```
+
+运行完整测试前，按下节说明重新生成受影响的页面。检查版本兼容性时，分别用 Python 3.10 和日常开发版本运行同一套测试，记录解释器版本及失败或跳过的用例。
+
+Before running the full suite, regenerate any affected pages as described below. For compatibility checks, run the suite with Python 3.10 and your development interpreter. Record the versions, failures and skipped cases.
 
 ```powershell
 Push-Location -LiteralPath .\infinity-nikki-doctor
@@ -25,9 +41,11 @@ try {
 }
 ```
 
-如果改动会影响报告，请先用下列命令重新生成[模拟样例](evidence/quality-review/README.md)，再运行单元测试。第三条命令用于可选的离线浏览器检查，需要提前安装 Python Playwright、Chromium 和 Firefox。
+### 离线向导与报告 · Offline guide and reports
 
-For report changes, regenerate the [simulated examples](evidence/quality-review/README.md) before running the tests above. The third command runs optional offline browser checks and requires Python Playwright with Chromium and Firefox installed.
+第一条命令更新[离线向导](infinity-nikki-doctor/assets/guide.html)的内嵌题库和复测表单，第二条重新生成[模拟报告](evidence/quality-review/README.md)。按改动选择命令。第三条是可选的离线浏览器检查，需预装 Python Playwright、Chromium 和 Firefox。
+
+The first command updates the embedded catalog and retest form in the [offline guide](infinity-nikki-doctor/assets/guide.html). The second regenerates the [sample reports](evidence/quality-review/README.md). Run whichever applies to your changes. The optional third command checks the pages offline and requires Python Playwright, Chromium and Firefox.
 
 ```powershell
 python -X utf8 -B tools\render_guide.py
@@ -35,9 +53,9 @@ python -X utf8 -B tools\render_samples.py
 python -X utf8 -B tools\check_reports.py
 ```
 
-修改场景或分诊问题时，同步更新 `tools/render_guide.py` 中的英文选项并生成离线向导。向导内嵌题库，不依赖网络或 Python 运行时。复测表单的样式和脚本在 `scripts/retest_ui.py` 维护，运行生成器同步向导与报告。
+向导从 `scripts/scene_guidance.py` 的 `SCENES` 读取双语场景名。分诊问题与选项在 `scripts/triage_symptom_branches.py` 中维护，对应英译在 `tools/render_guide.py` 的 `EN` 中维护。修改 `scripts/retest_ui.py` 的共用表单样式或脚本后，向导和报告都要重新生成。生成的向导可离线打开，无需 Python。
 
-When changing scenes or questions, update the English options in `tools/render_guide.py` and regenerate the self-contained guide. The guide and report share the editor in `scripts/retest_ui.py`.
+The guide reads bilingual scene names from `SCENES` in `scripts/scene_guidance.py`. Maintain triage questions and options in `scripts/triage_symptom_branches.py` and their English translations in `EN` in `tools/render_guide.py`. Regenerate both the guide and reports after changing the shared form styles or scripts in `scripts/retest_ui.py`. The generated guide works offline without Python.
 
 浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
 
@@ -45,36 +63,23 @@ Browser checks cover desktop and mobile widths, both report views with JavaScrip
 
 ## 复核资料 · Review sources
 
-从仓库根目录运行 `python -X utf8 -B tools\review_sources.py --game-version 3.0`。按实际目标游戏版本替换示例值。该工具只读本地资料，列出待核对的原文链接，发现超期、日期异常、新版本或资料缺失时返回 1。退出 0 也要人工核对正文，工具不自动联网或刷新日期。它属于维护工具，不进入运行包。
+发布前从仓库根目录运行 `python -X utf8 -B tools\review_sources.py --game-version 3.0`，将 `3.0` 替换为目标游戏版本。该工具只读本地资料，列出原文链接。复核日期异常或超过 30 天、目标版本与配置基线不符或超出公告覆盖范围、资料缺失等情况会返回 1。返回 0 也需人工核对正文。工具不联网、不刷新日期，也不进入安装包。
 
-Run `tools/review_sources.py` with the target game version before a release. The offline checklist flags dates and missing coverage. Review each original source before editing its review date.
+Before a release, run `python -X utf8 -B tools\review_sources.py --game-version 3.0` from the repository root, replacing `3.0` with the target game version. The tool lists source links and returns 1 for issues such as invalid review dates, reviews older than 30 days, a baseline version mismatch, missing material or a version beyond the catalog’s coverage. Even with exit code 0, check the original text. The tool runs offline, leaves dates unchanged and stays out of the ZIP.
 
 发布前按[维护说明](infinity-nikki-doctor/references/official_facts.md)核对配置、历史修复状态及引用来源。只有读到原始配置表全文并逐项比对后才能更新 `baseline_reviewed_on`。用模拟记录测试，不提交玩家日志、监测文件或复测摘要。
 
 Before a release, check the source text, supported game versions and issue status. Update `baseline_reviewed_on` only after comparing all three PC tiers with the original announcement. Use synthetic test data. Keep player logs, sensor exports and summaries private.
 
-更新 `driver_issues.json` 或 `version_notes.json` 时，逐项阅读厂商或游戏官方原文，记录链接、发布日期、适用版本、设备、触发条件和核验日期。不检索、收集或引用玩家帖。AMD 厂商版号与系统版本映射须与 `parse_driver_versions.py` 一致。详见[资料与个人记录规范](infinity-nikki-doctor/references/network_and_cases.md)。
+更新 `assets/driver_issues.json` 或 `assets/version_notes.json` 时，内置条目只引用厂商或游戏官方原文，按适用情况记录链接、发布日期、版本、设备、触发条件和核验日期。AMD 厂商版号与系统版本的对应关系应与 `scripts/parse_driver_versions.py` 一致。详见[资料与个人记录规范](infinity-nikki-doctor/references/network_and_cases.md)。
 
-Review each original vendor or game notice. Record its link, publication and review dates, affected versions, hardware and trigger conditions. Do not search for, collect or cite player posts. Use only simulated player input and mock every sensor or website check. The Windows-only network test parses the PowerShell script and runs the address filter and missing-approval path offline.
-
-### 后续改进优先级 · Development priorities
-
-以下为后续工作方向，具体功能以当前版本说明为准。These priorities describe future work. See the current release notes for available features.
-
-| 优先级 · Priority | 改进方向 · Planned improvements |
-|---|---|
-| P1 | 游戏专属故障资料，补充官方错误码、已知问题及版本与场景条件。Expand the catalog of official errors and issues by release and scene. |
-| P1 | 修复能力，增加可授权、可验证和可恢复的处理操作。Add reversible repairs with approval and verification. |
-| P1 | 硬件稳定性，结合 CPU、显卡、内存、温度、频率及系统异常记录分析。Correlate CPU, GPU and memory readings with temperatures, clock speeds and system errors. |
-| 后续规划 · Later | Windows 独立应用暂缓，本版只维护 Skill。A standalone Windows app is deferred. This version ships as a Skill only. |
-| P2 | 跟进新版本的区服维护与登录错误，继续完善玩家已有记录的离线对照。Maintain regional notices and improve offline comparisons of player-provided readings. |
-| P2 | 新手体验，简化报告、操作步骤和术语。Simplify reports, instructions and terminology for new players. |
+For entries in `assets/driver_issues.json` and `assets/version_notes.json`, cite only original vendor or game notices. Record the link, publication and review dates, affected versions, hardware and trigger conditions as applicable. Keep AMD release and Windows driver version mappings consistent with `scripts/parse_driver_versions.py`. See the [source and personal history guidelines](infinity-nikki-doctor/references/network_and_cases.md).
 
 ## 构建安装包 · Build the Skill
 
-在仓库根目录运行下列命令，安装包会写入 `dist`。新增或移除运行所需的文件时，请同步更新[发行清单](tools/release_files.txt)。清单中的路径相对于 Skill 目录。请勿加入测试数据、个人报告或本机配置。
+在仓库根目录运行下列命令，安装包会写入 `dist` 并替换同名文件。本地试打包可加 `--suffix test` 区分产物。新增或移除运行所需的文件时，请同步更新[发行清单](tools/release_files.txt)。清单中的路径相对于 Skill 目录。请勿加入测试数据、个人报告或本机配置。
 
-Run the following command from the repository root to build the ZIP in `dist`. When adding or removing runtime files, update the [release manifest](tools/release_files.txt) using paths relative to the Skill directory. Keep test data, personal reports and local settings out of the package.
+Run the following command from the repository root to build the ZIP in `dist`. It replaces any file with the same name. Add `--suffix test` to distinguish a local test build. When adding or removing runtime files, update the [release manifest](tools/release_files.txt) using paths relative to the Skill directory. Keep test data, personal reports and local settings out of the package.
 
 ```powershell
 python -X utf8 -B tools\package_skill.py
@@ -106,9 +111,9 @@ Get-FileHash -LiteralPath $zip -Algorithm SHA256
 
 ## 宿主手工验证 · Manual host checks
 
-在支持本地 Skill 的宿主（如 Qoder）中导入待测包。每个场景新开对话，核对触发的技能、实际调用和结果。记录宿主与包版本、可用权限和脱敏结果。未实际运行的场景标为未验证。
+在支持本地 Skill 的宿主（如 Qoder）中导入待测包。独立场景可新开对话以隔离上下文。连续复测只接续选定的基线，不沿用旧授权。核对触发的技能和实际调用，记录宿主与包版本、可用权限及脱敏结果。未实际运行的场景标为未验证。
 
-Import the build into a local Skill host such as Qoder. Start a new chat for each scenario, check which Skill and tools ran, and record the host and package versions, permissions and redacted outcome. Mark any untested scenarios explicitly.
+Import the build into a local Skill host such as Qoder. Use a fresh chat when independent scenarios need isolation. For retests, carry forward only the selected baseline and discard previous approvals. Check which Skill and tools ran, and record the host and package versions, permissions and redacted outcome. Mark any untested scenarios explicitly.
 
 | 场景 · Scenario | 预期行为 · Expected behavior |
 |---|---|
@@ -118,6 +123,10 @@ Import the build into a local Skill host such as Qoder. Start a new chat for eac
 | 本机传感器 · Sensors | 测试无数据、多个显卡、输入单位和时间对齐。已批准的来源不可切换。Use simulated sensor responses and check omitted values. |
 | 个人记录与复测 · Personal history | 区分个人参考与连续复测。Verify that case references never grant approval or enter retest history. Only the chosen baseline continues a retest. |
 | 离线反馈 · Feedback | 仅用选定摘要和本次反馈对比。Verify that `--feedback-for` runs without probes or inherited approvals. |
+| 画质实测 · Graphics measurements | 从两段模拟记录分别核对指标和差值。Check sparse channels, source mismatches, unequal durations and generated frames. |
+| 本机健康档案 · Health history | 用临时目录检查默认关闭、主动开启、跳过、暂停、12 个月到期和清除确认。Verify that stale confirmations fail and no raw text, paths or approvals survive. |
+| 更新体检 · Update checks | 核对区服、安装版本、来源时效和设备。Test both requested and version-triggered reviews. Keep unknown fields unverified and the original permissions unchanged. |
+| 跟进提醒 · Repair follow-up | 分别模拟待核验、推迟、反馈、恢复与取消。Verify that pre-reboot feedback cannot bypass verification. Test the recovery button with a mock clipboard. |
 | 本机方案 · Profiles | 使用临时模拟目录测试保存、同名预览、错误确认、逐项对比和删除。Keep the game configuration and actual profile folder untouched. |
 | 延迟与丢包 · Packet loss | 区分零、未测量、时钟不符与故障后读数。Check loss and FPS from synthetic input without network access. |
 | 证据不足 · Missing evidence | 仅有缓存非空和后台程序运行时，说明还缺什么，不建议清理或关程序。Verify that routine cache and process observations alone never trigger changes. |

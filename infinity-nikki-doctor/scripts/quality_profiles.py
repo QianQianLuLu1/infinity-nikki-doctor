@@ -22,7 +22,7 @@ from scripts.diagnosis_summary import device_facts, _CPU, _GPU
 from scripts.player_context import timestamp
 from scripts.quality_advice import LABELS, LEVELS, GOALS
 from scripts.scene_guidance import SCENES
-from scripts.validate import ValidationError, is_protected_path, is_reparse_or_link, local_path
+from scripts.validate import ValidationError, is_reparse_or_link, private_folder
 
 SCHEMA = "quality_profile.v1"
 MAX_BYTES = 8192
@@ -98,23 +98,7 @@ def profile_from_report(name, report):
 
 
 def _folder(create=False):
-    base = local_path(os.environ.get("LOCALAPPDATA", ""))
-    _require(base.is_absolute() and base != base.parent and not is_protected_path(base)[0] and
-             all(part not in (".", "..") and part == part.rstrip(" .") and ":" not in part
-                 and part.casefold() not in ("paperbin", "x6game", "steamapps", "windows")
-                 for part in base.parts[1:]), _UNSAFE)
-    for parent in (*reversed(base.parents), base):
-        _require(not is_reparse_or_link(parent) and parent.is_dir(), _UNSAFE)
-    for part in ("NikkiDoctor", "QualityProfiles"):
-        base = base / part
-        try:
-            base.lstat()
-        except FileNotFoundError:
-            if not create:
-                return None
-            base.mkdir()
-        _require(not is_reparse_or_link(base) and base.is_dir(), _UNSAFE)
-    return base
+    return private_folder("QualityProfiles", create=create)
 
 
 def _read(file):

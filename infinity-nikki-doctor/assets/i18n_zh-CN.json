@@ -423,7 +423,7 @@
   "html.actions.reference": "仅供参考",
   "html.cls.classified": "已归类",
   "player.diagnosis.observed": "已确认现象",
-  "quality.agent": "画质建议已列在上方。你可以发来当前设置截图，AI 会帮你逐项核对。",
+  "quality.agent": "你可以发来当前设置截图，AI 会帮你逐项核对。",
   "history.title": "与上次诊断对比",
   "read.ok": "已完成",
   "read.error": "未完成",

@@ -7,6 +7,7 @@ from scripts.actions_approval import PLAN_SCHEMA, approval_text
 from scripts.report_html_shared import as_dict, as_list, bullets, details, dict_items, esc, numbered
 from scripts.report_html_views import _support_bundle
 from scripts.report_i18n import tr
+from scripts.report_extras import STANDALONE, TITLES, extra_html, review_links
 from scripts.report_telemetry import render_monitoring
 from scripts.report_context import render_context
 from scripts.retest_ui import report_editor
@@ -30,6 +31,8 @@ def _icon(name: str) -> str:
 
 
 def report_title(report, lang):
+    if report.get("mode") in TITLES:
+        return TITLES[report["mode"]][lang == "en"]
     if report.get("mode") == "quality_comparison":
         return "Graphics profiles" if lang == "en" else "画质方案对比"
     if report.get("mode") == "summary_comparison":
@@ -127,7 +130,7 @@ def _analysis(report: dict, lang: str) -> str:
                 + _field(tr(lang, "player.impact"), row["impact"])
                 + _field(tr(lang, "html.actions.rollback"), row["rollback"][0])
                 + _field(tr(lang, "player.next"), (report.get("follow_up") or {}).get("next_step"))
-                + "</section>")
+                + review_links(report, lang) + "</section>")
     task = data.get("status") in ("task", "quality")
     title = tr(lang, "player.task" if task else "player.conclusion")
     basis = _lines(data, "basis")
@@ -176,6 +179,7 @@ def _analysis(report: dict, lang: str) -> str:
         + _field(tr(lang, "player.factors"), factors[0] if factors else "")
         + _field(tr(lang, "player.limits"), limits[0] if limits else "")
         + details(esc(tr(lang, "player.more")), extra, "analysis-details")
+        + review_links(report, lang)
         + "</section>"
     )
 
@@ -339,6 +343,8 @@ def _share(report, lang):
 
 
 def render_player(report: dict, lang: str) -> str:
+    if report.get("mode") in STANDALONE:
+        return '<div id="player">' + extra_html(report, lang) + '</div>'
     if report.get("mode") in ("summary_comparison", "quality_comparison"):
         return '<div id="player">' + render_context(report, lang) + '</div>'
     if "incident_choices" in report["analysis"]:
@@ -362,5 +368,5 @@ def render_player(report: dict, lang: str) -> str:
         + f'<nav class="plan-jumps">{shortcuts}</nav>'
         + '<div class="plans">'
         + "".join(_group(report, owner, items, lang) for owner, items in groups.items())
-        + "</div>" + report_editor(report, lang) + render_context(report, lang) + render_monitoring(report, lang) + _share(report, lang) + "</div>"
+        + "</div>" + extra_html(report, lang) + report_editor(report, lang) + render_context(report, lang) + render_monitoring(report, lang) + _share(report, lang) + "</div>"
     )

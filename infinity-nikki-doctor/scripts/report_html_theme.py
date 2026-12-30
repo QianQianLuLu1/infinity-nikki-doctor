@@ -8,6 +8,7 @@ disclosures. All rendering and filtering here are local to this document.
 from __future__ import annotations
 
 from scripts.retest_ui import CSS as RETEST_CSS, JS as RETEST_JS
+from scripts.report_extras import CSS as EXTRA_CSS
 
 CSS = """
 :root{--bg:#f1f4f8;--fg:#162d46;--muted:#52687e;--line:#dbe3ec;--card:#fff;--soft:#f3f7fb;
@@ -483,7 +484,7 @@ th{white-space:normal}
 }
 """
 
-CSS += RETEST_CSS
+CSS += RETEST_CSS + EXTRA_CSS
 JS = RETEST_JS + r"""
 (function(){
   "use strict";
@@ -550,7 +551,7 @@ JS = RETEST_JS + r"""
 
   buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
-  scope.querySelectorAll('.copy-phrase,.copy-summary').forEach(button => {
+  scope.querySelectorAll('.copy-phrase,.copy-summary,.copy-recovery').forEach(button => {
     button.hidden = false;
     const label = button.querySelector('span');
     const original = label.textContent;

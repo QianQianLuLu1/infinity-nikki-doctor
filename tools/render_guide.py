@@ -10,6 +10,7 @@ sys.path.insert(0, str(SKILL))
 from scripts import SKILL_VERSION
 from scripts.retest_ui import CSS as RETEST_CSS, JS as RETEST_JS
 from scripts.quality_advice import GOALS
+from scripts.quality_trial import CHANGES, OPTIONS
 from scripts.error_guidance import ATTEMPTS, FREQUENCY, REGIONS
 from scripts.scene_guidance import SCENES
 from scripts.triage_questionnaire import pick_questions
@@ -48,7 +49,8 @@ def catalog():
             options = {o["value"]: [o["label"], labels[o["value"]]] for o in question["options"]}
             questions.append({"key": key, "prompt": [question["text"], text], "options": options})
         issues[branch] = {"name": [branch_label(branch), branch_label(branch, True)], "questions": questions}
-    return {"goals": GOALS, "version": SKILL_VERSION, "scenes": SCENES, "issues": issues,
+    return {"changes": {key: OPTIONS[option] for key, option in CHANGES.items()},
+            "goals": GOALS, "version": SKILL_VERSION, "scenes": SCENES, "issues": issues,
             "attempts": ATTEMPTS, "frequency": FREQUENCY, "regions": REGIONS}
 
 

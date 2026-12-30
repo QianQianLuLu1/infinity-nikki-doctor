@@ -76,6 +76,10 @@ result = session.finish_assisted(current_plan_id=pid, observed=observed)
 
 ## 结果、复测和本机恢复
 
+用 `session.progress` 查看当前阶段和是否已确认，不推算百分比。可在保持会话的宿主中查看本地复核、保存恢复记录、执行、限时对照和恢复阶段。`steps` 只列实际进入的阶段，最终状态以操作核验为准。`session.report` 返回当前可展示的脱敏快照，操作开始、结束或被拒绝后不再提供批准语。交互协助返回的 `progress` 只代表正在处理。只在 `verified` 且无系统异常时提供复测表单。没有故障基线的独立请求只记录反馈，不补造故障。
+
+有本机恢复记录且尚未恢复时，报告可复制恢复预览请求。该请求不含私有恢复编号，也不批准撤销。实际可恢复性以新预览复核为准。自行恢复的临时电源计划不再显示此入口。单项会话完成时按[健康档案](health_history.md)开关自动记录结果。玩家要求本次跳过时，构造会话传 `use_history=False`。若返回 `history_notice`，说明保存情况，切勿重试修复。
+
 - `verified` 表示操作结果已核验，`restored` 表示原设置恢复，`reboot_pending` 表示待重启核验，`blocked` 表示前提已变化或无法确认、未执行。`failed`、`cancelled` 和 `unverified` 分别表示失败、取消和未能核实。后者可能已发生部分变更，先查现状，不重复运行。重启后读取新证据，记录实际生效情况，不重放批准。
 - `session.recovery_key` 对应 `%LOCALAPPDATA%\NikkiDoctor\Recovery\<编号>.json`。此记录可能含本机路径、原值与备份标识，属于玩家私有恢复资料。只放在本机，不进入 HTML、分享草稿、诊断摘要或外发信息。仅用玩家选择的记录和原目标，不扫描历史。记录存在不代表操作已成功。
 - 撤销前新建 `RepairSession.requested(action, recovery=private_id, target=original_target)`。电源和页面文件的 `original_target` 用 `None`。重新展示原值、当前值和恢复风险，单独批准后用 `execute`。记录、文件、程序身份或当前值不符时停止并保留玩家的新选择。预定的电源到时恢复包含在原卡内。

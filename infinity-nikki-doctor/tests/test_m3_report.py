@@ -257,7 +257,7 @@ class TestHtmlExportE2E(unittest.TestCase):
         report["crash_evidence"]["timeline"][0]["summary"] = "GPUCrash alpha.demo@example.test 203.0.113.84"
         for lang in ("zh-CN", "en"):
             with patch.object(run_diagnosis, "run_diagnostic", return_value=report), redirect_stdout(io.StringIO()) as stdout:
-                self.assertEqual(run_diagnosis.main(["--format", "html", "--lang", lang]), 0)
+                self.assertEqual(run_diagnosis.main(["--no-history", "--format", "html", "--lang", lang]), 0)
             out = stdout.getvalue()
             self.assertIn(f'lang="{lang}"', out)
             self.assertNotIn("alpha.demo@example.test", out)

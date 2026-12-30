@@ -11,39 +11,39 @@
 | `clean_cleaner.py` | 按已验证清单逐文件复核，删除异常时尝试恢复 | 仅删除仍匹配的源文件及空子目录，保留缓存根目录 |
 | `clean_restore.py` | 校验清单、预览和增量恢复 | 仅在白名单内创建所需子目录、补回缺失文件，保留冲突项 |
 | `clean_report_clean.py` | 将脱敏结果渲染为 Markdown | 不读写文件 |
-| `clean_cache.py` | 解析子命令，协调检查、备份、清理与恢复 | 显式指定 `--output` 时通过 `scripts/report_writer.py` 导出脱敏 Markdown |
+| `clean_cache.py` | 解析子命令，协调检查、备份、清理与恢复 | `plan`、`apply`、`rollback` 可通过 `scripts/report_writer.py` 另存脱敏 Markdown |
 
-`--targets` 按目录编号精确选择，不能同时传入 `--groups`。兼容参数 `--groups` 选择 DirectX、NVIDIA、AMD、Intel 中的一组或多组。独立命令默认选择全部四组，范围仅限 `%LOCALAPPDATA%` 下的七个通用缓存目录。游戏私有文件、Steam 着色器缓存和反作弊目录不参与清理。扫描跳过符号链接、硬链接和重解析点。
+`plan` 和 `apply` 用 `--targets` 精确选择目录，或用 `--groups` 选择 DirectX、NVIDIA、AMD、Intel 中的一组或多组。两者互斥，都省略时默认选择全部四组。范围仅限 `%LOCALAPPDATA%` 下的七个通用缓存目录。扫描跳过符号链接、硬链接和重解析点。游戏私有文件、Steam 着色器缓存和反作弊目录不参与清理。`verify` 和 `rollback` 的范围由备份清单决定。
 
 ## 在 PowerShell 中使用
 
 在含 `SKILL.md` 的目录运行。`-B` 可避免生成 Python 字节码缓存。把命令选项放在相应子命令之后。示例路径和令牌需按本机实际情况替换，各阶段分开执行。
 
-**预览**　只查看 D3DSCache 和 NVIDIA DXCache时运行以下命令。核对实际目标、大小、进程状态和预计备份空间。仅查看时到此结束。
+**预览**　以下命令只查看 D3DSCache 和 NVIDIA DXCache。游戏或启动器运行时也能查看目录、文件数、大小、进程状态和预计备份空间。只想查看占用时到此结束。
 
 ```powershell
 python -X utf8 -B .\scripts\clean_cache.py plan --targets "DirectX:D3DSCache,NVIDIA:DXCache" --format json
 ```
 
-**清理**　确认游戏与启动器已退出，选择已存在的安全备份父目录。确认需要清理后，沿用预览的目录编号和本次 `confirm_token`。删除前会重新读取清单，核对所有副本，并确认游戏和启动器仍已退出。状态不匹配时重新预览。
+**清理**　正常退出游戏与启动器。若预览时仍在运行、进程状态未知或扫描不完整，先重新预览。核对目标和备份空间，选择已存在的安全备份父目录，沿用本次预览的目录编号和 `confirm_token`。删除前脚本会回读清单、核对所有副本并复查进程状态。
 
 ```powershell
 python -X utf8 -B .\scripts\clean_cache.py apply --targets "DirectX:D3DSCache,NVIDIA:DXCache" --backup-dir "D:\NikkiCacheBackups" --confirm-token "<CLEAN-令牌>" --format json
 ```
 
-**校验已有备份**　只核对本人保存的清单与副本，缺失或损坏时检查不可用项。此步骤无恢复权限。
+**校验已有备份**　`verify` 只接受 `--manifest` 和可选的 `--format`。它核对本人保存的清单与副本，不查询游戏进程、不导出报告，也不签发恢复令牌。若有不可用项，查看 `unavailable_count` 和 `per_target`。
 
 ```powershell
 python -X utf8 -B .\scripts\clean_cache.py verify --manifest "<备份目录>\manifest.json" --format json
 ```
 
-**恢复**　先用备份目录中的真实清单预览，核对缺失、冲突和不可用项。
+**恢复**　先用备份目录中的真实清单预览，核对缺失、冲突和不可用项。省略 `--confirm-token` 时只读预览，可在游戏运行时查看。
 
 ```powershell
 python -X utf8 -B .\scripts\clean_cache.py rollback --manifest "<备份目录>\manifest.json" --format json
 ```
 
-确认要补回缺失文件、游戏和启动器已退出后，使用本次预览的 `restore_token`。
+确认要补回缺失文件后，正常退出游戏和启动器。核对最新预览中的 `can_execute` 和 `restore_token`。若目标文件或清单发生变化，先重新预览。
 
 ```powershell
 python -X utf8 -B .\scripts\clean_cache.py rollback --manifest "<备份目录>\manifest.json" --confirm-token "<RESTORE-令牌>" --format json
@@ -53,12 +53,13 @@ python -X utf8 -B .\scripts\clean_cache.py rollback --manifest "<备份目录>\m
 
 ## 结果与故障处理
 
-- 默认在终端输出脱敏 Markdown。`--format json` 切换标准输出格式，`--output` 另存脱敏 `.md` 文件。`--force` 只允许覆盖导出的报告。`--no-redact` 仅限无导出的本机 JSON 调试。令牌、清单、本机路径和原始 stderr 不宜分享。
+- 默认在终端输出脱敏 Markdown，`--format json` 切换终端输出格式。令牌、清单、本机路径和原始 stderr 请留在本机。
+- `plan`、`apply` 和 `rollback` 的 `--output` 始终另存脱敏 Markdown（`.md`），即使终端输出 JSON 也一样。`--force` 只允许覆盖导出的报告。`--no-redact` 仅用于不导出文件的本机 JSON 调试。`verify` 不接受这三个选项。
 - 备份时 `ok` 目标逐文件核验，`not_found` 目标按空目录处理。只有完整备份通过校验并写出 `verified` 清单后才开始删除。清理后首次进入游戏可能出现着色器重新编译引起的短暂卡顿。
 
 | 退出码 | 处理方式 |
 |---|---|
-| `0` | 检查 `action`、`dry_run` 和实际计数。预览成功、无文件可清的 `noop`、清理或恢复完成均可返回 0。恢复会保留冲突项。 |
-| `2` | 核对参数、路径、进程、空间、令牌和清单。状态发生变化时重新预览。 |
+| `0` | 预览成功、备份校验通过、无文件可清的 `noop`、清理或恢复完成。核对 `action` 和实际计数。恢复会保留冲突项。 |
+| `2` | 参数、路径、进程、空间、令牌或清单预检失败，或清理前扫描不完整。核对提示，状态变化时重新预览。 |
 | `3` | 未预期异常。检查实际结果和备份，删除阶段可能已经尝试回滚。 |
-| `4` | 备份失败、删除中止、保留改动项或恢复不完整。先查看 `status` 与失败明细，再决定是否从已验证备份恢复。 |
+| `4` | `verify` 发现不可用项、备份或删除前复核失败、删除因 I/O 异常中止、保留改动项或恢复不完整。查看 `status` 与失败明细，核实源文件和备份现状。 |

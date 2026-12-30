@@ -67,7 +67,7 @@ def quality_preferences(goal, resolution=None, target_fps=None, vram_mb=None, sc
             "vram_mb": _integer(vram_mb, 128, 524288, "独立显存容量（MB）")}
 
 
-def _settings(user):
+def normalized_settings(user):
     # Do not pass through arbitrary INI text or fields from a screenshot.
     values = (user or {}).get("values") or {}
     status = (user or {}).get("status")
@@ -141,8 +141,9 @@ def _describe(data, en):
     vram = budget.get("vram_mb")
     size, fps = pref["resolution"], pref["target_fps"]
     label = GOALS[goal][int(en)]
-    levels = LEVELS[int(en)]
+    from scripts.quality_adjustments import adjustments
     target = _suggest(data)
+    ordered = adjustments(data, target, en)
     current = budget.get("current_levels") or {}
     hardware = [gpu, f"{vram/1024:g} GB " + t("显存", "VRAM") if vram else "", cpu,
                 f"{ram:g} GB " + t("内存", "RAM") if ram else ""]
@@ -184,47 +185,41 @@ def _describe(data, en):
              "balanced": t("保留服装细节，适当降低阴影和反射。", "Keep outfit detail while reducing shadows and reflections.")}[goal]
     if pref["scenario"] != "unknown":
         label = SCENES[pref["scenario"]][int(en)] + " · " + label
-    suggestion = (", " if en else "，").join(
-        f"{LABELS[k][1]} {levels[v]}" if en else f"{LABELS[k][0]}选{levels[v]}" for k, v in target.items()
-    )
-    direction = t("先在「设置 → 图像」里记下原值。", "Note the original values in Settings → Graphics. Try these starting points.")
     steps = []
-    for k, v in target.items():
-        now = current.get(k)
-        text = LABELS[k][int(en)] + "  "
-        if now == v:
-            text += t(f"保持{levels[v]}", f"Keep {levels[v]}")
-        elif now is not None:
-            text += f"{levels[now]} → {levels[v]}"
-        else:
-            text += levels[v]
-        steps.append(text)
-    steps.append(t("光线追踪先选关闭。没有这个选项时跳过。", "Start with ray tracing off. Skip options unavailable in your version."))
-    if fps:
-        steps.append(t(f"帧率上限优先选 {fps} FPS。若没有这一档，选游戏支持且不高于目标的最接近值。",
-                       f"Choose the {fps} FPS cap if available, or the closest supported cap below it."))
+    for row in ordered:
+        instruction = row["target"]
+        if row["keep"] and row["current"]:
+            instruction = t("保持", "Keep ") + row["current"]
+        elif row["current"]:
+            instruction = f"{row['current']} → {instruction}"
+        steps.append(row["label"] + "  " + instruction)
+    direction = t("先在「设置 → 图像」里记下原值，再核对第一项。", "Note your values in Settings → Graphics, then check the first option. ")
+    direction += steps[0] + t("。一次只调一项，对照下方取舍。", ". Change one option at a time. See the trade-offs below.")
     manual = [_item("quality_settings", t("设置画质和帧率", "Set graphics quality and frame rate"), focus,
                     steps, t("画面细节、功耗和帧率可能变化。", "Visual detail, power use and frame rate may change."),
                     t("在常玩的场景对比画面和帧率。若仍不流畅，先将阴影或特效中可调的一项降低一档。", "Compare detail and frame rate in a familiar scene. If needed, lower shadows or effects one step at a time."),
                     t("按记录逐项改回原值。", "Restore the values you recorded."),
                     manual_reason=t("请在游戏内调整，AI 不会改动配置文件。", "Use the game menu. AI will not edit configuration files."))]
     analysis = {"status": "quality", "cause": f"{label} · {focus}", "basis": basis, "limitations": limits,
-                "direction": direction + (" " if en else "") + suggestion + t("。", "."), "rule_ids": []}
+                "direction": direction, "rule_ids": []}
     return {"analysis": analysis, "quality_advice": {"goal": goal, "scenario": pref["scenario"],
-            "settings": target, "ray_tracing": False},
+            "settings": target, "ray_tracing": False, "adjustments": ordered},
             "repair_plan": new_plan([], manual, data["lang"], [pref, data["generated_at_utc"]], purpose="quality")}
 
 
 def quality_delivery(goal, *, resolution=None, target_fps=None, vram_mb=None, hardware=None, scenario=None,
-                     settings=None, lang="zh-CN", official_snapshot=None):
+                     settings=None, lang="zh-CN", official_snapshot=None, game_version=None):
     """Build a report from a reduced CIM dictionary or equivalent player-provided facts."""
     pref = quality_preferences(goal, resolution, target_fps, vram_mb, scenario)
+    if game_version is not None:
+        from scripts.diagnosis_summary import test_info
+        pref["game_version"] = test_info(game_version=game_version)["game_version"]
     lang = normalize_lang(lang)
     hardware = hardware or {}
     gpu = build_gpu_info({"gpus": hardware.get("gpus")})
     system = build_system_info(hardware)
     cpu = build_cpu_info(hardware)
-    user = _settings(settings)
+    user = normalized_settings(settings)
     values = user["values"]
     if not pref["resolution"] and all(k in values for k in ("ResolutionSizeX", "ResolutionSizeY")):
         pref.update(resolution=[int(values[k]) for k in ("ResolutionSizeX", "ResolutionSizeY")], resolution_source="settings")
@@ -236,9 +231,9 @@ def quality_delivery(goal, *, resolution=None, target_fps=None, vram_mb=None, ha
     data = {"schema_version": "quality.v1", "mode": "quality", "skill_version": SKILL_VERSION, "generated_at_utc": now,
             "lang": lang, "input": pref, "redaction": {"applied": True},
             "cpu": cpu, "system": {k: system[k] for k in ("total_ram_gb", "os_caption", "os_build")},
-            "gpu": {"adapters": [{k: a.get(k) for k in ("name", "vendor", "gpu_kind")} for a in gpu["adapters"]]},
+            "gpu": {"adapters": [{k: a.get(k) for k in ("name", "vendor", "gpu_kind", "driver_version")} for a in gpu["adapters"]]},
             "game_config": {"user_settings": user},
-            "official_verification": build_official_verification(official_snapshot, tier_map, generated_at=now)}
+            "official_verification": build_official_verification(official_snapshot, tier_map, generated_at=now, player_version=game_version)}
     data["quality_budget"] = build_quality_budget(data, tier_map)
     data["device_card"] = build_device_card(data, data["quality_budget"], tier_map)
     data.update(_describe(data, lang == "en"))

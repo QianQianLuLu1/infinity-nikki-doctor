@@ -72,7 +72,7 @@ class RetestFeedbackTests(unittest.TestCase):
             def run(*extra):
                 out, err = StringIO(), StringIO()
                 with redirect_stdout(out), redirect_stderr(err):
-                    code = cli.main([*args, *extra])
+                    code = cli.main(["--no-history", *args, *extra])
                 return code, out.getvalue(), err.getvalue()
             status, output, err = run("--format", "json")
             self.assertEqual(status, 0, err)

@@ -102,7 +102,7 @@ class ReleaseArchiveTests(unittest.TestCase):
             "description_zh": next(line.partition(":")[2].strip() for line in source_lines
                                    if line.startswith("  display_description:")),
             "description_en": "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
-                              "Review screenshots, compare packet loss and FPS, save scene profiles, and record retests. "
+                              "Compare graphics measurements, check updates and track retests in optional local history. "
                               "Offline by default. Review each Windows repair, website check or shader cache task before approval.",
         }
         added = {}
@@ -169,6 +169,7 @@ class ReleaseArchiveTests(unittest.TestCase):
             [str(extracted / "scripts" / "clean_cache.py"), "verify", "--help"],
             [str(extracted / "scripts" / "matrix_run.py"), "--help"],
             [str(extracted / "scripts" / "quality_profiles.py"), "--help"],
+            [str(extracted / "scripts" / "health_history.py"), "--help"],
             ["-c", OFFLINE_CHECK, str(extracted)],
         ):
             with self.subTest(entry=args[0]):
@@ -201,7 +202,8 @@ from scripts.actions_plan import build_cache_plan
 from scripts.report_decision import cache_delivery, prepare_delivery
 from scripts.diagnosis_summary import build_summary
 from scripts.quality_advice import quality_delivery
-from scripts import quality_profiles as profiles
+from scripts import quality_profiles as profiles, health_history as health
+from scripts.quality_trial import compare_quality
 from scripts.retest_ui import JS as retest_script
 from scripts.report_html_report import render_html_report
 
@@ -352,7 +354,24 @@ for lang in ("zh-CN", "en"):
         quality = quality_delivery(goal, lang=lang, resolution="1920x1080", target_fps=60)
         assert quality["skill_version"] == report["skill_version"]
         assert not quality["repair_plan"]["agent"] and quality["quality_advice"]["settings"]
+        assert len(quality["quality_advice"]["adjustments"]) == 8
         assert catalog["html.title.quality"] in render_html_report(quality)
+    diag.collect_quality_hardware = Mock(return_value={})
+    diag.inspect_quality_settings = Mock(return_value={})
+    assert health.enable()["state"] == "active"
+    calls = diag.collect_raw_cim.call_count
+    check = json.loads(invoke(diag.main, "--update-check", "--lang", lang, "--format", "json"))
+    assert check["mode"] == "update_check" and "repair_plan" not in check
+    assert diag.collect_raw_cim.call_count == calls
+    assert len(check["checkup"]["items"]) == 6
+    assert health.show()["count"] == 1
+    assert 'class="insight"' in invoke(health.main, "show", "--format", "html", "--lang", lang)
+    assert health.clear(confirmation=health.clear()["confirm_token"])["count"] == 0
+    health.pause()
+    def series(start, value):
+        return [{"source":"game", "at":f"2026-12-23T12:00:{start+i:02}Z", "readings":{"fps":value}} for i in range(11)]
+    trial_data = compare_quality(series(0, 42), series(20, 56), same_scene=True, same_conditions=True, lang=lang)
+    assert trial_data["trial"]["deltas"]["fps"] == 14 and "+14" in render_html_report(trial_data)
     for name, goal, scene in (("Weekend", "visuals", "photo"), ("跑图", "smooth", "world")):
         q = quality_delivery(goal, lang=lang, scenario=scene, target_fps=60)
         assert profiles.save_profile(name, q)["status"] == "saved"

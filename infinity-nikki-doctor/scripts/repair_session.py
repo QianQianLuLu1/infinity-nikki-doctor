@@ -82,7 +82,7 @@ class RepairSession:
     """
 
     @classmethod
-    def requested(cls, action, *, facts=None, target=None, recovery=None, lang="zh-CN"):
+    def requested(cls, action, *, facts=None, target=None, recovery=None, lang="zh-CN", use_history=True):
         """A standalone player request for verification, settings reset or recovery. No crash scan."""
         from scripts import SKILL_VERSION
         require(lang in ("zh-CN", "en") and (action in ("graphics_reset", "verify_client") or
@@ -97,13 +97,17 @@ class RepairSession:
         if recovery is None:
             require((facts or {}).get("reset_requested" if action == "graphics_reset" else "verify_requested") is True,
                     "Confirm the requested operation")
-        return cls(source, action, facts=facts, target=target, recovery=recovery)
+        return cls(source, action, facts=facts, target=target, recovery=recovery, use_history=use_history)
 
-    def __init__(self, report, action, *, facts=None, target=None, recovery=None, minutes=10):
+    def __init__(self, report, action, *, facts=None, target=None, recovery=None, minutes=10, use_history=True):
+        self._use_history = use_history is True
         self._source = deepcopy(report)
         self._action, self._facts = action, deepcopy(facts) if facts is not None else {}
         self._key = uuid4().hex
         self._preview_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._phase = "preview"
+        self._stages = []
+        self._result = None
         self._running = None
         self._done = False
         self._change = None
@@ -125,12 +129,47 @@ class RepairSession:
     def _binding(self):
         return gate._digest([self._key, self._action, self._facts, self._change, self._source["repair_plan"]["plan_id"]])
 
+    def _advance(self, phase):
+        self._phase = phase
+        self._stages.append(phase)
+
+    @property
+    def progress(self):
+        """Safe for live status updates. No handle, credentials, percentages or new approval."""
+        from scripts.diagnosis_summary import REPAIR_STATES
+        labels = {"preview": ("等待单项确认", "Awaiting individual confirmation"),
+                  "running": ("本次操作进行中", "Operation in progress"),
+                  "rechecking": ("复核当前状态", "Recheck preconditions"),
+                  "recorded": ("已保存恢复记录", "Recovery record saved"),
+                  "applying": ("执行已确认的操作", "Apply approved change"),
+                  "trial": ("限时对照", "Timed trial"),
+                  "restoring": ("核对并恢复原值", "Check and restore"),
+                  "checking": ("核对恢复记录", "Check recovery record"), **REPAIR_STATES}
+        return {"phase": self._phase, "label": labels[self._phase][self._en], "confirmed": self._running is not None,
+                "steps": [labels[phase][self._en] for phase in self._stages]}
+
     @property
     def report(self):
-        """Produce a standalone, redacted proposal. Never include the private backup handle."""
+        """Return the current public state without replaying a consumed approval."""
+        if self._result is not None:
+            return deepcopy(self._result)
+        data = self._preview()
+        if self._phase != "preview":
+            plan = data["repair_plan"]
+            plan.update(status="stopped" if self._done else "running", approval_prompt="", approval_example="")
+            plan["agent"][0].update(status="cancelled" if self._done else "running", result=self.progress["label"])
+            if self._done:
+                plan["agent"][0]["repair_state"] = "cancelled"
+                data["follow_up"] = {"summary": self.progress["label"],
+                                     "next_step": "No changes made." if self._en else "未执行，无需继续。"}
+        return data
+
+    def _preview(self):
+        """Produce a redacted proposal. Never include the private backup handle."""
         data = deepcopy(self._source)
         data["repair_plan"] = deepcopy(self._plan)
         data["mode"] = "windows_repair"
+        data["repair_progress"] = self.progress
         data.pop("write_policy", None)
         data.pop("scope_notice", None)
         data["generated_at_utc"] = self._preview_at
@@ -141,7 +180,8 @@ class RepairSession:
             data["test_info"] = test_info(scenario=prior["scenario"], game_version=prior["game_version"])
         item = self._plan["agent"][0]
         data["analysis"]["direction"] = item["title"] + " · " + item["target_summary"]
-        for key in ("actions", "restart_gate", "support_bundle", "follow_up", "comparison", "repair_outcome"):
+        for key in ("actions", "restart_gate", "support_bundle", "follow_up", "comparison", "repair_outcome",
+                    "reminders", "checkup", "quality_advice"):
             data.pop(key, None)
         data["guide_cards"] = []
         return data
@@ -153,12 +193,14 @@ class RepairSession:
         running = gate.start_next(approved, current_plan_id=current_plan_id)
         _claim_dispatch(current_plan_id)
         self._running = running
+        self._phase = "running"
 
     def decline(self, *, current_plan_id):
         """Discard an unstarted offer. An explicit refusal must not leave a usable session."""
         require(not self._done and self._running is None and current_plan_id == self._id, "No pending preview")
         _claim_dispatch(self._id)
         self._done = True
+        self._phase = "cancelled"
 
     def execute(self, reply, *, current_plan_id):
         """Perform one local action after a single explicit approval. Never run GUI actions here."""
@@ -166,12 +208,13 @@ class RepairSession:
         self._start(reply, current_plan_id)
         from scripts import repair_local
         try:
-            state = repair_local.commit(self._change, self._key)
+            state = repair_local.commit(self._change, self._key, self._advance)
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, ValidationError, KeyboardInterrupt):
             # A write might already have occurred. Never retry or claim success after a lost result.
             state = "unverified"
-        if self._action in REVERSIBLE and not self._change["undo"] and state != "blocked":
+        if self._action in REVERSIBLE and not self._change["undo"] and state not in ("blocked", "restored"):
             try:
+                self._advance("checking")
                 repair_local._load(self._key, self._action, self._change["target"])
                 self.recovery_key = self._key
             except (OSError, ValueError, TypeError, RuntimeError, ValidationError):
@@ -184,7 +227,7 @@ class RepairSession:
         require(self._action in gate.ASSISTED_REPAIRS, "Use the local adapter")
         self._start(reply, current_plan_id)
         row = self._running["agent"][0]
-        return {"action": self._action, "target": row["target_summary"], "plan_id": self._id}
+        return {"action": self._action, "target": row["target_summary"], "plan_id": self._id, "progress": self.progress}
 
     def check_installer(self, file, *, current_plan_id):
         """After approval, check a single package. The host still verifies the source, model and version."""
@@ -225,6 +268,7 @@ class RepairSession:
 
     def _finish(self, state):
         self._done = True
+        self._phase = state
         summary, next_step = {
             "verified": (("操作已核验，游戏效果待复测。", "Operation verified. Game outcome pending."),
                          ("保持其他条件不变，在同一场景复测。", "Retest the same scene with other conditions unchanged.")),
@@ -244,13 +288,19 @@ class RepairSession:
             text = ("Backup verified. Check regeneration on next launch." if self._en else
                     "原配置已备份并核验，下次启动后检查是否重新生成。")
         finished = gate.record_repair_result(self._running, current_plan_id=self._id, state=state, result=text)
-        result = result_delivery(self.report, finished, follow_up={"summary": text, "next_step": direction})
+        result = result_delivery(self._preview(), finished, follow_up={"summary": text, "next_step": direction})
         result["generated_at_utc"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         if self._source.get("prior_rounds"):
             result["prior_rounds"] = deepcopy(self._source["prior_rounds"])
         result["analysis"]["direction"] = direction
         result["repair_outcome"] = {"action": self._action, "state": state, "retest": "not_tested",
-                                    "recovery_available": self.recovery_key is not None}
+                                    "recovery_available": self.recovery_key is not None and state != "restored"}
+        if self._use_history:
+            from scripts.health_history import save_completed
+            notice = save_completed(result)
+            if notice:
+                result["history_notice"] = notice
+        self._result = deepcopy(result)
         return result
 
 

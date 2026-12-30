@@ -30,3 +30,13 @@ class OfflineGuideTests(unittest.TestCase):
         self.assertIn("<noscript>", page)
         self.assertNotRegex(page, r'(?i)\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|sendBeacon)\b|(?:href|src)=["\x27]https?')
         self.assertNotIn("执行 A1", page)
+
+    def test_history_update_trial_and_follow_up_are_chat_requests_with_offline_fallbacks(self):
+        guide = (Path(__file__).resolve().parents[1] / "assets" / "guide.html").read_text("utf-8")
+        fallback = guide.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
+        for label in ("健康档案", "更新体检", "显存", "恢复预览", "Health history", "Update check", "VRAM", "Recovery"):
+            self.assertIn(label, fallback)
+        self.assertNotIn("CLEAR-", guide)
+        self.assertNotIn("Run A1", guide)
+        self.assertNotIn("showOpenFilePicker", guide)
+        self.assertNotIn('type="file"', guide)

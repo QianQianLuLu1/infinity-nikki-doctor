@@ -34,6 +34,7 @@ from scripts.report_html_shared import (
     as_dict, as_list, bullets, details, dict_items, dimension_counts, dimension_label, display_value, esc, filter_dimensions, section,
 )
 from scripts.report_html_theme import CSS, JS
+from scripts.report_extras import STANDALONE, extra_html
 from scripts.report_telemetry import render_monitoring
 from scripts.report_context import render_context, render_versions
 from scripts.report_html_views import (
@@ -125,7 +126,7 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
         code = normalize_lang(lang or rep.get("lang"))
     except ValueError:
         code = DEFAULT_LANG
-    if rep.get("mode") not in ("summary_comparison", "quality_comparison"):
+    if rep.get("mode") not in STANDALONE | {"summary_comparison", "quality_comparison"}:
         rep = ensure_decision(rep, code)
     if code == "en" and rep.get("official_verification"):
         rep["official_verification"] = _english_verification(as_dict(rep["official_verification"]))
@@ -174,6 +175,8 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
 
 
 def _professional(rep: dict, lang: str) -> str:
+    if rep.get("mode") in STANDALONE:
+        return extra_html(rep, lang, technical=True)
     if rep.get("mode") in ("summary_comparison", "quality_comparison"):
         return render_versions(rep["comparison"]["versions"], lang, professional=True)
     plan = rep["repair_plan"]
@@ -186,14 +189,14 @@ def _professional(rep: dict, lang: str) -> str:
         overview = [analysis.get("cause"), row["why"], *(analysis.get("basis") or []), *(analysis.get("limitations") or [])]
         return (section("overview", row["title"], bullets(overview + row["steps"] + [row.get("result")]), "finding")
                 + section("scope", tr(lang, "html.actions.verify"), bullets(row["verify"] + row["rollback"]), "plan-group")
-                + render_monitoring(rep, lang, professional=True))
+                + extra_html(rep, lang, technical=True) + render_monitoring(rep, lang, professional=True))
     if plan.get("purpose") == "quality":
         analysis = rep["analysis"]
         item = plan["manual"][0]
         content = f'<p class="cause">{esc(analysis["cause"])}</p>' + bullets(analysis["basis"])
         content += f'<h3>{esc(item["title"])}</h3>' + bullets(item["steps"])
         content += bullets(item["verify"] + item["rollback"] + analysis["limitations"])
-        return (section("overview", report_title(rep, lang), content, "finding") + render_device_block(rep, lang)
+        return (section("overview", report_title(rep, lang), content, "finding") + extra_html(rep, lang, technical=True) + render_device_block(rep, lang)
                 + section("official-verification", tr(lang, "ov.title"), render_official_verification(rep, lang)))
     if plan.get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         item = plan["agent"][0]
@@ -206,7 +209,7 @@ def _professional(rep: dict, lang: str) -> str:
             content += f'<h3>{esc(tr(lang, "player.directories"))}</h3>' + bullets(paths)
         return section("overview", item["title"], content, "finding") + section(
             "scope", tr(lang, "player.impact"), bullets([item.get("impact")] + as_list(item.get("rollback"))), "plan-group")
-    monitored = render_context(rep, lang) + render_monitoring(rep, lang, professional=True)
+    monitored = extra_html(rep, lang, technical=True) + render_context(rep, lang) + render_monitoring(rep, lang, professional=True)
     if any(rep["analysis"].get("scope", {}).get(k) for k in ("performance", "network")) or rep.get("mode") == "feedback":
         analysis = rep["analysis"]
         content = (section("overview", report_title(rep, lang), f'<p class="cause">{esc(analysis["cause"])}</p>'

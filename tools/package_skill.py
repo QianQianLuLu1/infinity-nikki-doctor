@@ -87,7 +87,7 @@ def marketplace_skill_md(path: Path, version: str) -> bytes:
         "description_zh": metadata["display_description"],
         "description_en": (
             "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
-            "Review screenshots, compare packet loss and FPS, save scene profiles, and record retests. "
+            "Compare graphics measurements, check updates and track retests in optional local history. "
             "Offline by default. Review each Windows repair, website check or shader cache task before approval."
         ),
     }

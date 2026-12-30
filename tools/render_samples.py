@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -17,7 +18,9 @@ FIXTURES = SKILL / "tests"
 OUTPUT = ROOT / "evidence" / "quality-review"
 sys.path.insert(0, str(SKILL))
 
-from scripts import run_diagnosis as diag
+from scripts import run_diagnosis as diag, health_history as history
+from scripts.quality_trial import compare_quality
+from scripts.update_check import review_delivery, update_delivery
 from scripts.actions_approval import approve_plan, record_cache_result, record_result, start_next
 from scripts.report_decision import cache_delivery, network_delivery, prepare_delivery, result_delivery, retest_from_summary
 from scripts.quality_advice import quality_delivery
@@ -163,11 +166,11 @@ def repair_examples():
                  guard={"minutes": 10}, target=None, undo=False)
     with patch.object(repair_local, "inspect", return_value=power), patch.object(repair_local, "commit", return_value="restored"), \
             patch.object(repair_local, "_load", return_value=power):
-        session = RepairSession(data, "power_plan", facts={"on_ac": True})
+        session = RepairSession(data, "power_plan", facts={"on_ac": True}, use_history=False)
         yield "repair-restored", session.execute("执行 A1", current_plan_id=session.report["repair_plan"]["plan_id"])
     data = diagnose("empty", "en")
     data["runtime_libs"] = {"vc_runtime": {"x64": {"status": "not_installed", "installed": False}}}
-    session = RepairSession(data, "vc_setup", facts={"arch":"x64", "module_matched":True})
+    session = RepairSession(data, "vc_setup", facts={"arch":"x64", "module_matched":True}, use_history=False)
     pid = session.report["repair_plan"]["plan_id"]
     session.begin_assisted("Run A1", current_plan_id=pid)
     yield "repair-restart-en", session.finish_assisted(current_plan_id=pid, observed={
@@ -342,6 +345,55 @@ def reader_examples():
     yield "versions", compare_saved(*records)
 
 
+def history_examples():
+    """Exercise the real store inside an empty temporary user directory with simulated inputs."""
+    from scripts import repair_local
+    hardware = {"gpus": [{"Name": "NVIDIA GeForce RTX 3060", "DriverVersion": "32.0.15.7602"}],
+                "cpu": [{"Name": "Ryzen 5 5600", "NumberOfCores": 6}],
+                "computer_system": [{"TotalPhysicalMemory": 16 * 1024**3}],
+                "os": [{"Caption": "Microsoft Windows 11", "BuildNumber": "26100"}]}
+    snapshot = json.loads((FIXTURES / "official_snapshot_verified.json").read_text("utf-8"))
+    def advice(version, shadow):
+        return quality_delivery("balanced", hardware=hardware, scenario="world", game_version=version,
+                                target_fps=60, vram_mb=12288, resolution="2560x1440", official_snapshot=snapshot,
+                                settings={"values": {"sg.ShadowQuality": shadow, "sg.ReflectionQuality": 2,
+                                                     "FrameRateLimit": 60, "sg.TextureQuality": 2}})
+    def series(minute, fps, mb):
+        return [{"source": "game", "at": f"2026-12-28T07:{minute}:{i:02}Z",
+                 "readings": {"fps": fps + (i % 3) - 1, "vram_mb": mb + (i % 3) * 15,
+                              "gpu_pct": 94 if fps < 60 else 82, "gpu_c": 72 if fps < 60 else 68}} for i in range(30)]
+    with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, LOCALAPPDATA=temp):
+        history.enable()
+        incident = diagnose("P1")
+        history.record(dict(incident, generated_at_utc="2026-12-25T13:00:00Z"))
+        history.record(dict(advice("2.9", 3), generated_at_utc="2026-12-27T06:30:00Z"))
+        trial = compare_quality(series(15, 46, 7940), series(20, 60, 7260), change="shadow", scenario="world",
+                                game_version="2.9", target_fps=60, same_scene=True, same_conditions=True)
+        trial["generated_at_utc"] = "2026-12-28T07:25:00Z"
+        history.record(trial)
+        yield "quality-trial", trial
+        yield "quality-trial-en", compare_quality(series(15, 46, 7940)[0], series(20, 60, 7260)[0],
+            change="shadow", scenario="world", target_fps=60, lang="en")
+        change = dict(action="graphics_reset", before={}, after=None, guard={}, target="GameUserSettings.ini", undo=False)
+        with patch.object(repair_local, "inspect", return_value=change), patch.object(repair_local, "commit", return_value="verified"), \
+                patch.object(repair_local, "_load", return_value=change):
+            session = RepairSession.requested("graphics_reset", facts={"reset_requested": True})
+            result = session.execute("执行 A1", current_plan_id=session.report["repair_plan"]["plan_id"])
+            yield "repair-recovery", result
+        current = advice("3.0", 1)
+        entries = history.active_entries()
+        yield "next-visit", review_delivery(current, entries)
+        check = update_delivery(current, region="cn", entries=[r for r in entries if r["kind"] != "repair"])
+        yield "update-check", check
+        yield "update-check-en", update_delivery(quality_delivery("balanced", lang="en",
+            settings={"status":"private_encoded"}), region="global")
+        history.record(check)
+        yield "health-history", history.show()
+        yield "health-history-en", history.show(days=30, lang="en")
+
+
+@patch("scripts.quality_trial.datetime", SampleClock)
+@patch("scripts.health_history.datetime", SampleClock)
 @patch.object(diag, "datetime", SampleClock)
 @patch("scripts.quality_advice.datetime", SampleClock)
 @patch("scripts.quality_profiles.datetime", SampleClock)
@@ -350,13 +402,13 @@ def reader_examples():
 @patch("scripts.report_html_report._dt", SimpleNamespace(datetime=SampleClock, timezone=timezone))
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for name, report in (*examples(), *reader_examples()):
+    for name, report in (*examples(), *reader_examples(), *history_examples()):
         report["sample_note"] = ("Simulated example · No real changes made" if report["lang"] == "en"
                                  else "演示样例 · 模拟数据，未对真实设备执行操作")
         html = render_html_report(report)
         (OUTPUT / f"{name}.html").write_text(html, encoding="utf-8", newline="\n")
         if "repair_plan" not in report:
-            print(name, report["comparison"]["versions"]["summary"])
+            print(name, report["comparison"]["versions"]["summary"] if "comparison" in report else report["mode"])
             continue
         plan = report["repair_plan"]
         print(name, report["analysis"]["cause"], [(i["code"], i["id"], i["status"]) for i in plan["agent"] + plan["manual"]])

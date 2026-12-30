@@ -20,7 +20,7 @@ def run_cli(*args, fmt="json", **overrides):
         **overrides}
     with patch.multiple(cli, **{k: Mock(return_value=v) for k, v in fixtures.items()}):
         with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()) as error:
-            status = cli.main(["--format", fmt, *args])
+            status = cli.main(["--no-history", "--format", fmt, *args])
             if status == 3:
                 raise AssertionError(error.getvalue())
             return status, output.getvalue()

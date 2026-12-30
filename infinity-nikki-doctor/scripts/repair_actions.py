@@ -107,7 +107,8 @@ def check_context(report, action, facts, *, restore=False):
                  (report.get("schema_version") == "repair_request.v1" and
                   (restore or action in ("verify_client", "graphics_reset"))))
             and (report.get("repair_plan") or {}).get("purpose") in (("diagnosis", "windows_repair") if restore else ("diagnosis",))
-            and report.get("mode") != "feedback", "Use a fresh redacted diagnosis")
+            and report.get("mode") not in ("feedback", "health_history", "quality_trial", "update_check",
+                                           "summary_comparison", "quality_comparison"), "Use a fresh redacted diagnosis")
     plan = report["repair_plan"]
     require(plan.get("schema_version") == PLAN_SCHEMA and (restore or plan.get("status") in ("pending", "unavailable")),
             "Review the current diagnosis before preparing a repair")

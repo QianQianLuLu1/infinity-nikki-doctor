@@ -510,6 +510,41 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 .rt-form .rt-warning{color:#982f35;margin:9px 0 0}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
+
+.review-links{display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:10px}
+.review-links a{padding:5px 10px;background:#fffc;border-radius:10px;border:1px solid var(--seam);
+ color:#7a314d;font-size:13px;font-weight:600;text-decoration:none}
+.review-links a:hover,.review-links a:focus{border-color:var(--rose);text-decoration:underline}
+.insight:target{outline:2px solid #b46c86;outline-offset:2px;scroll-margin:14px}
+.copy-recovery{font:inherit;font-size:14px;color:white;background:#17665b;border:0;padding:10px 16px;
+ border-radius:12px;min-height:44px;cursor:pointer}.copy-recovery:hover{background:#0d554b}
+@media print{.copy-recovery,.review-links{display:none}.insight:target{outline:none}}
+.insight{background:white;border:1px solid var(--seam,var(--line));border-radius:18px;
+ padding:clamp(15px,2.6vw,30px);margin:16px auto;color:var(--ink,var(--fg));overflow-wrap:anywhere}
+.insight h2{font-size:21px;color:var(--rose,var(--fg));margin:0 0 12px}
+.insight h3{margin:22px 0 10px;font-size:16px}
+.insight table{width:100%;min-width:0;border-collapse:collapse;line-height:1.6;font-size:14px}
+.insight th,.insight td{white-space:normal;text-align:left;vertical-align:top;padding:10px 12px;
+ border:0;border-bottom:1px solid var(--seam,var(--line));color:inherit;background:transparent}
+.insight th,.insight .readouts{background:var(--soft-rose,var(--soft));color:var(--rose,var(--fg))}
+.insight .readouts{border-radius:14px;display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;padding:15px 18px}
+.insight .readouts div{flex:1 1 128px}.insight dt{font-size:13px}.insight dd{margin:2px 0 0;font-size:21px;font-weight:700}
+.review-state{display:inline-block;width:fit-content;padding:2px 10px;border-radius:8px;font-weight:600;
+ font-size:13px;background:#edf1f5;color:#44586c}
+.review-state.ok{background:#e0f4eb;color:#14634b}
+.review-state.attention{background:#fff0cc;color:#805313}
+.review-state.issue{background:#ffe4e7;color:#a01f38}
+.insight .aside-note{font-size:14px;color:var(--muted);margin-top:14px}
+@media screen and (max-width:760px){
+ .insight table,.insight tbody,.insight tr{display:block}
+ .insight thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .insight td{display:grid;grid-template-columns:minmax(72px,34%) 1fr;gap:10px;border:0;padding:5px 0}
+ .insight td:before{content:attr(data-label);color:var(--muted);font-size:13px}
+ .insight tr{padding:8px 0;border-bottom:1px solid var(--seam,var(--line))}
+ .insight tr td:first-child{font-weight:700;color:var(--rose,var(--fg))}
+}
+@media print{.insight{padding:8px;break-inside:auto}.insight tr{break-inside:avoid}
+ .insight td,.insight th{font-size:9pt;padding:4px}.insight h3{break-after:avoid}}
 </style>
 </head>
 <body>
@@ -596,8 +631,8 @@ const NikkiRetest = (() => {
     const warning=el("p",null,"rt-warning");
     warning.setAttribute("role","status");
     root.replaceChildren(box);
-    box.append(el("p",t("只记录实际做过的改动。开始时间使用本地时区，只有你明确要求时才另存摘要。",
-      "Record actual changes only. Use local time. Saving a summary requires a separate request.")));
+    box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
+      "Use actual changes and local time. Exports require a separate request. If history is on, you can ask to skip it this time.")));
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
@@ -761,7 +796,7 @@ const NikkiRetest = (() => {
 
   buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
-  scope.querySelectorAll('.copy-phrase,.copy-summary').forEach(button => {
+  scope.querySelectorAll('.copy-phrase,.copy-summary,.copy-recovery').forEach(button => {
     button.hidden = false;
     const label = button.querySelector('span');
     const original = label.textContent;

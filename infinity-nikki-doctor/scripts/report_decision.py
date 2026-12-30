@@ -194,9 +194,10 @@ def _note(value: str) -> str:
 
 
 def _check_input(report: dict) -> None:
-    if (report.get("mode") in ("summary_comparison", "quality_comparison") or
-            report.get("schema_version") in ("summary_comparison.v1", "quality_comparison.v1")):
-        raise ValueError("摘要或画质方案对比仅供查看，不能作为新诊断或操作依据")
+    if (report.get("mode") in ("summary_comparison", "quality_comparison", "health_history", "quality_trial", "update_check")
+            or report.get("schema_version") in ("summary_comparison.v1", "quality_comparison.v1", "health_view.v1",
+                                                 "health_history.v1", "quality_trial.v1", "update_check.v1")):
+        raise ValueError("档案、体检和对比结果仅供查看，不能作为新诊断或操作依据")
     if (report.get("redaction") or {}).get("applied") is not True:
         raise ValueError("只允许使用已脱敏的诊断结果")
 
@@ -348,6 +349,8 @@ def retest_from_summary(previous, *, test, lang="zh-CN", observations=None, moni
     start = timestamp(info["test_at"])
     if old["system_stop"]:
         raise ValidationError("上次有系统异常，请暂停复测并优先检查系统稳定性")
+    if old["repair"] and old["repair"]["state"] not in ("verified", "restored"):
+        raise ValidationError("所选操作未完成核验，请先核对实际状态，或选择一份已确认的诊断摘要")
     if not start or not timestamp(old["diagnosed_at"]) < start <= now or info["outcome"] == "not_tested":
         raise ValidationError("请核实上次诊断后实际复测的开始时间和结果")
     if info["minutes"] and now - start < timedelta(minutes=info["minutes"]):

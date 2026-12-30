@@ -109,6 +109,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--choose-incident", action="store_true", help="时间不明时列出近期游戏故障候选，等待玩家选择")
     parser.add_argument("--case-summary", action="append", metavar="FILE",
                         help="只读参考玩家点选的脱敏摘要，可重复指定至多 8 份，与连续复测分开")
+    parser.add_argument("--no-history", action="store_true", help="本次不读取或写入已开启的本机健康档案")
     parser.add_argument("--summary-out", help="仅本次另存脱敏摘要，指定新的 .json 文件，不覆盖")
     parser.add_argument("--compare-with", help="只对比你指定的一份脱敏 JSON 摘要")
     parser.add_argument("--feedback-for", metavar="FILE",
@@ -117,7 +118,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="仅对比指定的两份脱敏摘要，按先后顺序传入，不读取设备或游戏日志")
     parser.add_argument("--scenario", default=None, help="场景，如 home、map、event、dungeon、teleport、photo、wardrobe")
     parser.add_argument("--stability", help="仅填写确认的稳定性线索，逗号分隔，例如 xmp,undervolt 或 power_loss")
-    parser.add_argument("--region", choices=("cn", "global"), help="网络排查区服。只核对已有记录，不启动联网检查")
+    parser.add_argument("--region", choices=("cn", "global"), help="网络排查或更新体检的区服。只核对已有记录，不启动联网检查")
     parser.add_argument("--monitor-source", choices=("windows", "lhm", "ohm"),
                         help="随 --monitor-seconds 主动选择一种来源，windows 系统计数器、lhm 或 ohm 已运行的传感器")
     parser.add_argument("--monitor-seconds", type=int, nargs="?", const=120,
@@ -126,6 +127,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--monitor-offset", help="本地监测日期时间的 UTC 偏移量，如 +08:00")
     parser.add_argument("--monitor-start", help="相对时间 0 对应的起点，日期时间需带时区")
     parser.add_argument("--monitor-gpu-index", type=int, help="若有多列同名显卡读数，选择从 1 开始的列序号")
+    parser.add_argument("--update-check", action="store_true", help="只读核对版本、硬件、驱动、画质、官方公告和可比的历史表现")
     parser.add_argument("--game-version", help="已核实的游戏版本，如 3.0.1")
     parser.add_argument("--test-at", help="复测开始时间（带时区）")
     parser.add_argument("--test-minutes", type=int, help="实际复测分钟数")
@@ -135,10 +137,14 @@ def build_parser() -> argparse.ArgumentParser:
     scene_match.add_argument("--same-scene", action="store_true", help="玩家已确认和上次测试场景相同")
     scene_match.add_argument("--different-scene", action="store_true", help="玩家已确认和上次测试场景不同")
     parser.add_argument("--changes", help="实际改动，多个用逗号隔开，如 rt_off,texture_down")
+    from scripts.quality_trial import CHANGES as QUALITY_CHANGES
+    parser.add_argument("--quality-compare", nargs=2, metavar=("BEFORE", "AFTER"), help="只读比较画质调整前后的监测文件")
+    parser.add_argument("--quality-change", choices=tuple(QUALITY_CHANGES), help="本轮实际调整的画质选项")
+    parser.add_argument("--same-conditions", action="store_true", help="已确认设备、版本、驱动及除本次改动外的设置一致")
     parser.add_argument("--quality-goal", help="画质偏好 visuals、smooth、balanced 或 stable（稳定性优先），可配合 --scenario")
     parser.add_argument("--resolution", help="画质或性能诊断的分辨率，如 2560x1440")
     parser.add_argument("--target-fps", help="画质或性能诊断的目标帧率，如 60")
-    parser.add_argument("--vram-mb", help="已确认的独立显存容量，单位 MB，仅用于画质咨询")
+    parser.add_argument("--vram-mb", help="画质咨询或更新体检使用的独立显存容量，单位 MB")
     parser.add_argument(
         "--game-path",
         default=None,
@@ -281,8 +287,42 @@ def build_advice_summary(top_reasons: list[dict], links: dict) -> dict[str, list
 def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     """Execute read-only collection, scanning, ranking and report assembly."""
     probes: list[dict[str, Any]] = []
+    if getattr(args, "update_check", False):
+        from scripts.update_check import update_delivery
+        allowed = {"update_check", "game_version", "game_path", "official_snapshot", "region", "compare_with",
+                   "vram_mb", "lang", "format", "output", "no_history"}
+        defaults = vars(build_parser().parse_args([]))
+        if any(k not in allowed and v != defaults.get(k) for k, v in vars(args).items()):
+            raise ValidationError("更新体检与故障扫描、主动监测和修复操作需分开进行。")
+        test_info(game_version=args.game_version)
+        quality_preferences("balanced", vram_mb=args.vram_mb)
+        lang = validate_lang(args.lang)
+        root = str(validate_game_path(args.game_path)) if args.game_path else None
+        snapshot = (load_official_snapshot(validate_official_snapshot_path(args.official_snapshot))
+                    if args.official_snapshot else None)
+        previous = load_summary(args.compare_with, game_root=root) if args.compare_with else None
+        data = quality_delivery("balanced", hardware=collect_quality_hardware(), game_version=args.game_version,
+                                settings=inspect_quality_settings(root, os.environ.get("LOCALAPPDATA")),
+                                official_snapshot=snapshot, lang=lang, vram_mb=args.vram_mb)
+        from scripts.health_history import active_entries
+        entries = [] if args.no_history or previous else active_entries()
+        return update_delivery(data, region=args.region, previous=previous, entries=entries)
+    if getattr(args, "quality_compare", None):
+        from scripts.quality_trial import compare_quality
+        allowed = {"quality_compare", "quality_change", "same_conditions", "scenario", "same_scene", "different_scene",
+                   "target_fps", "resolution", "game_version", "monitor_offset", "monitor_gpu_index",
+                   "format", "lang", "output", "no_history"}
+        defaults = vars(build_parser().parse_args([]))
+        if any(k not in allowed and v != defaults.get(k) for k, v in vars(args).items()):
+            raise ValidationError("画质实测对比只读取指定的两份记录，不能同时采集或进行诊断。")
+        return compare_quality(*args.quality_compare, change=args.quality_change, same_conditions=args.same_conditions,
+                               same_scene=True if args.same_scene else False if args.different_scene else None,
+                               resolution=args.resolution, scenario=args.scenario, game_version=args.game_version,
+                               target_fps=args.target_fps, lang=args.lang, offset=args.monitor_offset, gpu_index=args.monitor_gpu_index)
+    if getattr(args, "quality_change", None) or getattr(args, "same_conditions", False):
+        raise ValidationError("请配合 --quality-compare 指定调整项和对比条件。")
     if getattr(args, "compare_summaries", None):
-        allowed = {"compare_summaries", "format", "lang", "output"}
+        allowed = {"compare_summaries", "format", "lang", "output", "no_history"}
         defaults = vars(build_parser().parse_args([]))
         if any(k not in allowed and v != defaults.get(k) for k, v in vars(args).items()):
             raise ValidationError("比较两份摘要时只可额外指定 --format、--lang 和新文件 --output")
@@ -319,6 +359,8 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
         raise ValidationError("报错和已尝试项目仅用于已脱敏的故障诊断")
     if goal is not None:
         raw_test.pop("scenario")
+        if raw_test.get("game_version") is not None:
+            test_info(game_version=raw_test.pop("game_version"))
     raw_test = {k: v for k, v in raw_test.items() if v is not None}
     if getattr(args, "same_scene", False):
         raw_test["same_scene"] = True
@@ -330,7 +372,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
     if getattr(args, "feedback_for", None) is not None:
         from scripts.report_decision import retest_from_summary
         allowed = {"feedback_for", "scenario", "game_version", "test_at", "test_minutes", "test_runs",
-                   "test_result", "changes", "same_scene", "different_scene", "format", "lang", "output", "summary_out"}
+                   "test_result", "changes", "same_scene", "different_scene", "format", "lang", "output", "summary_out", "no_history"}
         defaults = vars(build_parser().parse_args([]))
         if any(k not in allowed and v != defaults.get(k) for k, v in vars(args).items()):
             raise ValidationError("仅反馈复测时只接受复测信息和另存新文件，不能同时采集、操作或导入其他资料")
@@ -463,6 +505,7 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             validate_output_target(args.output, game_root=explicit_path, steam_libraries=[], force=args.force,
                                    local_appdata=os.environ.get("LOCALAPPDATA") or "", fmt=args.format)
         data = quality_delivery(goal, **preferences, lang=lang, official_snapshot=official_snapshot_data,
+                                game_version=getattr(args, "game_version", None),
                                 hardware=collect_quality_hardware(),
                                 settings=inspect_quality_settings(explicit_path, os.environ.get("LOCALAPPDATA")))
         return data
@@ -833,7 +876,9 @@ def run_diagnostic(args: argparse.Namespace) -> dict[str, Any]:
             "summary_requested": summary_out is not None,
             "diagnostic_never_invokes_clean_cache": True,
             "m1_cleaning_requires_separate_cli_and_confirm_token": True,
-            "note": "默认不保存文件。只有指定导出位置时才分别保存报告或摘要。清理缓存还需另行确认。",
+            "note": ("默认不保存。开启健康档案后自动保存本机脱敏摘要，本次可跳过。单独导出需指定位置，清理缓存另行确认。"
+                     if lang != "en" else "Saving is off by default. Opt-in history saves redacted local summaries unless skipped. "
+                     "Exports require a destination. Cache cleanup requires separate confirmation."),
         },
         "game_discovery": discovery,
         "system": system_info,
@@ -1048,6 +1093,11 @@ def main(argv: list[str] | None = None) -> int:
             )
             output_obj = redactor.redact_data(report)
 
+        if not (args.no_history or args.no_redact or args.no_triage or args.compare_summaries or args.feedback_for
+                or args.quality_compare or args.update_check or "incident_choices" in output_obj.get("analysis", {})):
+            from scripts.health_history import active_entries
+            from scripts.update_check import review_delivery
+            output_obj = review_delivery(output_obj, active_entries())
         if args.format == "json":
             text = json.dumps(output_obj, ensure_ascii=False, indent=2)
         elif args.format == "html":
@@ -1087,6 +1137,12 @@ def main(argv: list[str] | None = None) -> int:
         if not text.endswith("\n"):
             sys.stdout.write("\n")
         sys.stdout.flush()
+        if not (args.no_history or args.no_redact or args.no_triage or args.compare_summaries
+                or "incident_choices" in output_obj.get("analysis", {})):
+            from scripts.health_history import save_completed
+            notice = save_completed(output_obj)
+            if notice:
+                print(notice, file=sys.stderr)
 
         non_ok = [p["name"] for p in report.get("probes", []) if p.get("status") not in ("ok", "not_found")]
         if non_ok:

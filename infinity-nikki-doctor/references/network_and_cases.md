@@ -18,7 +18,9 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 
 优先使用玩家提供的游戏内读数。按 [性能诊断](performance.md) 对齐截图、文字、CSV 或 JSON 中的 `game_ping_ms`、`fps` 和 `packet_loss_pct`。只提供其中一项也可说明其范围，不补齐未知项。丢包率和帧率同时变化时分别核对网络与设备，不能仅凭相关性定位服务端、运营商或设备。无需发出新请求或修改网络设置。
 
-普通诊断在本机检查已有记录。只统计故障前后各 10 分钟内的 WLAN 8003 事件及对应官网 DNS 1014 超时，每类最多检查最近 40 条。缺少可信时间时不关联，区服未知时不匹配域名。`events_available` 和 `incomplete` 提示读取限制。没有相关事件也可能发生过短时波动。有无线断开事件时，还需确认当时是否使用 Wi-Fi。
+网络分诊默认只查本机事件。`--crash-days` 控制从现在往前查询的天数，默认 7 天，允许 1–90 天。`--incident-at` 用于对齐故障时间，不会移动查询窗口。将示例时间替换为实际时间和时区。
+
+脚本对 WLAN 8003 和 DNS 1014 事件各取最近最多 40 条，只统计故障前后各 10 分钟内的无线断开及对应官网解析超时。缺少可信时间时不关联，区服未知时不匹配域名。`events_available` 和 `incomplete` 提示读取限制。没有相关事件也可能发生过短时波动。有无线断开事件时，还需确认当时是否使用 Wi-Fi。
 
 3.0 上线维护分别核对 [国服公告](https://infinitynikki.nuanpaper.com/news/1183) 与 [国际服公告](https://infinitynikki.infoldgames.com/zh-TW/news/156)，不跨区服套用。3.0 期间 [国服 12 月 16 日预告](https://infinitynikki.nuanpaper.com/news/1199) 和 [国际服 12 月 15 日预告](https://infinitynikki.infoldgames.com/en/news/673) 写法不同，换算到 UTC 都是 2026 年 12 月 16 日 02:00 至 03:00。只按玩家确认的区服和带时区的故障时间引用对应一条。[国服完成公告](https://infinitynikki.nuanpaper.com/news/1200) 只说明更新已结束，未写精确开服时间。计划维护不能直接证明当时的网络故障由停服导致。
 
@@ -46,6 +48,8 @@ python -X utf8 -B .\scripts\run_diagnosis.py --symptom disconnect --region globa
 对照驱动版本时优先采用同一编号体系。NVIDIA 例如 `32.0.15.7602` 对应 `576.02`。AMD 仅使用已核实的商用版号和 Windows 驱动对应表。Intel 核对完整版本。矛盾或不能对应时保留未知。`reviewed_on` 为资料维护日期，`published_at` 为来源页面日期。`AMD_2421` 采用页面元数据日期，不能作为该驱动的上市日期。
 
 ## 个人摘要与连续复测
+
+`--case-summary` 始终只使用本次指定的文件。不要从[本机健康档案](health_history.md)自动补选个人案例。更新体检只对照版本、硬件、驱动、画质、公告和可比的个人表现，不提高诊断置信度。
 
 ```powershell
 python -X utf8 -B .\scripts\run_diagnosis.py --symptom performance --scenario world --game-version 3.0 --case-summary "D:\Docs\case1.json" --case-summary "D:\Docs\case2.json" --format html --output "D:\Docs\cases.html"

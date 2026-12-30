@@ -253,10 +253,11 @@ def _config_commit(change, key):
     return "verified"
 
 
-def commit(change, key):
+def commit(change, key, stage):
     """Re-read target, write an exclusive recovery record, apply once and check the result."""
     action, target, undo = change["action"], change["target"], change["undo"]
     try:
+        stage("rechecking")
         fresh = inspect(action, target=target, recovery=change["recovery"], minutes=change["guard"].get("minutes", 10))
         require(fresh == change, "Original state changed. Preview again.")
         require(change["guard"].get("admin", True), "Administrator access required")
@@ -264,6 +265,8 @@ def commit(change, key):
         return "blocked"
     if action in REVERSIBLE and not undo:
         _save(key, change)
+        stage("recorded")
+    stage("restoring" if undo else "applying")
     if action == "graphics_reset":
         return _config_commit(change, key)
     if action == "power_plan" and not undo:
@@ -271,8 +274,10 @@ def commit(change, key):
         try:
             result = _invoke(action, target, commit=change)
             require(result.get("state") == "verified", "Power change could not be confirmed")
+            stage("trial")
             time.sleep(60 * change["guard"]["minutes"])
         finally:
+            stage("restoring")
             current = _invoke(action, target)["active"]
             if current == change["after"]:
                 revert = inspect(action, recovery=key)

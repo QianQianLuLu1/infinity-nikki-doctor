@@ -8,7 +8,9 @@ from scripts.scene_guidance import SCENES
 def report_editor(report, lang):
     plan = report.get("repair_plan") or {}
     scope = (report.get("analysis") or {}).get("scope") or {}
-    if (plan.get("purpose") != "diagnosis" or scope.get("system_stop") or scope.get("fatal_hardware_error")
+    ready = (plan.get("purpose") == "windows_repair" and plan.get("status") == "completed"
+             and (report.get("repair_outcome") or {}).get("state") == "verified")
+    if ((plan.get("purpose") != "diagnosis" and not ready) or scope.get("system_stop") or scope.get("fatal_hardware_error")
             or "incident_choices" in report.get("analysis", {}) or not (report.get("redaction") or {}).get("applied")):
         return ""
     en = lang == "en"
@@ -105,8 +107,8 @@ const NikkiRetest = (() => {
     const warning=el("p",null,"rt-warning");
     warning.setAttribute("role","status");
     root.replaceChildren(box);
-    box.append(el("p",t("只记录实际做过的改动。开始时间使用本地时区，只有你明确要求时才另存摘要。",
-      "Record actual changes only. Use local time. Saving a summary requires a separate request.")));
+    box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
+      "Use actual changes and local time. Exports require a separate request. If history is on, you can ask to skip it this time.")));
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");

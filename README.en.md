@@ -6,13 +6,13 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS, stutter, sign-in failures, disconnections and high latency. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
+**v0.12.0 is a local build pending publication.** This page describes the new features. The download links and checksum example below refer to the published v0.11.0 release.
+
 **[Download Nikki Doctor v0.11.0 for Windows](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0.zip)** · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.11.0) · [Build from source](CONTRIBUTING.md)
 
-You can upgrade directly from v0.9.0. Before trying a Windows repair, see how the report shows [a repair awaiting a restart](evidence/quality-review/repair-restart-en.html).
+[Changes in v0.12.0](CHANGELOG.md) · [67 sample reports](evidence/quality-review/README.md) · [Repair awaiting a restart](evidence/quality-review/repair-restart-en.html) · [Windows repair guide](infinity-nikki-doctor/references/windows_repairs.md)
 
-[Changes in v0.11.0](CHANGELOG.md) · [59 sample reports](evidence/quality-review/README.md) · [v0.9.0 user guide](https://github.com/QianQianLuLu1/infinity-nikki-doctor/blob/v0.9.0/README.en.md)
-
-**Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and choose diagnosis, graphics, cache or retest. Preview your note and copy it back to chat. It runs without Python, collects no device data and sends nothing.
+**Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and choose troubleshooting, graphics, shader cache, update check, health history or repair and retest. Preview your note and copy it back to chat. It runs without Python, collects no device data and sends nothing.
 
 ## Get started
 
@@ -45,6 +45,13 @@ The assistant reuses a working interpreter automatically. To check the runtime y
 Omit `-Player` to see JSON. Keep the interpreter path private. Use local scripts in `local` mode. In `conversation` mode or if execution is blocked, continue troubleshooting in chat and keep your security policy unchanged. In the examples below, substitute `& "full path to the interpreter"` for `python` if needed.
 
 </details>
+
+## New in v0.12.0
+
+- **Graphics.** Ask which of eight settings to adjust first and how to undo each change. Compare your own [before and after recordings](evidence/quality-review/quality-trial.html) for FPS, VRAM and other measurements. [Single readings](evidence/quality-review/quality-trial-en.html) appear side by side. Make changes in the game yourself.
+- **Health history.** Ask to enable [local history](evidence/quality-review/health-history-en.html). It is off by default. Once enabled, eligible visits save redacted summaries as plain JSON under `%LOCALAPPDATA%\NikkiDoctor\HealthHistory` for a rolling 12 months. Ask to skip this visit, pause, resume, view or preview clearing. Clearing requires a separate confirmation and preserves the current switch, exports, profiles and recovery backups.
+- **Game updates.** Say you have updated the game to request a [read-only check](evidence/quality-review/update-check-en.html) of the installed version, hardware, driver, settings, official announcements and comparable personal results. An unknown build stays unverified. Active history also triggers a check when a regular diagnosis or graphics consultation detects a confirmed version change.
+- **Repair progress.** Review the operation, verification and retest separately. A recovery request only previews an undo. Confirm it separately after reviewing current settings. With history enabled, you can defer a follow-up for seven days or dismiss it. The Skill runs no background monitor.
 
 ## What to ask
 
@@ -91,18 +98,17 @@ Windows counters measure system load. Import frame times from existing recording
 
 ## What you control
 
-The initial diagnosis is read-only. Timed sampling and cache cleanup stay off. You only need to decide what to approve if the assistant lists actions it can perform in this session.
+The initial diagnosis is read-only by default. Timed sampling and cache cleanup stay off. The approvals below apply when your assistant acts for you. If you run the scripts yourself, follow the PowerShell instructions below.
 
 - **A items** are tasks the assistant can help with. To approve specific items, send a separate message such as `Run A1` or `Run A1, A3` using the current list. `Run all AI actions` applies only to ordinary checks that allow bulk selection. Approval buttons only copy text. You can stop at any time. Previous approvals expire.
 - **Windows repairs require one individual confirmation each.** Review the target, original setting, impact, privileges, network use and recovery steps. Choose `Run A1` on the current chat card or send it in a separate message. Bulk approval cannot authorize repairs.
-- The assistant can try a temporary power plan and restore it, set a per-game GPU preference, back up and reset plain user graphics settings, or switch to system-managed paging. Keep recovery records in `%LOCALAPPDATA%\NikkiDoctor\Recovery` private. Confirmed Windows corruption can warrant separate DISM and SFC operations in an administrator session.
-- An assistant with interactive access can help verify game files, install official VC++ packages or a matching GPU driver, or quit one confirmed conflicting app normally. Some changes have no automatic undo. If access is missing the assistant can guide you through that step.
+- The assistant can try an existing power plan, set a per-game GPU preference, back up and reset plain-text graphics settings, or switch to system-managed paging. Keep the assistant running during a power plan trial. When the timer expires, it tries to restore your original plan and preserves any other plan you selected. After a power loss or forced exit, check the active plan and the private recovery records in `%LOCALAPPDATA%\NikkiDoctor\Recovery`.
+- Confirmed Windows corruption can warrant separate DISM and SFC operations in an administrator session. An assistant with interactive access can help verify game files, install official VC++ packages or a matching GPU driver, or quit one confirmed conflicting app normally. Some changes have no automatic undo. If access is missing the assistant can guide you through that step.
 - **U items** stay under your control. You handle save prompts, UAC, critical setup choices, restarts and game tests. The Skill avoids forced exits, direct changes to core assets, private configuration decoding and anti-cheat access.
-- **Website checks are optional.** First match local records to the incident time and region. A separately approved check resolves one fixed official site and attempts one public TCP 443 connection. It cannot determine in-game latency. [View a simulated result](evidence/quality-review/latency-en.html).
-- **Website checks and local sensors each require a single-item reply.** Check the site or provider in the current proposal and send `Run A1`. Bulk approval does not apply to these checks.
-- **Timed sampling is off by default.** Approve the [monitoring item](evidence/quality-review/monitor.html) separately in chat to observe system load for about 120 seconds. On the command line, specifying `--monitor-seconds` starts sampling directly.
-- **Checking cache usage ends with a preview.** You can review folders, file counts, and sizes without changing any files.
-- **Cache cleanup and restoration require two confirmations.** Close the game and launcher. The first approval allows a preview only, even if you approved all A items. Check the scope, backup location, and risks. If there are files to clear or restore, send the exact follow-up prompt, such as `Confirm cache cleanup A1` or `Confirm cache restore A1`. Cleanup verifies backups before deletion. Restoration adds only missing files. Rebuilding shaders can briefly cause stutter.
+- **Website checks are optional.** First match local records to the incident time and region. To check connectivity, review the official site for your region and approve that item separately, for example with `Run A1`. The assistant resolves the domain and, if the addresses pass validation, attempts one TCP connection on port 443. This cannot measure in-game latency. [View a simulated result](evidence/quality-review/latency-en.html).
+- **Timed sampling.** Approve the [monitoring item](evidence/quality-review/monitor.html) in chat to observe system load for about 120 seconds. To read local sensors, check which monitoring tool is running and approve that source separately.
+- **You can preview cache usage while the game or launcher is running.** The preview shows folders, file counts, sizes and estimated backup space without changing the cache.
+- **Cache cleanup and restoration require two confirmations.** The first approval allows a preview only. Close the game and launcher before making changes. If a check fails, resolve the issue and preview again. Once checks pass and there are files to clear or restore, review the scope, backup location and risks. Send the exact follow-up prompt, such as `Confirm cache cleanup A1` or `Confirm cache restore A1`. Cleanup verifies backups before deletion. Restoration adds only missing files. Rebuilding shaders can briefly cause stutter.
 
 > **Stop testing if your PC shows a blue screen, restarts unexpectedly, loses power, or reports a serious hardware error.** Save your work and contact device support.
 
@@ -112,7 +118,7 @@ Graphics consultation supports photo, wardrobe, open-world and home scenes. Choo
 
 Diagnostics default to offline. Reports always work offline. Approved website checks, client verification, downloads, signature checks and Windows component repair may use the network. DNS and website providers can see normal connection metadata. No diagnostics are uploaded. The host assistant can review official documentation online. Its privacy settings govern chat messages and tool output. Review both report views before sharing excerpts. Keep raw logs, crash dumps, and full reports private.
 
-To compare sessions, ask to save a redacted JSON summary for that run. This is optional and off by default. The summary includes selected device details, readings, timestamps, and test results. It excludes raw logs, images, paths, and approvals. Select that file explicitly next time. A short test without another crash tells you how long the game ran successfully. It can’t establish a permanent fix. For the same problem, a summary keeps the baseline and up to nine recent retests. Older v1 and v2 summaries remain readable. Counts cover only comparable single-change tests with the same symptom, exact version and scene. See the [multi-round example](evidence/quality-review/retests.html).
+With history enabled you can choose a previous diagnosis for a retest. For a separate file, ask to save a redacted JSON summary for that run. This is optional and off by default. The summary includes selected device details, readings, timestamps, and test results. It excludes raw logs, images, paths, and approvals. Select that file explicitly next time. A short test without another crash tells you how long the game ran successfully. It can’t establish a permanent fix. For the same problem, a summary keeps the baseline and up to nine recent retests. Older v1 and v2 summaries remain readable. Counts cover only comparable single-change tests with the same symptom, exact version and scene. See the [multi-round example](evidence/quality-review/retests.html).
 
 ### How Nikki Doctor weighs evidence
 
@@ -154,19 +160,20 @@ Just before you start the retest, use PowerShell to record the start time and UT
 $testAt = Get-Date -Format o
 ```
 
+Choose one command. The first (`--feedback-for`) compares your feedback with the saved summary. The test must have started after the last diagnosis and the reported duration must have elapsed. If you haven’t retested yet, you can report your progress in chat. Use the second (`--compare-with`) if you also want fresh diagnostics.
+
 This example describes one 30-minute run with the overlay off. Enter the actual duration, number of runs, changes, and outcome. Use `--test-result recurred` if the game crashed again. Keep `--same-scene` only if you tested the same scene. If you’re recording an earlier test, replace `$testAt` with its actual start time including the UTC offset.
 
 ```powershell
-# Use the first command for feedback alone. Use the second only if you want fresh diagnostics.
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --feedback-for "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at $testAt --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-feedback.html"
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom crash_in_play --compare-with "$HOME\nikki-first.json" --scenario teleport --same-scene --test-at $testAt --test-minutes 30 --test-runs 1 --test-result no_recurrence --changes overlay_off --format html --output "$HOME\nikki-retest.html"
 ```
 
-Add `--summary-out "$HOME\nikki-second.json"` only if you want to keep this round for a later comparison.
+Add `--summary-out "$HOME\nikki-second.json"` to export this round separately. Add `--no-history` to skip local history for this visit.
 
 **5. Import an existing file or start a timed sample.**
 
-Choose one command. In the first, replace the example filename with your own. The second starts sampling immediately for the selected duration (2–600 seconds). Press Ctrl+C to stop it. See [monitoring formats and limits](infinity-nikki-doctor/references/performance.md) for clock and sensor selection.
+The first command imports an existing recording. Replace the example path with your own. You can import up to three distinct CSV or JSON files by repeating `--monitor-file` for each one. The second command starts sampling directly. Use `--monitor-seconds` alone for 120 seconds or supply an integer from 2 to 600. Press Ctrl+C to stop it. See [monitoring formats and limits](infinity-nikki-doctor/references/performance.md) for clock and sensor selection.
 
 ```powershell
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom performance --scenario photo --target-fps 60 --monitor-file "$HOME\frames.csv" --format html --output "$HOME\nikki-photo.html"
@@ -175,17 +182,19 @@ python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom performance --s
 
 By default, the script writes redacted Markdown to standard output (the terminal). Use `--format json` for [structured data](infinity-nikki-doctor/references/schema.md). To save a copy with `--output`, use `.html` for HTML and `.md` for Markdown. For compatibility, JSON reports saved with `--output` also require `.md`. Use `--summary-out` with a new `.json` filename to save a separate redacted summary for retests.
 
-If you know when the incident happened, include the time and UTC offset with `--incident-at`. Run `python -B .\scripts\run_diagnosis.py --help` for more options.
+Run `python -B .\scripts\run_diagnosis.py --help` for more options.
 
 ### Check local events, review your history or verify a backup
 
-Choose the relevant command and supply the actual date, region and file paths. The backup check reads the manifest and checks file integrity without issuing a restore token. For targeted previews and cleanup, keep the same `--targets` on both commands. See the [cache guide](infinity-nikki-doctor/scripts/clean_README.md).
+Choose the relevant command and supply the actual date, region and file paths. Use `--incident-at` with the incident time and UTC offset to align records. Windows event queries cover the last seven days by default. For older incidents, set `--crash-days` to the number of days to check (1–90).
 
 ```powershell
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom disconnect --region global --incident-at "2026-12-25T20:31:00+08:00"
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom performance --scenario world --case-summary "$HOME\case.json"
 python -X utf8 -B .\scripts\clean_cache.py verify --manifest "D:\NikkiBackup\example\manifest.json"
 ```
+
+`verify` checks the backup without restoring files or issuing a restore token. To clear or restore files yourself, review the preview first and pass its token with `--confirm-token`. For targeted cleanup, use the same `--targets` for the preview and cleanup. See the [cache guide](infinity-nikki-doctor/scripts/clean_README.md).
 
 ### Compare two saved summaries or review ping and FPS
 
@@ -195,6 +204,16 @@ Specify the older summary first. A readings table can use `at,game_ping_ms,fps` 
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --compare-summaries "$HOME\nikki-before.json" "$HOME\nikki-after.json" --format html --output "$HOME\nikki-versions.html"
 python -X utf8 -B .\scripts\run_diagnosis.py --lang en --symptom high_latency --monitor-file "$HOME\ping-fps.csv" --format html --output "$HOME\nikki-ping.html"
 ```
+
+### Check an update, view history or compare two recordings
+
+```powershell
+python -X utf8 -B .\scripts\health_history.py show --days 30 --format markdown --lang en
+python -X utf8 -B .\scripts\run_diagnosis.py --update-check --region global --lang en
+python -X utf8 -B .\scripts\run_diagnosis.py --quality-compare "$HOME\before.csv" "$HOME\after.csv" --scenario world --quality-change shadow --same-scene --same-conditions --lang en
+```
+
+Use the comparison flags only if you confirmed the same scene, device, build, driver and other settings. Add `--game-version` only for a confirmed installed version.
 
 ## Contribute
 

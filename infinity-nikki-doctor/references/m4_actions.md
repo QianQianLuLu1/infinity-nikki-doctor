@@ -12,10 +12,12 @@
 
 ## 授权与逐项执行
 
+以下流程用于宿主代玩家执行操作。玩家自己运行诊断、清理命令时，按各入口的参数和预检要求操作，无需输入对话里的 A 项确认语。
+
 使用 `scripts/actions_approval.py` 的纯函数，重新出具故障清单时调用 `prepare_delivery`，单独处理缓存时调用 `cache_delivery` 生成新的轮次标识。展示后在当前会话保留原始 `report`、展示时的 `current_plan_id` 和最新返回的 `plan`。摘要校验用于发现状态或计划变化，用户身份与批准上下文只能由宿主核实。不得信任文件自报的授权状态。不要将进度写成自动加载的历史。丢失上下文后须重新展示清单。
 
 1. 在对话中列出本轮适用的 A、U 编号和操作内容，按需附 HTML。只有实际执行 A 项（包括额外检查、采样和 M1 预览）前才需要本轮授权。没有 A 项时无需请求执行。可以继续解释已有证据、回答问题和整理建议。
-2. 只接受展示后用户本人的独立回复。按 `repair_plan.v3` 核对全文。**执行 A1** 或 **执行 A1、A3** 只批准指定编号。**执行全部 A 项** 批准本轮允许批量处理的 A 项。Windows 修复、官网连接与本机传感器必须单列且仅接受当前项的精确单项确认语。英文用 `Run A1`、`Run A1, A3` 或 `Run all AI actions`。旧版只供查阅，需要操作时重新生成清单，不承接旧确认语。直接把原文传给校验函数，不能提取子串、补齐编号或替用户改写。引用、否定、含糊同意、未知编号、U 编号、重复编号和历史消息均不授权。用户取消时立即停止后续操作。
+2. 只接受展示后用户本人的独立回复。按 `repair_plan.v3` 核对全文。**执行 A1** 或 **执行 A1、A3** 只批准指定编号。仅当清单全为可批量处理的 A 项时，才可使用 **执行全部 A 项**。Windows 修复、官网连接与本机传感器须单列，标记 `individual=true` 的项目只接受当前编号的精确单项确认语。英文用 `Run A1`、`Run A1, A3` 或 `Run all AI actions`。旧版只供查阅，需要操作时重新生成清单，不承接旧确认语。直接把原文传给校验函数，不能提取子串、补齐编号或替用户改写。引用、否定、含糊同意、未知编号、U 编号、重复编号和历史消息均不授权。用户取消时立即停止后续操作。
 3. 宿主以最新返回值为准。仅在预期转换成功后处理唯一的 running 项。按报告顺序操作，不并行、不添加项目、不跨过未满足的前提。逐项说明编号、动作、真实结果、影响与下一步。失败或取消后不执行剩余项。变更范围、参数、风险或环境时重新列出方案并取得确认。
 4. 不要把用户先前批准的某项静默换成新操作。`ApprovalError` 时不发起操作。若编号不清，提示用户按有效编号重新回复。若复测尚未完成，等待用户。若清单变更，保留已经发生的结果，重新生成本轮待选项。
 
@@ -65,7 +67,7 @@ if new_html_path:
 
 ### 缓存清理和恢复的二次确认
 
-单独要求清理或恢复时，无需诊断，先根据本轮请求生成清单。`cache_delivery` 不扫描文件。只询问占用或没有安全写入权限时用 `allow_write=False`。不能读取缓存时只说明限制，不提供可执行项。未指定品牌时先提议 DirectX 通用缓存。其他分组只在范围已明确时加入。恢复使用 `restore=True`，由宿主绑定玩家指定的本机 manifest。仍先展示、获批，再预览。
+单独要求清理或恢复时，无需诊断，先根据本轮请求生成清单。`cache_delivery` 不扫描文件。只询问占用或没有安全写入权限时用 `allow_write=False`。不能读取缓存时只说明限制，不提供可执行项。宿主调用 `cache_delivery` 时，若未指定目标或分组，清理范围默认为 DirectX。独立 CLI 的 `plan`、`apply` 省略两者时会选全部四组，代办时应显式传入清单列出的范围。恢复使用 `restore=True`，由宿主绑定玩家指定的本机 manifest。仍先展示、获批，再预览。
 
 ```python
 from uuid import uuid4
@@ -74,12 +76,15 @@ from scripts.report_decision import cache_delivery
 report = cache_delivery(uuid4().hex, targets=["DirectX:D3DSCache"], allow_write=can_back_up_and_clean)
 ```
 
-1. 在 Skill 根目录运行 `python -B .\scripts\clean_cache.py plan --targets "<本项目录编号>" --format json` 预览清理，或用 `python -B .\scripts\clean_cache.py rollback --manifest "<本机清单>" --format json` 预览恢复。用本项 `targets` 中的目录编号以逗号连接。只有本轮明确选择完整分组且未指定目录编号时才用 `--groups`。恢复只用指定清单路径。预览无需确认令牌或导出文件。核对 `game_process_check`，只读预览可报告游戏运行中或状态未知。按 `references/m1_clean_safety.md` 在写入前确认游戏与启动器均已退出。
+1. 在 Skill 根目录运行 `python -B .\scripts\clean_cache.py plan --targets "<本项目录编号>" --format json` 预览清理，或用 `python -B .\scripts\clean_cache.py rollback --manifest "<本机清单>" --format json` 预览恢复。用本项 `targets` 中的目录编号以逗号连接。只有本轮明确选择完整分组且未指定目录编号时才用 `--groups`。恢复只用指定清单路径。预览无需确认令牌或导出文件。核对 `game_process_check`，只读预览可报告游戏运行中或状态未知。若要写入，先确认游戏与启动器均已退出。若状态未知、仍在运行、清理扫描不完整或恢复副本不可用，先处理阻塞原因，再重新预览。详见[缓存安全规范](m1_clean_safety.md)。
 2. 用实际 JSON 调用 `plan = gate.record_preview(plan, row["code"], preview, local_target=target, **scope)`。准备写入时，`target` 是本机核对过的备份父目录或恢复清单绝对路径，校验函数仅保留它与预览的联合摘要。展示脱敏摘要、目标、数量和风险。清理时说明体积、所需备份空间、拟用位置和重新编译影响，恢复时说明缺失、冲突和不可用项。只有 `waiting_confirmation` 时才展示返回的 `confirmation_prompt` 并等待本人答复，例如「确认清理缓存 A1」或「确认恢复缓存 A1」。只读、零项或预检失败时不再请求写入。
 3. 在 `waiting_confirmation` 状态调用 `plan = gate.confirm_preview(plan, second_reply, preview, local_target=target, **scope)`。确认语、目标编号、分组、预览和本机位置须与展示时一致。成功后检查返回的 `running` 项及其 `operation`，用相同范围和本机令牌执行对应的 `apply` 或 `rollback`。令牌不写入交付报告。预览或目标改变时重新预览并确认，不直接使用 stderr 返回的令牌重试。
 4. `plan = gate.record_cache_result(plan, row["code"], outcome, **scope)` 记录该次命令实际 JSON。删除中止会尝试自动回滚，核对 `clean_result.rollback_result` 是否仍有未恢复文件。未取得有效输出时用 record_result 报失败，说明能核实或尚不能核实的影响。禁止猜测已成功或删除失败时自行补删。
 
-只需核对现有备份时，用 `cache_delivery(uuid4().hex, verify=True)` 单独列出校验项。由宿主绑定玩家明确指定的清单，批准后只运行 `clean_cache.py verify --manifest "<本机清单>" --format json`。用 `gate.record_cache_result(plan, row["code"], outcome, **scope)` 记录检查结果，再用 `result_delivery` 交付。没有有效 JSON 时用 `record_result` 报失败。核对完整性不授权恢复。发生不可用项时停在校验结果，不用自动恢复替代。只有诊断中实际清除了文件，才提醒等待着色器重建后同场景复测，记录时长和是否复现。单独查看或校验到此结束。
+只需核对现有备份时，用 `cache_delivery(uuid4().hex, verify=True)` 单独列出校验项。由宿主绑定玩家指定的清单，批准后运行 `python -X utf8 -B .\scripts\clean_cache.py verify --manifest "<本机清单>" --format json`。校验不要求退出游戏，不生成恢复令牌，也不授权恢复。
+
+- 退出 0 表示备份通过校验，已有冲突文件仍保留。退出 4 表示存在不可用项。两种结果都用 `gate.record_cache_result(plan, row["code"], outcome, **scope)` 记录实际 JSON，再用 `result_delivery` 交付。
+- 路径或清单结构无效时退出 2。没有有效 JSON 时用 `record_result` 报失败。只查看或校验到此结束。诊断中实际清除了文件时，提醒玩家等待着色器重建后同场景复测，记录时长和是否复现。
 
 ### 结束与交付
 
@@ -104,9 +109,9 @@ if result_path:
 |---|---|---|---|
 | `command` | 参考 `argv` 参数列表（禁 shell 元字符、禁 `cmd`/`powershell` 宿主头） | 仅供审阅，不能按候选参数直接执行 | `argv`；涉及变更建议带 `dry_run` |
 | `gui` | 厂商/官方参考页面、系统 `ms-settings:` 文本 URI 或界面操作参考步骤 | 用户在界面手动操作，或执行 Agent 在用户明确同意后指导/协助 | `gui.url` 或 `gui.uri`，或 `gui.steps` + `gui.app_hint` |
-| `manual` | 需要现场偏好或物理确认的事项（目前仅游戏内画质偏好对照） | 用户在游戏内自行选择（无命令行脚本接口） | `manual_reason`（≥10 字，且不得带 `argv`） |
+| `manual` | 需要现场偏好或物理确认的事项（目前仅游戏内画质偏好对照） | 用户在游戏内自行选择（无命令行脚本接口） | `manual_reason`（去除首尾空白后至少 6 个字符），不带 `argv` |
 
-`gui.url` 只允许 `https://` 且域名在白名单内（`nvidia.cn`/`nvidia.com`/`amd.com`/`intel.cn`/`intel.com`/`download.microsoft.com`/`catalog.update.microsoft.com`/`aka.ms`/`learn.microsoft.com`/`support.microsoft.com`/`infinitynikki.nuanpaper.com`/`infoldgames.com`/`steamstatic.com`）。`gui.uri` 只允许 `ms-settings:`、`ms-windows-store:`、`steam:` 文本展示（报告内均转义显示，不生成可点击跳转）。
+`gui.url` 只允许 `https://` 且域名为白名单中的域名或其子域（`nvidia.cn`/`nvidia.com`/`amd.com`/`intel.cn`/`intel.com`/`download.microsoft.com`/`catalog.update.microsoft.com`/`aka.ms`/`learn.microsoft.com`/`support.microsoft.com`/`infinitynikki.nuanpaper.com`/`infoldgames.com`/`steamstatic.com`）。`gui.uri` 只允许 `ms-settings:`、`ms-windows-store:`、`steam:` 文本展示（报告内均转义显示，不生成可点击跳转）。
 
 ## 每个候选条目的公共字段
 
@@ -118,11 +123,11 @@ if result_path:
   - `positioning: "candidate_reference_only"`
   - `user_confirmation_required: true`（采用前必须征得用户同意）
 
-`id` 以小写字母开头，可含小写字母、数字和下划线（如 `runtime_install`、`driver_install`、`cache_clean`、`launcher_repair`、`resource_manage`、`tdr_restore_default`、`pagefile_enable`、`gpu_preference_high_performance`、`sfc_scan`、`engine_ini_backup`、`quality_tier_adjust`、`background_apps_close`）。
+`id` 长 3–49 个字符，以小写字母开头，可含小写字母、数字和下划线（如 `runtime_install`、`driver_install`、`cache_clean`、`launcher_repair`、`resource_manage`、`tdr_restore_default`、`pagefile_enable`、`gpu_preference_high_performance`、`sfc_scan`、`engine_ini_backup`、`quality_tier_adjust`、`background_apps_close`）。
 
 ## 候选清单字段（`build_action_set`）
 
-`schema_version="m4.actions.v1"`、`generated_for`（分诊分支）、`execution_owner="executing_agent_decides"`（宿主筛选建议，执行仍需本轮授权）、`positioning="candidate_reference_only"`、`skill_never_executes=true`、`auto_restart_allowed=false`、`count`、`restart_required_actions[]`、`items[]`。当本次证据未指向特定候选动作时，`items` 为 `[]`（`count=0`）并附 `note` 说明原因。
+`schema_version="m4.actions.v1"`、`generated_for`（分诊分支）、`execution_owner="executing_agent_decides"`（宿主筛选建议，执行仍需本轮授权）、`positioning="candidate_reference_only"`、`skill_never_executes=true`、`auto_restart_allowed=false`、`count`、`restart_required_actions[]`、`items[]`。没有适用候选时，`items=[]`、`count=0`。`note` 可选，例如网络、性能和严重系统异常分支可直接返回空清单。
 
 `restart_gate`（`scripts/actions_restart_gate.py`）含 `restart_required`、`action_ids`、`gate_message` 和 `pending_reboot_payload`。没有重启提示时 `pending_reboot_payload` 为 `null`，否则提供 `pending_reboot.json` 的参考内容，不自动写入。仅有候选项时 `pending=false`。若实际取得安装器退出码 `3010`，提示玩家保存工作并自行选择重启时机。`1641` 表示安装器已发起重启，需核实当前状态，避免重复重启。
 

@@ -510,13 +510,48 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 .rt-form .rt-warning{color:#982f35;margin:9px 0 0}
 .rt-form .rt-warning:empty{display:none}
 @media print{.retest-card{display:none!important}}
+
+.review-links{display:flex;gap:6px 10px;flex-wrap:wrap;margin-top:10px}
+.review-links a{padding:5px 10px;background:#fffc;border-radius:10px;border:1px solid var(--seam);
+ color:#7a314d;font-size:13px;font-weight:600;text-decoration:none}
+.review-links a:hover,.review-links a:focus{border-color:var(--rose);text-decoration:underline}
+.insight:target{outline:2px solid #b46c86;outline-offset:2px;scroll-margin:14px}
+.copy-recovery{font:inherit;font-size:14px;color:white;background:#17665b;border:0;padding:10px 16px;
+ border-radius:12px;min-height:44px;cursor:pointer}.copy-recovery:hover{background:#0d554b}
+@media print{.copy-recovery,.review-links{display:none}.insight:target{outline:none}}
+.insight{background:white;border:1px solid var(--seam,var(--line));border-radius:18px;
+ padding:clamp(15px,2.6vw,30px);margin:16px auto;color:var(--ink,var(--fg));overflow-wrap:anywhere}
+.insight h2{font-size:21px;color:var(--rose,var(--fg));margin:0 0 12px}
+.insight h3{margin:22px 0 10px;font-size:16px}
+.insight table{width:100%;min-width:0;border-collapse:collapse;line-height:1.6;font-size:14px}
+.insight th,.insight td{white-space:normal;text-align:left;vertical-align:top;padding:10px 12px;
+ border:0;border-bottom:1px solid var(--seam,var(--line));color:inherit;background:transparent}
+.insight th,.insight .readouts{background:var(--soft-rose,var(--soft));color:var(--rose,var(--fg))}
+.insight .readouts{border-radius:14px;display:flex;gap:12px;flex-wrap:wrap;margin:16px 0;padding:15px 18px}
+.insight .readouts div{flex:1 1 128px}.insight dt{font-size:13px}.insight dd{margin:2px 0 0;font-size:21px;font-weight:700}
+.review-state{display:inline-block;width:fit-content;padding:2px 10px;border-radius:8px;font-weight:600;
+ font-size:13px;background:#edf1f5;color:#44586c}
+.review-state.ok{background:#e0f4eb;color:#14634b}
+.review-state.attention{background:#fff0cc;color:#805313}
+.review-state.issue{background:#ffe4e7;color:#a01f38}
+.insight .aside-note{font-size:14px;color:var(--muted);margin-top:14px}
+@media screen and (max-width:760px){
+ .insight table,.insight tbody,.insight tr{display:block}
+ .insight thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .insight td{display:grid;grid-template-columns:minmax(72px,34%) 1fr;gap:10px;border:0;padding:5px 0}
+ .insight td:before{content:attr(data-label);color:var(--muted);font-size:13px}
+ .insight tr{padding:8px 0;border-bottom:1px solid var(--seam,var(--line))}
+ .insight tr td:first-child{font-weight:700;color:var(--rose,var(--fg))}
+}
+@media print{.insight{padding:8px;break-inside:auto}.insight tr{break-inside:avoid}
+ .insight td,.insight th{font-size:9pt;padding:4px}.insight h3{break-after:avoid}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <input class="mode-toggle" name="view" id="mode-player" type="radio" autocomplete="off" checked><input class="mode-toggle" name="view" id="mode-professional" type="radio" autocomplete="off"><header class="mode-bar"><h1><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2Q11 12 19 13Q11 14 10 23Q9 14 1 13Q9 12 10 2ZM19 1V9M15 5H23"></path></svg>Windows 修复</h1><div class="switch" role="group" aria-label="选择报告模式"><label for="mode-player"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H14"></path></svg>普通模式</label><label for="mode-professional"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20V14M9 20V8M15 20V12M21 20V4"></path></svg>专业模式</label></div></header><p class="sample-note">演示样例 · 模拟数据，未对真实设备执行操作</p>
 <main data-dim-scope>
-<div id="player"><section id="analysis" class="finding repair-preview"><h2>本次结果<span>当前用户 · 本地操作</span></h2><p class="cause">已核对原设置已恢复。</p><p class="field "><strong>本次范围</strong>节能 → 平衡 · 10 分钟</p><p class="field "><strong>可能影响</strong>只切换已有计划。功耗、温度和风扇噪声可能上升。</p><p class="field "><strong>如何恢复</strong>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</p><p class="field "><strong>下一步</strong>记录对照结果，暂不继续修改。</p></section><nav class="plan-jumps"><a href="#agent-plan"><strong>本次结果</strong><span>已恢复原设置</span></a><a href="#manual-plan"><strong>下一步</strong><span>记录对照结果，暂不继续修改。</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>AI 可以帮你做的<span>1</span></h2><p class="result-note"><strong>已恢复原设置</strong></p><article class="plan-item"><h3><span class="item-code">A1</span>临时切换电源计划</h3><div class="item-meta"><span>修复</span><span class="risk-medium">中等风险</span><strong class="state-succeeded">已恢复原设置</strong></div><p class="field result"><strong>处理结果</strong>已核对原设置已恢复。</p><p class="field "><strong>建议原因</strong>在接电状态下对比同一场景，观察供电策略是否影响帧率。</p><p class="field "><strong>可能影响</strong>只切换已有计划。功耗、温度和风扇噪声可能上升。</p><details class="step-details"><summary>查看操作步骤和注意事项</summary><div class="body"><ol><li>节能 → 平衡 · 10 分钟</li><li>只切换已有计划。功耗、温度和风扇噪声可能上升。</li></ol><h4>如何确认效果</h4><ul><li>核对当前计划，在同一场景观察帧率。</li></ul><h4>如何恢复</h4><ul><li>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</li></ul></div></details></article></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>需要你操作的<span>0</span></h2><p class="empty-plan">记录对照结果，暂不继续修改。</p></section></div><div class="source-review"><details><summary>资料时效与适用范围</summary><div class="body"><p>本次驱动版本未收录或对应关系不明，请核对厂商发布说明。</p></div></details></div><aside class="share"><h2>复制求助摘要</h2><p>先预览，再复制。只包含本轮信息，不会自动发送。</p><details class="preview-community" open><summary>玩家社群版</summary><pre>《无限暖暖》PC 端求助
+<div id="player"><section id="analysis" class="finding repair-preview"><h2>本次结果<span>当前用户 · 本地操作</span></h2><p class="cause">已核对原设置已恢复。</p><p class="field "><strong>本次范围</strong>节能 → 平衡 · 10 分钟</p><p class="field "><strong>可能影响</strong>只切换已有计划。功耗、温度和风扇噪声可能上升。</p><p class="field "><strong>如何恢复</strong>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</p><p class="field "><strong>下一步</strong>记录对照结果，暂不继续修改。</p><div class="review-links"><a href="#repair-progress">修复进度 ↓</a></div></section><nav class="plan-jumps"><a href="#agent-plan"><strong>本次结果</strong><span>已恢复原设置</span></a><a href="#manual-plan"><strong>下一步</strong><span>记录对照结果，暂不继续修改。</span></a></nav><div class="plans"><section id="agent-plan" class="plan-group agent"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19H5A3 3 0 0 1 2 16V9A3 3 0 0 1 5 6H19A3 3 0 0 1 22 9V16A3 3 0 0 1 19 19H14L9 22V19M12 6V2M10 2H14M8 11V14M16 11V14"></path></svg>AI 可以帮你做的<span>1</span></h2><p class="result-note"><strong>已恢复原设置</strong></p><article class="plan-item"><h3><span class="item-code">A1</span>临时切换电源计划</h3><div class="item-meta"><span>修复</span><span class="risk-medium">中等风险</span><strong class="state-succeeded">已恢复原设置</strong></div><p class="field result"><strong>处理结果</strong>已核对原设置已恢复。</p><p class="field "><strong>建议原因</strong>在接电状态下对比同一场景，观察供电策略是否影响帧率。</p><p class="field "><strong>可能影响</strong>只切换已有计划。功耗、温度和风扇噪声可能上升。</p><details class="step-details"><summary>查看操作步骤和注意事项</summary><div class="body"><ol><li>节能 → 平衡 · 10 分钟</li><li>只切换已有计划。功耗、温度和风扇噪声可能上升。</li></ol><h4>如何确认效果</h4><ul><li>核对当前计划，在同一场景观察帧率。</li></ul><h4>如何恢复</h4><ul><li>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</li></ul></div></details></article></section><section id="manual-plan" class="plan-group manual"><h2><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7A5 5 0 1 0 17 7A5 5 0 1 0 7 7M3 22V20C3 13 21 13 21 20V22"></path></svg>需要你操作的<span>0</span></h2><p class="empty-plan">记录对照结果，暂不继续修改。</p></section></div><section class="insight" id="repair-progress"><h2>修复进度</h2><dl class="readouts"><div><dt>单项确认</dt><dd>已确认</dd></div><div><dt>操作与核验</dt><dd>已恢复原设置</dd></div><div><dt>游戏复测</dt><dd>已暂停</dd></div></dl></section><div class="source-review"><details><summary>资料时效与适用范围</summary><div class="body"><p>本次驱动版本未收录或对应关系不明，请核对厂商发布说明。</p></div></details></div><aside class="share"><h2>复制求助摘要</h2><p>先预览，再复制。只包含本轮信息，不会自动发送。</p><details class="preview-community" open><summary>玩家社群版</summary><pre>《无限暖暖》PC 端求助
 现象  掉帧与间歇性卡顿
 场景  大世界探索
 配置  RTX4070 · 32 GB RAM
@@ -538,7 +573,7 @@ Windows 版本号  22631
 已完成检查  读取独立显卡驱动版本、系统策略只读检查、查询系统事件
 复现步骤　[请补充当时的操作]</pre><button type="button" class="copy-summary" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><span aria-live="polite">复制客服反馈摘要</span></button></details></aside></div>
 <div id="professional">
-<section class="finding" id="overview"><h2>临时切换电源计划</h2><ul><li>你遇到了掉帧或卡顿，现有信息还不能确定原因。</li><li>在接电状态下对比同一场景，观察供电策略是否影响帧率。</li><li>节能 → 平衡 · 10 分钟</li><li>只切换已有计划。功耗、温度和风扇噪声可能上升。</li><li>已核对原设置已恢复。</li></ul></section><section class="plan-group" id="scope"><h2>如何确认效果</h2><ul><li>核对当前计划，在同一场景观察帧率。</li><li>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</li></ul></section>
+<section class="finding" id="overview"><h2>临时切换电源计划</h2><ul><li>你遇到了掉帧或卡顿，现有信息还不能确定原因。</li><li>在接电状态下对比同一场景，观察供电策略是否影响帧率。</li><li>节能 → 平衡 · 10 分钟</li><li>只切换已有计划。功耗、温度和风扇噪声可能上升。</li><li>已核对原设置已恢复。</li></ul></section><section class="plan-group" id="scope"><h2>如何确认效果</h2><ul><li>核对当前计划，在同一场景观察帧率。</li><li>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</li></ul></section><section class="insight"><h2>修复进度</h2><dl class="readouts"><div><dt>单项确认</dt><dd>已确认</dd></div><div><dt>操作与核验</dt><dd>已恢复原设置</dd></div><div><dt>游戏复测</dt><dd>已暂停</dd></div></dl></section>
 
 </div>
 </main>
@@ -598,8 +633,8 @@ const NikkiRetest = (() => {
     const warning=el("p",null,"rt-warning");
     warning.setAttribute("role","status");
     root.replaceChildren(box);
-    box.append(el("p",t("只记录实际做过的改动。开始时间使用本地时区，只有你明确要求时才另存摘要。",
-      "Record actual changes only. Use local time. Saving a summary requires a separate request.")));
+    box.append(el("p",t("只填实际改动和本地时间。另存摘要需明确要求。已开启健康档案时会自动记录，可要求本次跳过。",
+      "Use actual changes and local time. Exports require a separate request. If history is on, you can ask to skip it this time.")));
     const group=el("fieldset"), options=el("div",null,"rt-options");
     const common=["rt_off","texture_down","shadow_down","overlay_off","cache_clean","verify_files"];
     const more=el("details",null,"rt-more"), extra=el("div",null,"rt-options");
@@ -763,7 +798,7 @@ const NikkiRetest = (() => {
 
   buttons.forEach(button => button.addEventListener('click', () => apply(button.dataset.dim)));
   document.getElementById('mode-professional').addEventListener('change', placeMarkers);
-  scope.querySelectorAll('.copy-phrase,.copy-summary').forEach(button => {
+  scope.querySelectorAll('.copy-phrase,.copy-summary,.copy-recovery').forEach(button => {
     button.hidden = false;
     const label = button.querySelector('span');
     const original = label.textContent;

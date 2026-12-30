@@ -298,6 +298,32 @@ def is_reparse_or_link(path: Path | str) -> bool:
     return bool(attrs & _REPARSE_POINT_FLAG)
 
 
+def private_folder(name: str, *, create=False) -> Path | None:
+    """Resolve a fixed per-user store without following a redirected parent."""
+    base = local_path(os.environ.get("LOCALAPPDATA", ""))
+    error = "本机存储目录不可用，请检查访问权限，避免使用共享目录或链接。"
+    if (name not in ("QualityProfiles", "HealthHistory") or not base.is_absolute()
+            or base == base.parent or is_protected_path(base)[0] or any(
+                part in (".", "..") or part != part.rstrip(" .") or ":" in part
+                or part.casefold() in ("paperbin", "x6game", "steamapps", "windows")
+                for part in base.parts[1:])):
+        raise ValidationError(error)
+    for parent in (*reversed(base.parents), base):
+        if is_reparse_or_link(parent) or not parent.is_dir():
+            raise ValidationError(error)
+    for part in ("NikkiDoctor", name):
+        base = base / part
+        try:
+            base.lstat()
+        except FileNotFoundError:
+            if not create:
+                return None
+            base.mkdir(exist_ok=True)
+        if is_reparse_or_link(base) or not base.is_dir():
+            raise ValidationError(error)
+    return base
+
+
 def validate_crash_days(value: int | str) -> int:
     """Validate --crash-days (integer in 1..90, booleans rejected)."""
     if isinstance(value, bool):

@@ -678,6 +678,8 @@ def _md_decision(report: dict, lang: str) -> list[str]:
     if options:
         lines.extend(["", "### " + label("可在对话中预览的修复", "Repairs you can preview in chat")])
         lines.extend("- " + CARDS[k][0][int(english)] + " · " + CARDS[k][1][int(english)] for k in options)
+    from scripts.report_extras import extra_markdown
+    lines.extend(extra_markdown(report, lang))
     lines.extend(monitor_markdown(report, lang))
     for title, note, items in knowledge_sections(report, lang):
         lines.extend(["", "### " + title, "", note, ""])
@@ -747,6 +749,9 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     except ValueError:
         code = DEFAULT_LANG
 
+    from scripts.report_extras import STANDALONE, TITLES, extra_markdown
+    if report.get("mode") in STANDALONE:
+        return "\n".join(["# " + TITLES[report["mode"]][code == "en"], *extra_markdown(report, code)]) + "\n"
     if report.get("mode") in ("summary_comparison", "quality_comparison"):
         from scripts.report_context import version_markdown
         return "\n".join(version_markdown(report["comparison"]["versions"], code)) + "\n"
@@ -775,7 +780,7 @@ def render_markdown_report(report: dict, links: dict | None = None, lang: str | 
     lines.extend(["", credit, ""])
     lines.append(f"- **生成时间（UTC）**：{_cell(report.get('generated_at_utc'))}")
     lines.append(f"- **Skill 版本 / 运行模式**：{_cell(report.get('skill_version'))} / `{_cell(report.get('mode'))}`")
-    lines.append("- **零写声明**：本诊断命令运行全程只读，未修改游戏安装目录内任何文件，未修改系统/页面文件/注册表设置，未清理任何缓存，未加载内核监控驱动，未探测或触碰反作弊。M1 缓存清理能力位于独立脚本 `scripts/clean_cache.py`，本诊断脚本绝不自动调用它。")
+    lines.append("- **只读诊断**　未修改游戏安装目录内任何文件，未修改系统/页面文件/注册表设置，未清理任何缓存，未加载内核监控驱动，未探测或触碰反作弊。M1 缓存清理能力位于独立脚本 `scripts/clean_cache.py`，本诊断脚本绝不自动调用它。已开启的健康档案单独保存本机脱敏摘要，本次可选择跳过。")
     red_info = report.get("redaction") or {}
     red_state = "已脱敏（分享前请复核）" if red_info.get("applied", True) else "未脱敏（仅限本机调试，请勿外传）"
     lines.append(f"- **隐私脱敏**：{red_state}（Windows 用户名/私人路径、SteamID、邮箱、32 位十六进制账号标识、IP、MAC、GUID、SID、设备序列实例段均已掩码处理）")

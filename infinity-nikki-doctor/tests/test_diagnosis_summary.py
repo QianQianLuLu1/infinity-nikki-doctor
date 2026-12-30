@@ -411,7 +411,7 @@ class SummaryTests(unittest.TestCase):
             "collect_log_sources": {}, "build_runtime_report": {}, "scan_shader_caches": [], "inspect_game_layout": {},
             "inspect_game_config": {}, "collect_crash_events": {}, "collect_wer_files": {},
         }.items()}
-        with tempfile.TemporaryDirectory() as tmp, patch.multiple(cli, **fixtures):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, LOCALAPPDATA=tmp), patch.multiple(cli, **fixtures):
             path = Path(tmp) / "record.json"
             with patch.object(cli, "load_summary", side_effect=AssertionError()) as read:
                 self.assertEqual(run()[0], 0)

@@ -323,7 +323,8 @@ def knowledge_for(report, summaries=()):
         return result
     runtime = scope.get("adapter_runtime_info") or {}
     target = driver_target({"gpu": report.get("gpu"), "crash_evidence": {"adapter_runtime_info": runtime}})
-    if not target or not any(branch in row["branches"] for row in drivers):
+    update = branch == "update_check"
+    if not target or not (update or any(branch in row["branches"] for row in drivers)):
         return result
     card, vendor = target
     vendor = {"nvidia": "NVIDIA", "amd": "AMD", "intel": "Intel"}[vendor]
@@ -339,8 +340,10 @@ def knowledge_for(report, summaries=()):
     if not known and not online and card.get("driver_version"):
         needs.append("driver_unlisted")
     for row in known:
-        if branch in row["branches"] and re.fullmatch(_MODELS[row["models"]], model):
+        if (update or branch in row["branches"]) and re.fullmatch(_MODELS[row["models"]], model):
             state = ("listed_fixed" if row.get("fixed_in") == version_label else
                      "caution" if row.get("kind") == "vendor_caution" else "conditional")
             result["drivers"].append(dict(row, driver_version=version_label, state=state))
+            if update:
+                result["drivers"][-1]["reviewed_on"] = driver_data["reviewed_on"]
     return result

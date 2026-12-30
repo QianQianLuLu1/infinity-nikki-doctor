@@ -33,7 +33,7 @@ FORBIDDEN_OS_ATTRS = {
 FORBIDDEN_PROC_ATTRS = {"kill", "terminate", "send_signal"}
 
 # Module-specific mutator permission table (AST enforced).
-ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py", "repair_local.py", "quality_profiles.py"}
+ALLOWED_MKDIR_MODULES = {"clean_backup.py", "clean_restore.py", "repair_local.py", "validate.py"}
 ALLOWED_UNLINK_RMDIR_MODULE = "clean_cleaner.py"
 ALLOWED_SHUTIL_CALLS_BY_MODULE = {
     "clean_backup.py": {"shutil.copyfile"},
@@ -299,9 +299,19 @@ class TestCliAndRedlines(unittest.TestCase):
                         self.assertEqual(ast.unparse(node), "dest.replace(file)")
                         self.assertTrue(any(isinstance(fn, ast.FunctionDef) and fn.name == "_mutate"
                                             and node in ast.walk(fn) for fn in tree.body))
-                    # Only backup/restore, private recovery records and named profile saves create directories.
+                    # History can only publish a prepared replacement or clean up its own temp file.
+                    if rel == "health_history.py" and attr in ("replace", "unlink") and dotted.startswith("tmp."):
+                        self.assertIn(ast.unparse(node), ("tmp.replace(file)", "tmp.unlink()"))
+                        self.assertTrue(any(isinstance(fn, ast.FunctionDef) and fn.name == "_write"
+                                            and node in ast.walk(fn) for fn in tree.body))
+                        continue
+                    # Only backup/restore, recovery and fixed private stores create directories.
                     if attr == "mkdir" and isinstance(node.func, ast.Attribute):
                         self.assertIn(rel, ALLOWED_MKDIR_MODULES, f"{rel} 禁止调用 mkdir")
+                        if rel == "validate.py":
+                            self.assertEqual(ast.unparse(node), "base.mkdir(exist_ok=True)")
+                            self.assertTrue(any(isinstance(fn, ast.FunctionDef) and fn.name == "private_folder"
+                                                and node in ast.walk(fn) for fn in tree.body))
 
                     # The profile store has two unlink sites, both inside the dedicated mutation function.
                     if rel == "quality_profiles.py" and attr == "unlink":
@@ -338,6 +348,13 @@ class TestCliAndRedlines(unittest.TestCase):
                             self.fail(f"{rel} 的 open mode 必须是常量字符串字面量（禁止变量动态构造写模式）")
 
                         is_write_mode = any(ch in mode_str for ch in "wax+")
+                        if rel == "health_history.py":
+                            allowed = {("file.open", "rb"): "_read", ("file.open", "r+b"): "_lock",
+                                       ("file.open", "x+b"): "_lock", ("tmp.open", "xb"): "_write"}
+                            self.assertIn((dotted, mode_str), allowed)
+                            self.assertTrue(any(isinstance(fn, ast.FunctionDef) and fn.name == allowed[dotted, mode_str]
+                                                and node in ast.walk(fn) for fn in tree.body))
+                            continue
                         if rel == "quality_profiles.py":
                             self.assertIn((dotted, mode_str), (("file.open", "rb"), ("dest.open", "xb")))
                             continue
