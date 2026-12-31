@@ -16,11 +16,10 @@
 
 ## 安装与第一次使用
 
-在玩游戏的 **Windows 电脑**上，用支持本地 Skill 的 AI 助手打开暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会先查找可用的 Python。确实缺少时，征得你同意后可从官方渠道装到你的用户目录并重新检测。ZIP 不附带 Python 或独立程序。缺少权限或组件时，仍能根据你的描述和自愿提供的脱敏读数在对话中排查，并说明哪些项目没有检查。
+在玩游戏的 **Windows 电脑**上，直接让支持本地 Skill 的 AI 助手安装或导入暖暖诊所。读取本机需要 Python 3.10+、Windows PowerShell 和 CIM，只用 Python 标准库。助手会先查找可用的 Python。缺少本地运行条件时，助手会说明未执行的检查，也可以在你同意后从官方渠道准备当前用户的 Python 环境并重新检测，或继续根据你的描述和自愿提供的脱敏读数在对话中排查。ZIP 不附带 Python 或独立程序。
 
-1. 大多数助手使用上方的通用包。如果平台要求顶层版本号和中英文展示信息，请下载 [v0.13.0 平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/infinity-nikki-doctor-0.13.0-marketplace.zip)。两个包的诊断功能相同，选一个即可。
-2. 如果助手支持导入 Skill ZIP，直接导入。手动安装时，把解压出的 `infinity-nikki-doctor` 文件夹整体放进助手的技能目录。打开这个文件夹就应该能看到 [SKILL.md](infinity-nikki-doctor/SKILL.md)、`scripts`、`assets` 和 `references`。
-3. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
+1. 优先使用上方的通用包。如果平台要求顶层版本号和中英文展示信息，请使用 [v0.13.0 平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/infinity-nikki-doctor-0.13.0-marketplace.zip)。两个包的诊断功能相同，选一个即可。让助手完成安装或导入，不需要手动复制 Skill 文件夹。
+2. 按助手的说明启用 Skill，新建对话。告诉它当时的场景、大概时间，以及后来发生了什么。
 
 > 用暖暖诊所帮我看看。今晚 8 点左右传送到花愿镇时，游戏突然退回桌面，没有弹窗。先帮我查原因，给我一份报告。
 

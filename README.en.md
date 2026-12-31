@@ -16,11 +16,10 @@ Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It dis
 
 ## Get started
 
-Use an assistant that supports local Skills on your gaming PC. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library. The assistant checks for a working interpreter first. If one is missing, it can help install Python from its official source for the current user with your approval, then recheck it. The ZIP contains no bundled Python or desktop app. If permissions or software are missing, the assistant can still work from your description and optional redacted readings. It will explain which checks it could not run.
+On your gaming PC, ask an assistant that supports local Skills to install or import Nikki Doctor. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library. The assistant checks for a working interpreter first. If local checks are unavailable, it explains what was skipped and can prepare a per-user Python environment from its official source with your approval, then recheck it, or continue from your description and optional redacted readings. The ZIP contains no bundled Python or desktop app.
 
-1. Use the standard ZIP above for most assistants. If your platform requires a top-level version and bilingual display information, download the [v0.13.0 marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/infinity-nikki-doctor-0.13.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one.
-2. Import the ZIP if your assistant supports it. For manual installation, extract the entire `infinity-nikki-doctor` folder into your assistant’s Skills directory. You should see [SKILL.md](infinity-nikki-doctor/SKILL.md), `scripts`, `assets`, and `references` directly inside that folder.
-3. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
+1. Use the standard ZIP above for most assistants. If your platform requires a top-level version and bilingual display information, use the [v0.13.0 marketplace ZIP](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/infinity-nikki-doctor-0.13.0-marketplace.zip). Both packages include the same diagnostic tools. You only need one. Let the assistant install or import it, so you do not need to copy the Skill folder manually.
+2. Enable the Skill in your assistant and start a new chat. Mention the approximate time, what you were doing, and what happened next.
 
 > Use Nikki Doctor to check why the game closed when I teleported to Florawish around 8 pm. There was no error message. Give me a report in English.
 
