@@ -1,6 +1,8 @@
 # Nikki Doctor · 暖暖诊所更新日志
 
-## v0.13.0 · 本地开发，尚未发布
+## [v0.13.0](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.13.0) · 正式发布
+
+[通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/infinity-nikki-doctor-0.13.0.zip) · [平台包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/infinity-nikki-doctor-0.13.0-marketplace.zip) · [SHA-256 校验清单](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.13.0/SHA256SUMS.txt)
 
 - **画质对照**　[中英文离线向导](infinity-nikki-doctor/assets/guide.html)可分别补充调整前后的读数来源、时长和有效样本数，未知可留空。手填信息只供核对，单次读数仍并列展示。
 - **月度趋势**　[本机档案](evidence/quality-review/health-history.html)按月展示闪退次数与复测结果。帧率和显存按同设备、驱动、版本、场景和测量条件分组，至少两个月可比才画中位数趋势，缺测月份留空。
