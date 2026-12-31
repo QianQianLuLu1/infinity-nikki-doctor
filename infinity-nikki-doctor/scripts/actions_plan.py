@@ -11,6 +11,7 @@ from scripts.actions_catalog import build_actions
 from scripts.clean_safety import normalize_groups, selected_targets
 from scripts.report_i18n import normalize_lang
 from scripts.player_context import software_check, stability_steps
+from scripts.repair_preparation import action_preparation
 from scripts.triage_evidence import (
     TDR_KEYS, build_evidence_flags, cache_targets, driver_target, missing_system_dlls,
     missing_vc_arches, policy_codes,
@@ -44,13 +45,14 @@ def _prepare_cache(lang, *, restore=False):
         return en if lang == "en" else zh
 
     return _item(
-        "prepare_cache", t("退出游戏并选好备份文件", "Close the game and select a backup") if restore else
-        t("退出游戏并选择备份文件夹", "Close the game and choose a backup folder"),
+        "prepare_cache", t("恢复前选好备份并退出游戏", "Select a backup and close the game before restoring") if restore else
+        t("清理前选好备份位置并退出游戏", "Choose a backup folder and close the game before cleanup"),
         t("游戏或启动器可能正在使用这些文件。", "The game or launcher may be using these files."),
-        [t("先保存进度，正常退出游戏和启动器。", "Save your progress and close both the game and launcher."),
-         t("找到上次备份生成的 manifest.json 文件。", "Locate manifest.json from the backup you want to use.") if restore else
+        [t("找到上次备份生成的 manifest.json 文件。", "Locate manifest.json from the backup you want to use.") if restore else
          t("选一个空间充足、已经存在的普通文件夹。请避开游戏、缓存和 Windows 系统目录。",
-           "Choose an existing folder with enough space outside the game, cache and Windows folders.")],
+           "Choose an existing folder with enough space outside the game, cache and Windows folders."),
+         t("如需写入，请保存进度，退出游戏和启动器后再预览清单。",
+           "For changes, save your progress and close the game and launcher before previewing the list.")],
         t("直接退出可能丢失尚未保存的进度。", "Any unsaved progress may be lost."),
         t("看到文件清单后，再决定是否继续。", "Review the file list before deciding whether to continue."),
         t("如果决定不继续，可以直接重新打开游戏。", "If you stop here, you can reopen the game."),
@@ -63,6 +65,7 @@ def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=Fals
     def t(zh, en):
         return en if lang == "en" else zh
 
+    preparation = action_preparation("cache_restore" if restore else "cache_clean", allow_write=allow_write)
     if restore:
         return _item(
             "cache_restore",
@@ -79,14 +82,15 @@ def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=Fals
             t("查看备份中有哪些可用文件。", "Review the available files."),
             t("恢复后无法自动撤销，请保留原备份。", "Keep the backup. Restoring cannot be undone automatically.") if allow_write else
             t("没有更改文件。", "No files change."),
-            kind="preview", risk="medium" if allow_write else "low", allow_write=allow_write,
+            kind="preview", risk="medium" if allow_write else "low", allow_write=allow_write, preparation=preparation,
         )
     scope = (", " if lang == "en" else "、").join(targets or groups)
     steps = [t(f"统计 {scope} 缓存的文件数量、占用空间和备份所需空间。",
                f"Count {scope} cache files and check their size and backup space requirements.")]
     if allow_write:
         steps.extend([
-            t("确认游戏和启动器已退出，选择备份文件夹。", "Close the game and launcher and choose a backup folder."),
+            t("如需清理，选好备份文件夹。若预览时游戏或启动器还在运行，退出后重新预览。",
+              "For cleanup, choose a backup folder. If the game or launcher was running during preview, close both and preview again."),
             t("查看清单并再次确认。AI 会先备份并校验文件，校验通过后再清理。",
               "Review the list and confirm again. AI backs up and verifies each file before removal.")])
     return _item(
@@ -106,6 +110,7 @@ def _cache_item(groups, lang, *, restore=False, allow_write=True, requested=Fals
         (t("如果出现新问题，可以请求从备份恢复。再次确认后只补回缺失文件。", "If problems appear, request a restore. It needs separate consent and replaces only missing files.")
          if allow_write else t("没有更改文件。", "No files change.")),
         kind="preview", risk="medium" if allow_write else "low", groups=groups, allow_write=allow_write,
+        preparation=preparation,
         **({"targets": targets} if targets else {}),
     )
 

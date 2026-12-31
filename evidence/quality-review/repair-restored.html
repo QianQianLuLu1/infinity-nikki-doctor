@@ -231,6 +231,9 @@ background:linear-gradient(105deg,#fffcfc 10%,#fff5f4 66%,#f9dce5)}
 #player .finding .field{font-size:15px}
 .field strong{flex:none;color:var(--ink);font-weight:600}
 .finding .field strong{color:var(--rose)}
+.preparation{margin:6px 0;padding:5px 10px;border-inline-start:3px solid var(--tone,var(--rose,var(--brand)));
+background:var(--wash,var(--soft-rose,var(--soft)));color:var(--tone,var(--ink,var(--fg)));
+font-size:14px;line-height:1.5;break-inside:avoid}
 html:lang(zh-CN) .finding .field strong{min-width:4em}
 .analysis-details{margin-top:10px;color:#594f5b;font-size:14px}
 .analysis-details summary{color:var(--rose);width:fit-content;padding:3px 0}
@@ -553,6 +556,8 @@ background:#fbf5f4;user-select:all;margin-bottom:0}
 .review-state.attention{background:#fff0cc;color:#805313}
 .review-state.issue{background:#ffe4e7;color:#a01f38}
 .insight .aside-note{font-size:14px;color:var(--muted);margin-top:14px}
+.monthly-values>summary{min-height:44px;color:var(--rose,var(--brand))}
+.monthly-values h3{margin-top:4px}
 @media screen and (max-width:760px){
  .insight table,.insight tbody,.insight tr{display:block}
  .insight thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
@@ -718,7 +723,7 @@ Windows 版本号  22631
 已完成检查  读取独立显卡驱动版本、系统策略只读检查、查询系统事件
 复现步骤　[请补充当时的操作]</pre><button type="button" class="copy-summary" hidden data-copied="已复制，请回到对话发送" data-select="已选中，请手动复制"><span aria-live="polite">复制客服反馈摘要</span></button></div></details></aside></div>
 <div id="professional">
-<section class="finding" id="overview"><h2>临时切换电源计划</h2><ul><li>你遇到了掉帧或卡顿，现有信息还不能确定原因。</li><li>在接电状态下对比同一场景，观察供电策略是否影响帧率。</li><li>节能 → 平衡 · 10 分钟</li><li>只切换已有计划。功耗、温度和风扇噪声可能上升。</li><li>已核对原设置已恢复。</li></ul></section><section class="plan-group" id="scope"><h2>如何确认效果</h2><ul><li>核对当前计划，在同一场景观察帧率。</li><li>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</li></ul></section><section class="insight"><h2>修复进度</h2><dl class="readouts"><div><dt>单项确认</dt><dd>已确认</dd></div><div><dt>操作与核验</dt><dd>已恢复原设置</dd></div><div><dt>游戏复测</dt><dd>已暂停</dd></div></dl></section>
+<section class="finding" id="overview"><h2>临时切换电源计划</h2><ul><li>你遇到了掉帧或卡顿，现有信息还不能确定原因。</li><li>在接电状态下对比同一场景，观察供电策略是否影响帧率。</li><li>节能 → 平衡 · 10 分钟</li><li>只切换已有计划。功耗、温度和风扇噪声可能上升。</li><li>已核对原设置已恢复。</li><li>记录对照结果，暂不继续修改。</li></ul></section><section class="plan-group" id="scope"><h2>如何确认效果</h2><ul><li>核对当前计划，在同一场景观察帧率。</li><li>到时自动恢复原计划。若中断，可用本机恢复记录撤销。</li></ul></section><section class="insight"><h2>修复进度</h2><dl class="readouts"><div><dt>单项确认</dt><dd>已确认</dd></div><div><dt>操作与核验</dt><dd>已恢复原设置</dd></div><div><dt>游戏复测</dt><dd>已暂停</dd></div></dl></section>
 
 </div>
 </main>

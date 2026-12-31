@@ -10,6 +10,9 @@ else:
     from html_checks import link_errors
 
 from scripts import SKILL_VERSION
+from scripts.monitor_metrics import MAX_SAMPLES
+from scripts.player_context import SOURCES
+from scripts.report_telemetry import _SOURCES as TRACE_SOURCES
 from scripts.scene_guidance import SCENES
 from scripts.triage_questionnaire import pick_questions
 from scripts.triage_symptom_branches import BRANCHES, branch_label
@@ -36,6 +39,20 @@ class OfflineGuideTests(unittest.TestCase):
         self.assertEqual(link_errors(page), [])
         self.assertNotRegex(page, r'(?i)\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|sendBeacon)\b|\bsrc=["\x27]https?')
         self.assertNotIn("执行 A1", page)
+
+    def test_graphics_test_uses_supported_sources_and_optional_bilingual_windows(self):
+        page = (Path(__file__).resolve().parents[1] / "assets" / "guide.html").read_text("utf-8")
+        data = json.loads(re.search(r'<script id="catalog" type="application/json">(.*?)</script>', page, re.S)[1])
+        expected = {*SOURCES, "table", "hwinfo", "presentmon", "lhm_csv"}
+        self.assertEqual(data["trialSources"], {key: list(TRACE_SOURCES[key]) for key in expected})
+        self.assertEqual(data["trialMaxSamples"], MAX_SAMPLES)
+        fallback = page.split("<noscript>", 1)[1].split("</noscript>", 1)[0]
+        for stage in ("调整前", "调整后"):
+            self.assertRegex(fallback, rf"{stage}[^<]+来源[^<]+秒[^<]+样本数")
+        for stage in ("Before", "After"):
+            self.assertRegex(fallback, rf"{stage}[^<]+source[^<]+seconds[^<]+samples")
+        for label in ("驱动", "帧生成", "driver", "frame generation", "单次读数", "Single readings"):
+            self.assertIn(label, fallback)
 
     def test_history_update_trial_and_follow_up_are_chat_requests_with_offline_fallbacks(self):
         guide = (Path(__file__).resolve().parents[1] / "assets" / "guide.html").read_text("utf-8")

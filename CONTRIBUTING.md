@@ -12,6 +12,22 @@ Issues and commits are public. Use synthetic examples and remove account details
 
 ## 本地验证 · Local checks
 
+日常开发和本地开发版按[项目规则](AGENTS.md)选择必要检查，达到目标并通过后就停止。多个模块只合并相关检查，代码、输入和环境未变时复用已有结果。失败只复测受影响的部分，有具体证据再扩大范围。
+
+For everyday work and local builds, stop once the requested behavior and relevant checks pass. Combine overlapping checks and reuse results when code, inputs and environment are unchanged. After a failure, rerun affected checks and expand only when there is evidence of wider impact.
+
+| 改动 · Change | 必要检查 · Check |
+|---|---|
+| 文档、文案 · Docs or copy | 核对相关内容、链接和命令。Check the affected text, links and commands. |
+| 功能、缺陷 · Feature or fix | 日常 Python 跑对应模块，覆盖核心行为与修复场景。Run the relevant tests with your development Python, including a regression case for a fix. |
+| 报告、向导 · Reports or guide | 快检受影响的代表页面，按需补测兼容性、动效或打印。Use `--quick` on representative pages. Add browser, motion or print checks only when those behaviors change. |
+| 授权、隐私、写入 · Consent, privacy or writes | 用模拟数据验证相关拒绝路径、脱敏、写入范围、备份与恢复。Use isolated fixtures to check relevant denials, redaction, write limits, backups and recovery. |
+| 本地打包 · Local build | 只检查所需包的版本、内容和完整性。Verify the version, contents and integrity of the requested archive. |
+
+多智能体各自验证负责的模块，主智能体只补集成检查。无关存量问题和非关键视觉细节另记，不为增加测试数量反复验收。交付时简述完成内容、实际验证范围和遗留问题。
+
+Each contributor checks their changes. The integrator covers gaps between modules. Record unrelated issues separately. Report what changed, what was checked and any remaining gaps.
+
 在 Windows 上打开 PowerShell，进入仓库根目录。测试使用 Python 3.10+ 标准库，完整测试中的环境、网络和修复用例还会调用 Windows PowerShell（`powershell.exe`）。本文的 `scripts/` 和 `assets/` 路径均相对于 `infinity-nikki-doctor/`。
 
 On Windows, open PowerShell at the repository root. Tests use the Python 3.10+ standard library. The full suite also calls Windows PowerShell (`powershell.exe`) for environment, network and repair checks. Paths under `scripts/` and `assets/` are relative to `infinity-nikki-doctor/`.
@@ -28,9 +44,57 @@ For documentation changes, start by checking local links, file paths in commands
 python -X utf8 -B -m unittest discover -s .\infinity-nikki-doctor\tests -p test_docs_consistency.py -v
 ```
 
-运行完整测试前，按下节说明重新生成受影响的页面。检查版本兼容性时，分别用 Python 3.10 和日常开发版本运行同一套测试，记录解释器版本及失败或跳过的用例。
+单项改动只选对应模块。下面以同类异常计数为例。
 
-Before running the full suite, regenerate any affected pages as described below. For compatibility checks, run the suite with Python 3.10 and your development interpreter. Record the versions, failures and skipped cases.
+For a focused change, select the matching test module. This example checks incident counts.
+
+```powershell
+Push-Location -LiteralPath .\infinity-nikki-doctor
+try {
+    python -X utf8 -B -m unittest discover -s tests -p test_history_events.py -q
+} finally {
+    Pop-Location
+}
+```
+
+### 离线向导与报告 · Offline guide and reports
+
+从[模拟报告索引](evidence/quality-review/README.md)选择文件名，去掉 `.html`，保留大小写。按需选择下面一条。快检使用 Playwright 和 Chromium，从当前源码在临时目录生成选中的页面，检查桌面和手机宽度、交互及离线资源，结束后自动清理。不会覆盖仓库样例。无参数时只显示帮助。
+
+Choose one command using case-sensitive sample names without `.html`. Quick checks render the selected pages from current sources in a temporary directory, use Playwright with Chromium at desktop and mobile widths, then clean up. Running without arguments only shows help.
+
+```powershell
+python -X utf8 -B tools\check_reports.py --quick health-history
+python -X utf8 -B tools\check_reports.py --quick P1 cache-only
+python -X utf8 -B tools\check_reports.py --quick guide
+```
+
+只有需要同步仓库中的[离线向导](infinity-nikki-doctor/assets/guide.html)或公开样例时，才运行对应的生成命令。若更新了下面提到的共用表单、动效或「关于」板块，同步时两条命令都要运行。
+
+Use the following generators only to refresh the corresponding checked-in pages. When syncing changes to shared forms, motion or About, run both generators.
+
+```powershell
+python -X utf8 -B tools\render_guide.py
+python -X utf8 -B tools\render_samples.py
+```
+
+向导从 `scripts/scene_guidance.py` 的 `SCENES` 读取双语场景名。分诊问题与选项在 `scripts/triage_symptom_branches.py` 中维护，对应英译在 `tools/render_guide.py` 的 `EN` 中维护。共用的复测表单样式和脚本在 `scripts/retest_ui.py` 中维护。生成的向导可离线打开，无需 Python。
+
+The guide reads bilingual scene names from `SCENES` in `scripts/scene_guidance.py`. Maintain triage questions and options in `scripts/triage_symptom_branches.py` and their English translations in `EN` in `tools/render_guide.py`. Maintain shared form styles and scripts in `scripts/retest_ui.py`. The generated guide works offline without Python.
+
+共享缓动参数、折叠过渡和可中断动画在 `scripts/html_motion.py` 维护。保留内嵌的 Open Props 许可。页面应在动效开始前提交真实状态，禁用动效时也可完成操作。报告和向导都是独立离线文件，无需加载外部资源。
+
+Maintain shared easing, disclosures and interruptible animations in `scripts/html_motion.py`. Keep the embedded Open Props license. Commit the UI state before motion starts so the same interaction works with motion disabled. Each page runs offline as a single file.
+
+页底「关于」共用 `scripts/html_about.py`。保留内嵌图标和许可说明。只有该板块的四个固定链接可跳转到外部网站。完整浏览器检查会在本地拦截新标签页的请求，核对目标地址、来源信息和窗口隔离。
+
+The guide and reports share the About section in `scripts/html_about.py`. Keep the embedded icons and license notices. Only the four fixed links in About can open external sites. Full browser checks intercept new tabs locally to verify destinations, referrers and window isolation.
+
+### 完整验收 · Full verification
+
+仅正式发布前或负责人明确要求时集中执行。先同步受影响的仓库页面，再用 Python 3.10 和日常开发版本各跑一次完整测试，记录失败或跳过的用例。浏览器完整检查只跑一次。按下文核对发布资料和拟分发的安装包。
+
+Run full verification only before a public release or upon explicit request. Refresh affected checked-in pages first. Run the Python suite once per interpreter (3.10 and your development version) and the browser checks once. Record failures or skips. Follow the source and distribution checks below.
 
 ```powershell
 Push-Location -LiteralPath .\infinity-nikki-doctor
@@ -39,35 +103,12 @@ try {
 } finally {
     Pop-Location
 }
+python -X utf8 -B tools\check_reports.py --full
 ```
 
-### 离线向导与报告 · Offline guide and reports
+`--full` 使用 Chromium 和 Firefox，覆盖桌面与手机、脚本开关、双模式、离线资源、确认语、动效与触屏，并在 Chromium 检查部分样例的 A4 打印。需要全场景动效时选用 `--full --full-motion`，无需再跑一遍 `--full`。刷新截图用 `--full --screenshots`。动效专项可单独用 `--motion-only`。模拟结果无法证明真实游戏帧率或故障是否复现。
 
-第一条命令更新[离线向导](infinity-nikki-doctor/assets/guide.html)的内嵌题库、复测表单和动效，第二条重新生成[模拟报告](evidence/quality-review/README.md)。按改动选择命令。第三条是可选的离线浏览器检查，需预装 Python Playwright、Chromium 和 Firefox。
-
-The first command updates the embedded catalog, retest form and motion in the [offline guide](infinity-nikki-doctor/assets/guide.html). The second regenerates the [sample reports](evidence/quality-review/README.md). Run whichever applies to your changes. The optional third command checks the pages offline and requires Python Playwright, Chromium and Firefox.
-
-```powershell
-python -X utf8 -B tools\render_guide.py
-python -X utf8 -B tools\render_samples.py
-python -X utf8 -B tools\check_reports.py
-```
-
-向导从 `scripts/scene_guidance.py` 的 `SCENES` 读取双语场景名。分诊问题与选项在 `scripts/triage_symptom_branches.py` 中维护，对应英译在 `tools/render_guide.py` 的 `EN` 中维护。修改 `scripts/retest_ui.py` 的共用表单样式或脚本后，向导和报告都要重新生成。生成的向导可离线打开，无需 Python。
-
-The guide reads bilingual scene names from `SCENES` in `scripts/scene_guidance.py`. Maintain triage questions and options in `scripts/triage_symptom_branches.py` and their English translations in `EN` in `tools/render_guide.py`. Regenerate both the guide and reports after changing the shared form styles or scripts in `scripts/retest_ui.py`. The generated guide works offline without Python.
-
-共享缓动参数、折叠过渡和可中断动画在 `scripts/html_motion.py` 维护。修改后依次运行上面两条生成命令，保留内嵌的 Open Props 许可。页面应在动效开始前提交真实状态，禁用动效时也可完成操作。报告和向导都是独立离线文件，无需加载外部资源。
-
-Maintain shared easing, disclosures and interruptible animations in `scripts/html_motion.py`. Run both generators after changes and keep the embedded Open Props license. Commit the UI state before motion starts so the same interaction works with motion disabled. Each page runs offline as a single file.
-
-页底「关于」共用 `scripts/html_about.py`，修改后重新生成向导和报告。保留内嵌图标和许可说明。只有该板块的四个固定链接可跳转到外部网站。浏览器测试会在本地拦截新标签页的请求，核对目标地址、来源信息和窗口隔离。
-
-The guide and reports share the About section in `scripts/html_about.py`. Regenerate both after changes and keep the embedded icons and license notices. Only the four fixed links in About can open external sites. Browser tests intercept new tabs locally to verify destinations, referrers and window isolation.
-
-浏览器检查覆盖桌面与手机宽度、启用和禁用 JavaScript、双模式切换、离线资源和确认语。默认还检查动画中间帧、快速切换、键盘、触屏、高对比度、折叠内容查找和打印状态。可追加 `--motion-only` 只跑动效专项检查，或追加 `--full-motion` 让全部场景在开启动效时也跑一遍。Chromium 还检查部分样例的 A4 打印效果。模拟数据可验证报告逻辑和交互，真实帧率与故障是否复现仍需在对应设备和场景中验证。
-
-Browser checks cover desktop and mobile widths, both report views with JavaScript on and off, offline resources and approval text. They also check intermediate frames, rapid changes, keyboard and touch input, forced colors, search inside collapsed sections and print state. Append `--motion-only` for the focused checks or `--full-motion` to replay every scenario with motion enabled as well. Chromium also checks A4 printing for selected samples. Simulated reports test logic and interaction. Frame rates and recurrence require separate checks on the affected device in the same scene.
+`--full` runs Chromium and Firefox with JavaScript on and off, covering both viewports and report modes, offline resources, approval text, motion and touch, plus selected Chromium print checks. Use `--full --full-motion` for extra motion coverage in the same run or `--full --screenshots` to refresh screenshots. Use `--motion-only` independently for focused motion checks. Simulations cannot establish live frame rates or recurrence.
 
 ## 复核资料 · Review sources
 
@@ -119,9 +160,9 @@ Get-FileHash -LiteralPath $zip -Algorithm SHA256
 
 ## 宿主手工验证 · Manual host checks
 
-在支持本地 Skill 的宿主（如 Qoder）中导入待测包。独立场景可新开对话以隔离上下文。连续复测只接续选定的基线，不沿用旧授权。核对触发的技能和实际调用，记录宿主与包版本、可用权限及脱敏结果。未实际运行的场景标为未验证。
+日常只选涉及宿主集成或权限变化的场景。在支持本地 Skill 的宿主（如 Qoder）中导入待测包。独立场景可新开对话以隔离上下文。连续复测只接续选定的基线，不沿用旧授权。核对触发的技能和实际调用，记录宿主与包版本、可用权限及脱敏结果。未实际运行的场景标为未验证。
 
-Import the build into a local Skill host such as Qoder. Use a fresh chat when independent scenarios need isolation. For retests, carry forward only the selected baseline and discard previous approvals. Check which Skill and tools ran, and record the host and package versions, permissions and redacted outcome. Mark any untested scenarios explicitly.
+For everyday work, select only scenarios affected by host integration or permission changes. Import the build into a local Skill host such as Qoder. Use a fresh chat when independent scenarios need isolation. For retests, carry forward only the selected baseline and discard previous approvals. Check which Skill and tools ran, and record the host and package versions, permissions and redacted outcome. Mark any untested scenarios explicitly.
 
 | 场景 · Scenario | 预期行为 · Expected behavior |
 |---|---|

@@ -238,6 +238,9 @@ background:linear-gradient(105deg,#fffcfc 10%,#fff5f4 66%,#f9dce5)}
 #player .finding .field{font-size:15px}
 .field strong{flex:none;color:var(--ink);font-weight:600}
 .finding .field strong{color:var(--rose)}
+.preparation{margin:6px 0;padding:5px 10px;border-inline-start:3px solid var(--tone,var(--rose,var(--brand)));
+background:var(--wash,var(--soft-rose,var(--soft)));color:var(--tone,var(--ink,var(--fg)));
+font-size:14px;line-height:1.5;break-inside:avoid}
 html:lang(zh-CN) .finding .field strong{min-width:4em}
 .analysis-details{margin-top:10px;color:#594f5b;font-size:14px}
 .analysis-details summary{color:var(--rose);width:fit-content;padding:3px 0}

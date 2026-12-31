@@ -290,7 +290,7 @@ def record_preview(plan, code, preview, *, current_plan_id, local_target=None):
     if not ready:
         return _finish(out, row, "blocked", row["result"] + (
             " Check game, launcher and scan status. Request a new preview." if en else
-            " 请确认游戏和启动器已退出，检查扫描是否完成后重试。"))
+            " 请确认游戏和启动器已退出，检查扫描是否完整，再重新预览。"))
     if count == 0:
         empty = ("No files need to be restored." if en else "没有需要恢复的文件。") if row["id"] == "cache_restore" else (
             "No files to clear." if en else "没有需要清理的文件。")

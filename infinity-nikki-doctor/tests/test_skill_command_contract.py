@@ -2,7 +2,7 @@
 
 Verifies:
 1. UTF-8 no BOM, line budget (<150, target <=140), minimal YAML frontmatter contract
-   (unique top-level and metadata keys, string metadata values, version 0.12.0 / M1+M2+M3+M4+M5+M6+M7+M8+M9+M10+M11+M12+M13+M14).
+   (unique top-level and metadata keys, string metadata values, version 0.13.0 / M1+M2+M3+M4+M5+M6+M7+M8+M9+M10+M11+M12+M13+M14+M15).
 2. Every `--flag` appearing anywhere in SKILL.md really exists in `run_diagnosis.build_parser()`
    or in `clean_cache.build_parser()` / its subparsers (`plan`, `apply`, `verify`, `rollback`).
 3. Every documented fenced command line obeys its *specific* parser's option set and subcommand
@@ -200,8 +200,8 @@ class TestSkillCommandContract(unittest.TestCase):
         self.assertIsInstance(meta, dict)
         self.assertEqual(meta.get("display_name"), "Nikki Doctor · 暖暖诊所")
         self.assertTrue(meta.get("display_description"))
-        self.assertEqual(meta.get("version"), "0.12.0")
-        self.assertEqual(meta.get("milestone"), "M1+M2+M3+M4+M5+M6+M7+M8+M9+M10+M11+M12+M13+M14")
+        self.assertEqual(meta.get("version"), "0.13.0")
+        self.assertEqual(meta.get("milestone"), "M1+M2+M3+M4+M5+M6+M7+M8+M9+M10+M11+M12+M13+M14+M15")
         for k, v in meta.items():
             self.assertIsInstance(v, str, f"metadata.{k} 必须为字符串")
             self.assertTrue(v, f"metadata.{k} 不能为空")

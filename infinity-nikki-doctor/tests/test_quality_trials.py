@@ -106,6 +106,20 @@ class QualityTrialTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 cli.run_diagnostic(cli.build_parser().parse_args(["--quality-compare", "before.csv", "after.csv", *other]))
 
+    def test_entered_counts_cannot_turn_single_readings_into_timed_observations(self):
+        from scripts.quality_trial import compare_quality
+        before = {"source": "game", "readings": {"fps": 40, "vram_mb": 6400}}
+        after = {"source": "game", "readings": {"fps": 60, "vram_mb": 5000}}
+        conditions = dict(same_scene=True, same_conditions=True, target_fps=60)
+        trial = compare_quality(before, after, **conditions)["trial"]
+        self.assertFalse(trial["comparable"])
+        self.assertEqual(trial["deltas"], {})
+        self.assertIn("samples", trial["limitations"])
+        self.assertIsNone(trial["reached_target"])
+        with self.assertRaises(ValidationError):
+            compare_quality(dict(before, duration_s=30, samples=31),
+                            dict(after, duration_s=30, samples=31), **conditions)
+
     def test_presentmon_uses_display_intervals_and_separates_frame_generation(self):
         from scripts.quality_trial import compare_quality
         with tempfile.TemporaryDirectory() as temp:

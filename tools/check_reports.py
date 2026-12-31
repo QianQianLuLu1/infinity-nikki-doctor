@@ -1,16 +1,19 @@
-"""Optional offline browser checks for the simulated reports.
+"""Optional offline browser checks for simulated reports and the guide.
 
-Run python -B tools/check_reports.py [--screenshots] [--motion-only | --full-motion] with Python Playwright and
-its Chromium and Firefox binaries installed. No package dependencies, network
-access, host clipboard access, game probes or repair commands are needed.
+Choose --quick P1 cache-only, --quick guide, --motion-only or --full.
+Only browser runs require Python Playwright and the selected browser binaries.
+No network access, host clipboard access, game probes or repair commands are needed.
 """
 
 from __future__ import annotations
 
 import argparse
+import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from playwright.sync_api import Browser, Page, sync_playwright
+if TYPE_CHECKING:
+    from playwright.sync_api import Browser, Locator, Page
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +30,7 @@ CASES = {"P1": 2, "P3": 2, "cache": 2, "english": 2, "still": 1, "improved": 1,
 CASES.update(dict.fromkeys(("notebook", "ping-fps", "ping-fps-en", "incidents", "versions", "share"), 0))
 M9_CASES = {"packet-loss", "packet-loss-en", "quality-profiles", "scene-resources", "scene-studio", "feedback"}
 READ_ONLY = {"quality-trial", "quality-trial-en", "update-check", "update-check-en", "health-history", "health-history-en"}
+PREVIEWS = {"cache", "cache-only", "cache-targeted", "cache-readonly", "restore", "repair-gpu"}
 CURRENT = READ_ONLY | {"repair-recovery", "next-visit"}
 CASES.update(dict.fromkeys(sorted(M9_CASES | CURRENT), 0))
 NEW_STANDALONE = {"repair-gpu", "repair-restored", "repair-restart-en", "quality-photo", "quality-wardrobe",
@@ -283,14 +287,63 @@ def check_about_clicks(browser: Browser) -> None:
                 requests.clear()
 
 
-def check_guide(page: Page, js: bool, width: int, height: int) -> None:
+def check_trial_metadata(page: Page, press, select) -> None:
+    """Exercise optional inputs once per browser, starting at the Chinese trial preview."""
+    press("back")
+    for name, invalid in (("beforeDuration", "-1"), ("afterDuration", "86400.001"),
+                          ("beforeDuration", "1.0001"), ("beforeSamples", "0"),
+                          ("afterSamples", "250001"), ("beforeSamples", "1.5")):
+        field = page.locator("#q-" + name)
+        field.fill(invalid)
+        press()
+        assert page.locator("#status").inner_text()
+        assert field.evaluate("""el => el === document.activeElement &&
+            el.getAttribute('aria-invalid') === 'true' && el.getAttribute('aria-describedby') === 'status'""")
+        field.fill("")
+        assert not page.locator("[aria-invalid]").count()
+    page.locator("#q-beforeSource").select_option("game")
+    page.locator("#q-beforeDuration").fill("0")
+    page.locator("#q-beforeSamples").fill("1")
+    press()
+    note = page.locator("#preview").text_content()
+    assert "来源 游戏内读数 · 时长 0 秒 · 样本数 1" in note
+    assert "来源 未填 · 时长 未填 · 样本数 未填" in note
+    assert "前后读数来源不同" not in note
+    press("back")
+    assert page.locator("#q-beforeDuration").input_value() == "0"
+    page.locator("#q-beforeDuration").fill("10.125")
+    page.locator("#q-afterSource").select_option("presentmon")
+    page.locator("#q-afterDuration").fill("86400")
+    page.locator("#q-afterSamples").fill("250000")
+    press()
+    assert "前后读数来源不同" in page.locator("#preview").text_content()
+    press("lang")
+    note = page.locator("#preview").text_content()
+    assert all(text in note for text in ("Source In-game readings · Duration 10.125 s · Samples 1",
+                                         "Source PresentMon · Duration 86400 s · Samples 250000",
+                                         "sources differ", "sample counts alone are insufficient", "50 → 60 FPS"))
+    press()
+    assert page.evaluate("window.copied.splice(0)") == [note]
+    press("back")
+    assert page.locator("#q-afterSource").input_value() == "presentmon"
+    press("lang")
+    press("reset")
+    press("start-quality")
+    select("trial")
+    fields = page.locator(".trial-side input, .trial-side select")
+    assert fields.count() == 10 and fields.evaluate_all("els => els.every(el => !el.value)")
+
+
+def check_guide(page: Page, js: bool, width: int, height: int, *, path: Path | None = None) -> None:
     page.set_viewport_size({"width": width, "height": height})
-    page.goto((ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
+    page.goto((path or ROOT / "infinity-nikki-doctor/assets/guide.html").as_uri())
     check_about(page, False, width)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     if not js:
         assert page.locator("noscript h1").is_visible() and not page.locator("#app").is_visible()
-        assert all(token in page.locator("noscript").inner_text() for token in ("画质", "缓存", "复测", "Retest", "更新体检", "健康档案", "VRAM"))
+        fallback = page.locator("noscript").inner_text()
+        assert all(token in fallback for token in ("画质", "缓存", "复测", "Retest", "更新体检", "健康档案", "VRAM",
+                                                   "调整前", "调整后", "样本数", "Before", "After", "duration", "samples"))
         return
     def select(value):
         page.locator(f"label:has(input[value='{value}'])").first.click()
@@ -349,6 +402,8 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     assert all(key in page.locator("#preview").inner_text() for key in ("50 → 60 FPS", "6600 → 5700 MB", "Same scene"))
     press("lang")
     assert "单次读数只并列展示" in page.locator("#preview").inner_text()
+    if width == SIZES[1][0]:
+        check_trial_metadata(page, press, select)
     press("reset")
     press("start-quality")
     page.locator("#q-scene").select_option("photo")
@@ -507,11 +562,92 @@ def check_guide(page: Page, js: bool, width: int, height: int) -> None:
     assert page.locator("#stop").is_visible()
 
 
-def check_view(page: Page, case: str, js: bool, width: int, height: int, screenshot: bool) -> None:
+def check_recurrence(view: Locator, en: bool) -> None:
+    note = view.locator(".insight", has_text="Recurring symptoms" if en else "反复出现的情况")
+    assert note.is_visible()
+    assert not note.locator("a, button, .approval, .plan-item").count()
+    frequency, scene, dates = note.locator("tbody td").all_text_contents()
+    assert frequency == ("2 crashes recorded in 30 days" if en else "近 30 天记录到 2 次闪退")
+    assert scene == ("Teleport · 2" if en else "传送 · 2 次")
+    assert len(set(dates.split(" · "))) == 2
+    assert ("do not establish a cause" if en else "原因可能不同") in note.inner_text()
+
+
+def check_months(page: Page, view: Locator, en: bool, professional: bool, js: bool) -> None:
+    check_recurrence(view, en)
+    assert view.locator(".readouts dd").all_text_contents()[:2] == ["12", "2"]
+    details = view.locator(".insight", has_text="Record details" if en else "逐条记录")
+    assert details.locator("h3").all_text_contents() == (
+        ["Timeline", "Performance over time", "Device and driver", "Update checks over time"] if en else
+        ["最近记录", "性能变化", "硬件与驱动", "历次更新体检"])
+    assert details.locator("table").first.locator("tbody tr").count() == 12
+    # November's unconfirmed version must leave its readings in the timeline and a gap in both lines.
+    text = details.inner_text()
+    assert all(value in text for value in ("46 → 60", "RTX3060", "39 FPS", "8100 MB"))
+    sep, oct_, dec = "2026-09*" if en else "2026-09", "2026-10", "2026-12*"
+    expected = {
+        "crashes": [[dec, "2"]],
+        "retests": [[sep, "2", "0", "0"], [oct_, "0", "0", "1"], [dec, "0", "1", "0"]],
+        "sample_fps": [[sep, "47", "2"], [oct_, "52", "1"], [dec, "58", "1"]],
+        "vram_mb": [[sep, "7200", "2"], [oct_, "7000", "1"], [dec, "6900", "1"]],
+    }
+    charts = view.locator(".history-chart")
+    assert charts.count() == len(expected)
+    assert not charts.locator("a, button, script, image, use, foreignObject").count()
+    if not js:
+        page.emulate_media(media="print")
+        assert view.locator(".history-chart svg:visible").count() == len(expected)
+        assert view.locator(".monthly-values table:visible").count() == len(expected)
+        page.emulate_media(media="screen")
+    for metric, rows in expected.items():
+        svg = view.locator(f'.history-chart svg[data-metric="{metric}"][role="img"]')
+        assert svg.is_visible() and svg.get_attribute("aria-label")
+        section = svg.locator("xpath=ancestor::section[1]")
+        months = section.locator(".history-months span").count()
+        assert months == (4 if en else 13)
+        assert svg.locator(".history-gap").count() == months - len(rows)
+        if metric in ("sample_fps", "vram_mb"):
+            assert svg.locator(".history-point").count() == len(rows)
+            assert svg.locator(".history-line").count() == 1
+        else:
+            assert svg.locator("rect").count() == len(rows)
+        fold = section.locator(".monthly-values")
+        assert (fold.get_attribute("open") is not None) == professional
+        assert fold.locator("table").is_visible() == professional
+        if not professional:
+            fold.locator("summary").click()
+            fold.locator("table").wait_for(state="visible")
+        assert fold.locator("tbody tr").evaluate_all(
+            "rows => rows.map(row => Array.from(row.cells, cell => cell.textContent))") == rows, metric
+    if js:
+        settled(page)
+
+
+def check_preparation(view: Locator, case: str) -> None:
+    hint = view.locator(".preparation")
+    assert hint.is_visible() and not hint.locator("a, button").count()
+    if case == "repair-gpu":
+        words = ("预计耗时", "通常较短", "难度", "简单", "先退出游戏和启动器", "重开游戏")
+    else:
+        words = ("预计耗时", "文件量和磁盘速度", "难度", "无需重启电脑")
+        words += (("简单", "只读预览，无需退出") if case == "cache-readonly" else
+                  ("一般", "预览无需退出", "写入前须退出游戏和启动器"))
+    text = hint.inner_text()
+    assert all(word in text for word in words) and "执行 A" not in text
+    if case == "cache":
+        assert "A1" in text and "A2" not in text
+
+
+def check_view(page: Page, case: str, js: bool, width: int, height: int, screenshot: bool,
+               *, path: Path | None = None) -> None:
     page.set_viewport_size({"width": width, "height": height})
-    page.goto((SAMPLES / f"{case}.html").as_uri())
+    page.goto((path or SAMPLES / f"{case}.html").as_uri())
     assert page.locator("#player").is_visible() and not page.locator("#professional").is_visible()
     check_about(page, case in ENGLISH, width)
+    if case not in PREVIEWS:
+        assert not page.locator(".preparation").count()
+    if case != "P1" and not case.startswith("health-history"):
+        assert not page.locator('#recurrence, a[href="#recurrence"]').count()
     if case in (STANDALONE - {"repair-recovery"}) | {"incidents", "versions", "quality-profiles", "power-loss", "system"}:
         assert not page.locator("#retest-editor").count()
     if case in READ_ONLY:
@@ -523,8 +659,10 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
             page.locator(f"label[for=mode-{mode}]").click()
             view = page.locator("#" + mode)
             assert view.is_visible() and view.locator(".insight table").first.is_visible()
+            if case.startswith("health-history"):
+                check_months(page, view, case in ENGLISH, mode == "professional", js)
             assert page.evaluate("document.documentElement.scrollWidth") <= width
-            assert all(not cell.evaluate("cell=>cell.scrollWidth>cell.clientWidth+1") for cell in view.locator("td").all())
+            assert view.locator("td").evaluate_all("cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth+1)")
             text = view.inner_text()
             if case.startswith("update-check"):
                 assert view.locator(".review-state").count() == 6
@@ -532,9 +670,6 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
                     assert view.locator(".review-state.unknown").count() == 6
                 else:
                     assert "2.9 → 3.0" in text and "阴影质量" in text
-            if case.startswith("health-history"):
-                assert view.locator("table").count() == 4
-                assert "46 → 60" in text and "RTX3060" in text
             if case == "quality-trial":
                 assert "+14" in text and "-680" in text
             if case == "quality-trial-en":
@@ -576,6 +711,17 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
     if case in STANDALONE:
         assert not page.locator("#triage, #actions, #top3, #evidence").count()
     first_screen = ["#analysis .cause", "#analysis .field"]
+    if case in PREVIEWS:
+        check_preparation(page.locator("#player"), case)
+        first_screen.append("#player .preparation")
+        assert page.locator("#player .preparation").evaluate(
+            "el => el.getBoundingClientRect().bottom <= document.querySelector('.phrase').getBoundingClientRect().top")
+    if case == "P1":
+        check_recurrence(page.locator("#player"), False)
+        first_screen.append('.review-links a[href="#recurrence"]')
+        assert "近 30 天记录到 2 次闪退" in page.locator(first_screen[-1]).inner_text()
+        assert page.locator("#recurrence").count() == 1
+        assert all("近 30 天" not in s and "2026-12-24" not in s for s in page.locator(".share pre").all_text_contents())
     if width < 760:
         first_screen += [".plan-jumps a:first-child", ".plan-jumps a:last-child"]
     else:
@@ -638,8 +784,8 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
             summary.locator("..").locator(".body").wait_for(state="visible")
         assert not page.locator("#player .source-review a").count()
     check_copy(page, case, js)
-    if case == "next-visit":
-        for destination in ("checkup", "adjustments", "reminders"):
+    if case in ("next-visit", "P1"):
+        for destination in (("recurrence",) if case == "P1" else ("checkup", "adjustments", "reminders")):
             page.locator(f'.review-links a[href="#{destination}"]').click()
             page.wait_for_function("""id => {
               const y = document.getElementById(id).getBoundingClientRect().y;
@@ -667,6 +813,10 @@ def check_view(page: Page, case: str, js: bool, width: int, height: int, screens
         details.locator(".body").wait_for(state="visible")
     page.locator("label[for=mode-professional]").click()
     assert not page.locator("#player").is_visible() and page.locator("#professional").is_visible()
+    if case in PREVIEWS:
+        check_preparation(page.locator("#professional"), case)
+    if case == "P1":
+        check_recurrence(page.locator("#professional"), False)
     check_about(page, case in ENGLISH, width)
     assert page.evaluate("document.documentElement.scrollWidth") <= width
     if case in PERFORMANCE:
@@ -911,6 +1061,11 @@ def check_print(page: Page) -> None:
             assert page.locator(f"#{mode}").is_visible()
             assert not page.locator(".nikki-about").is_visible()
             assert not page.locator(".copy-phrase:visible,.copy-summary:visible,.copy-recovery:visible,.retest-card:visible").count()
+            if name.startswith("health-history"):
+                assert page.locator(f"#{mode} .history-chart svg:visible").count() == 4
+                assert page.locator(f"#{mode} .monthly-values table:visible").count() == 4
+            if name in PREVIEWS:
+                check_preparation(page.locator(f"#{mode}"), name)
             payload = page.pdf(format="A4", print_background=True)
             assert payload.startswith(b"%PDF-") and len(payload) > 15000
             assert page.locator("details[open]").count() == before
@@ -918,22 +1073,62 @@ def check_print(page: Page) -> None:
     print(f"Chromium A4 passed {len(PRINT) * 2} views", flush=True)
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--screenshots", action="store_true", help="Refresh selected desktop and mobile PNGs in .screenshots")
-    motion_options = parser.add_mutually_exclusive_group()
-    motion_options.add_argument("--motion-only", action="store_true", help="Only check frames, interruptions and touch")
-    motion_options.add_argument("--full-motion", action="store_true", help="Also replay all scenarios with motion enabled")
-    args = parser.parse_args()
-    if not __debug__:
-        raise RuntimeError("The checks require assertions. Run without -O.")
-    assert set(CASES) == {p.stem for p in SAMPLES.glob("*.html")}, "Sample list is out of sync"
-    for name in CASES:
-        html = (SAMPLES / f"{name}.html").read_text(encoding="utf-8")
-        for retired in ("steamcommunity.com/", "公开案例", "Public cases", "社区高频", "Community frequent"):
-            assert retired not in html, f"{name} still shows retired material: {retired}"
-        if name == "empty":
-            assert "证据不足，暂时无法排列可能原因" in html and 'class="rank-row"' not in html
+def check_sample(path: Path) -> None:
+    html = path.read_text(encoding="utf-8")
+    for retired in ("steamcommunity.com/", "公开案例", "Public cases", "社区高频", "Community frequent"):
+        assert retired not in html, f"{path.stem} still shows retired material: {retired}"
+    if path.stem == "empty":
+        assert "证据不足，暂时无法排列可能原因" in html and 'class="rank-row"' not in html
+
+
+def render_selected(directory: Path, names: list[str]) -> None:
+    if "guide" in names:
+        if __package__:
+            from .render_guide import render_guide
+        else:
+            from render_guide import render_guide
+        render_guide(directory / "guide.html")
+    reports = [name for name in names if name != "guide"]
+    if reports:
+        if __package__:
+            from .render_samples import render_samples
+        else:
+            from render_samples import render_samples
+        render_samples(directory, reports)
+        for name in reports:
+            check_sample(directory / f"{name}.html")
+
+
+def run_quick(names: list[str]) -> None:
+    from playwright.sync_api import sync_playwright
+
+    with tempfile.TemporaryDirectory(prefix="nikki-quick-") as folder:
+        directory = Path(folder)
+        render_selected(directory, names)
+        with sync_playwright() as pw, pw.chromium.launch() as browser:
+            errors = []
+            page = offline_page(browser, errors)
+            for name in names:
+                path = directory / f"{name}.html"
+                for width, height in SIZES:
+                    try:
+                        if name == "guide":
+                            check_guide(page, True, width, height, path=path)
+                        else:
+                            check_view(page, name, True, width, height, False, path=path)
+                        assert not errors, errors
+                    except Exception as exc:
+                        raise RuntimeError(f"Quick check failed: {name} {width}x{height}") from exc
+                print(f"Chromium passed {name} at desktop and mobile widths", flush=True)
+
+
+def run_suite(args: argparse.Namespace) -> None:
+    from playwright.sync_api import sync_playwright
+
+    if not args.motion_only:
+        assert set(CASES) == {p.stem for p in SAMPLES.glob("*.html")}, "Sample list is out of sync"
+        for name in CASES:
+            check_sample(SAMPLES / f"{name}.html")
     if args.screenshots:
         (ROOT / ".screenshots").mkdir(exist_ok=True)
     with sync_playwright() as pw:
@@ -985,6 +1180,34 @@ def main() -> None:
                     assert not errors, errors
                     page.close()
             browser.close()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--quick", nargs="+", metavar="NAME", action="extend",
+                       help="Render selected samples from source and check desktop and mobile in Chromium. "
+                            "Use names from evidence/quality-review/README.md without .html, or guide.")
+    modes.add_argument("--full", action="store_true", help="Check all published samples in Chromium and Firefox")
+    modes.add_argument("--motion-only", action="store_true", help="Only check frames, interruptions and touch")
+    parser.add_argument("--screenshots", action="store_true", help="With --full, refresh PNGs in .screenshots")
+    parser.add_argument("--full-motion", action="store_true", help="With --full, replay all scenarios with motion enabled")
+    args = parser.parse_args(argv)
+    if (args.screenshots or args.full_motion) and not args.full:
+        parser.error("--screenshots and --full-motion require --full")
+    if not (args.quick or args.full or args.motion_only):
+        parser.print_help()
+        return
+    if args.quick:
+        unknown = [name for name in args.quick if name != "guide" and name not in CASES]
+        if unknown:
+            parser.error(f"Unknown sample(s): {', '.join(unknown)}. Use case-sensitive names without .html or guide.")
+    if not __debug__:
+        raise RuntimeError("The checks require assertions. Run without -O.")
+    if args.quick:
+        run_quick(list(dict.fromkeys(args.quick)))
+    else:
+        run_suite(args)
 
 
 if __name__ == "__main__":

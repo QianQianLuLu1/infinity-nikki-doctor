@@ -6,11 +6,11 @@
 
 暖暖诊所是一款面向《无限暖暖》Windows 玩家的非官方 AI Skill。它能帮你区分闪退、黑屏、无响应、加载停滞、掉帧、登录失败、掉线和高延迟，结合换装、拍照、家园等场景给出下一步建议。你也可以单独咨询画质、查看着色器缓存，或对比多轮复测。
 
-**v0.12.0 已在本地构建，尚未发布。** 本页介绍新版本。下方下载链接和安装包校验示例对应已发布的 v0.11.0。
+**v0.13.0 是本地开发版，尚未发布。** 已保留 v0.12.0 本地构建。下方下载链接和安装包校验示例对应已发布的 v0.11.0。
 
 **[下载暖暖诊所 v0.11.0 通用包](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0.zip)** · [发布说明与全部附件](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.11.0) · [从源码构建](CONTRIBUTING.md)
 
-[v0.12.0 变更](CHANGELOG.md) · [67 份模拟报告](evidence/quality-review/README.md) · [单项修复预览](evidence/quality-review/repair-gpu.html) · [Windows 修复说明](infinity-nikki-doctor/references/windows_repairs.md)
+[v0.13.0 变更](CHANGELOG.md) · [67 份模拟报告](evidence/quality-review/README.md) · [单项修复预览](evidence/quality-review/repair-gpu.html) · [Windows 修复说明](infinity-nikki-doctor/references/windows_repairs.md)
 
 **先试一遍**　可以直接对助手说“用暖暖诊所带我一步步排查”。支持选项的助手会让你点选，也能用文字回答。或在本地打开[离线图文向导](infinity-nikki-doctor/assets/guide.html)，可选故障排查、画质、缓存、更新体检、健康档案或修复与复测，填完后预览并复制到对话。向导本身无需 Python，不读取电脑、不上传答案。若在 GitHub 查看，请先下载 HTML。
 
@@ -46,7 +46,16 @@ Get-Content -LiteralPath '.\SHA256SUMS.txt'
 
 </details>
 
-## v0.12.0 的四项改进
+## v0.13.0 的四项改进
+
+| 你想知道什么 | 暖暖诊所会怎么做 |
+|---|---|
+| 调低阴影后，帧率真的更稳了吗？ | [离线向导](infinity-nikki-doctor/assets/guide.html)可分别填写调整前后读数的来源、记录时长和有效样本数。不确定的可以留空。只有两张截图时并列展示读数，判断持续变化需要两段监测记录。 |
+| 这几个月闪退和掉帧有变化吗？ | [健康档案](evidence/quality-review/health-history.html)按月展示闪退次数和复测结果。帧率、显存按设备、驱动、版本、场景和测量条件分组。至少两个月可比才画趋势，其余只列读数。缺测月份留空。 |
+| 最近是不是总在同一处闪退？ | 主动开启档案后，近 30 天同类异常至少 2 次，查看档案时可见次数、时间和重复场景。常规诊断遇到新的同类故障时也会简短提醒。同一次故障只计一次，次数本身不能说明原因。 |
+| 修复要多久，要重启电脑吗？ | [Windows 单项修复与撤销](evidence/quality-review/repair-gpu.html)、[缓存清理与恢复](evidence/quality-review/cache-only.html)在确认前说明预计耗时、操作难度，以及是否需要重开游戏或重启电脑。缓存预览无需退出，写入前须退出游戏和启动器。 |
+
+## v0.12.0 起支持的功能
 
 | 想做什么 | 可以直接告诉助手 | 你会看到什么 |
 |---|---|---|

@@ -100,6 +100,143 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(history.record(item), "skipped")
         self.assertEqual(history.show()["count"], 1)
 
+    def test_months_preserve_gaps_and_use_incident_and_retest_dates(self):
+        from test_diagnosis_summary import case
+        history.enable()
+        first = case(21)
+        first["analysis"]["incident_at"] = "2026-10-20T10:00:00Z"
+        first["test_info"]["test_at"] = "2026-10-20T09:57:00Z"
+        history.record(first)
+        history.record(dict(first, generated_at_utc="2026-12-22T16:00:00Z"))
+        history.record(case(23))
+        view = history.show(days=85)
+        self.assertEqual(view["crash_count"], 2)
+        months = view["trends"]["months"]
+        self.assertEqual([m["month"] for m in months], ["2026-10", "2026-11", "2026-12"])
+        self.assertEqual([m["partial"] for m in months], [True, False, True])
+        self.assertEqual([m["crashes"] for m in months], [1, None, 1])
+        self.assertEqual([m["entries"] for m in months], [0, 0, 3])
+        self.assertEqual(months[0]["retests"], {"recurred": 1, "no_recurrence": 0, "inconclusive": 0})
+        self.assertIsNone(months[1]["retests"])
+        self.assertEqual(history.show(days=30)["crash_count"], 1)
+        self.assertEqual(history.show(days=1)["trends"]["months"], [])
+
+    def test_recurring_symptoms_respect_the_requested_period_and_stay_out_of_the_archive(self):
+        from test_diagnosis_summary import case
+        history.enable()
+        history.record(case(21))
+        history.record(case(28))
+        history.record(dict(case(28), generated_at_utc="2026-12-29T16:00:00Z"))
+        view = history.show()
+        note, = view["recurrence"]
+        self.assertEqual((note["type"], note["count"], note["scene_count"], note["days"]), ("crash", 2, 2, 30))
+        self.assertFalse(history.show(days=3).get("recurrence"))
+        self.assertNotIn("recurrence", str(view["entries"]))
+        self.assertNotIn("trends", str(view["entries"]))
+        history.pause()
+        self.assertEqual(history.show()["recurrence"], [note])
+        self.assertEqual(history.active_entries(), [])
+
+    def test_automatic_and_profile_counts_share_the_same_utc_second_at_the_30_day_boundary(self):
+        from scripts.diagnosis_summary import test_info
+        from scripts.update_check import review_delivery
+        from test_diagnosis_summary import case
+        history.enable()
+        self.clock_mock.now.return_value = self.now.replace(microsecond=825000)
+        for days in (30, 0):
+            stamp = (self.now - timedelta(days=days)).isoformat()
+            report = dict(case(21), mode="M2_READ_ONLY", generated_at_utc=stamp, test_info=test_info(scenario="home"))
+            report["analysis"]["incident_at"] = stamp
+            delivered = review_delivery(report, history.active_entries())
+            self.assertEqual(history.record(delivered), "saved")
+        self.assertEqual(delivered["recurrence"][0]["count"], 2)
+        selected = history.show(days=30)
+        self.assertEqual(selected["crash_count"], 2)
+        self.assertEqual(selected["recurrence"], delivered["recurrence"])
+        self.clock_mock.now.return_value = self.now + timedelta(seconds=1)
+        self.assertFalse(history.show()["recurrence"])
+
+    def test_recurrence_is_readable_in_both_views_and_markdown_without_authority(self):
+        from scripts.report_html_report import render_html_report
+        from scripts.report_markdown_report import render_markdown_report
+        from test_diagnosis_summary import case
+        history.enable()
+        history.record(case(21, scenario="home"))
+        history.record(case(22, scenario="home"))
+        for lang, label, scene in (("zh-CN", "近 30 天记录到 2 次闪退", "家园"),
+                                   ("en", "2 crashes recorded in 30 days", "Home")):
+            view = history.show(lang=lang)
+            page = render_html_report(view)
+            self.assertEqual(page.count(label), 2)
+            for text in (page, render_markdown_report(view)):
+                self.assertIn(label, text)
+                self.assertIn(scene, text)
+                self.assertNotIn("执行 A1", text)
+                self.assertNotIn("Run A1", text)
+                self.assertNotIn("confirmation_prompt", text)
+
+    def test_diagnosing_an_unrelated_old_crash_does_not_create_another_current_incident(self):
+        from scripts.diagnosis_summary import test_info
+        from scripts.update_check import review_delivery
+        from test_diagnosis_summary import case
+        history.enable()
+        old = case(20)
+        old["analysis"]["status"] = "historical"
+        old["analysis"]["scope"]["historical"] = True
+        old["test_info"] = test_info(scenario="home")
+        history.record(old)
+        current = dict(case(21), mode="M2_READ_ONLY", test_info=test_info(scenario="home"))
+        self.assertNotIn("recurrence", review_delivery(current, history.active_entries()))
+        history.record(current)
+        view = history.show()
+        self.assertEqual((view["count"], view["crash_count"]), (2, 1))
+        self.assertFalse(view["recurrence"])
+
+    def test_local_monthly_charts_have_tabular_alternatives_and_accept_older_views(self):
+        from scripts.report_html_report import render_html_report
+        from scripts.report_markdown_report import render_markdown_report
+        from test_diagnosis_summary import case
+        history.enable()
+        history.record(case(21))
+        view = history.show(days=60)
+        html = render_html_report(view)
+        text = render_markdown_report(view)
+        for metric in ("crashes", "retests"):
+            self.assertEqual(html.count(f'data-metric="{metric}"'), 2)
+        for title in ("月度闪退记录", "月度复测结果"):
+            self.assertIn(title, text)
+            self.assertLess(html.index(title), html.index("最近记录"))
+        self.assertNotIn("<svg", text)
+        self.assertIn("2026-12", text)
+        legacy = {k: v for k, v in view.items() if k not in ("trends", "recurrence")}
+        self.assertIn("最近记录", render_html_report(legacy))
+        self.assertNotIn('data-metric="crashes"', render_html_report(legacy))
+
+    def test_performance_history_groups_measured_means_and_keeps_unknown_conditions_in_timeline(self):
+        from scripts.diagnosis_summary import test_info
+        from test_diagnosis_summary import case
+        history.enable()
+        for n, (stamp, fps) in enumerate([("2026-10-12", 41), ("2026-10-13", 53),
+                                         ("2026-11-15", 55), ("2026-12-13", 62)]):
+            data = case(21)
+            data["test_info"] = test_info(scenario="home", game_version="3.0")
+            data["performance_goal"] = dict(target_fps=60, resolution=[1920, 1080])
+            data["generated_at_utc"] = stamp + "T15:15:00Z"
+            at = stamp + "T15:10:00Z"
+            data["analysis"]["incident_at"] = at
+            data["analysis"]["scope"]["trace_offsets"] = [30]
+            data["monitoring"] = [dict(source="table", start_utc=stamp + "T15:09:30Z", duration_s=30,
+                                       window=dict(at_utc=at, before=dict(metrics={"fps": {"avg": fps}})))]
+            if n == 2:
+                data["performance_goal"].pop("target_fps")
+            self.assertEqual(history.record(data), "saved")
+        view = history.show()
+        self.assertEqual(len(view["entries"]), 4)
+        series, = view["trends"]["series"]
+        self.assertEqual(series["metric"], "sample_fps")
+        self.assertEqual(series["points"], [{"month": "2026-10", "median": 47, "count": 2},
+                                            {"month": "2026-12", "median": 62, "count": 1}])
+
     def test_history_commands_bilingual_timeline_and_restricted_outputs(self):
         from contextlib import redirect_stdout, redirect_stderr
         from io import StringIO

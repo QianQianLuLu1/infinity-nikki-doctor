@@ -1,5 +1,12 @@
 # Nikki Doctor · 暖暖诊所更新日志
 
+## v0.13.0 · 本地开发，尚未发布
+
+- **画质对照**　[中英文离线向导](infinity-nikki-doctor/assets/guide.html)可分别补充调整前后的读数来源、时长和有效样本数，未知可留空。手填信息只供核对，单次读数仍并列展示。
+- **月度趋势**　[本机档案](evidence/quality-review/health-history.html)按月展示闪退次数与复测结果。帧率和显存按同设备、驱动、版本、场景和测量条件分组，至少两个月可比才画中位数趋势，缺测月份留空。
+- **反复异常**　档案仍默认关闭。开启后，近 30 天同类异常至少 2 次时可在[查看档案](infinity-nikki-doctor/references/health_history.md)时回顾。常规诊断遇到新的同类故障会简短提醒。同一次故障只计一次，提示不改变诊断结论或修复方案。
+- **操作前提示**　全部 [Windows 单项修复与撤销](infinity-nikki-doctor/references/windows_repairs.md)、[缓存清理与恢复](evidence/quality-review/cache-only.html)在确认前说明预计耗时、操作难度和重启要求。保留逐项授权与缓存两次确认。
+
 ## v0.12.0 · 本地构建，尚未发布
 
 - **画质优化**　按设备、目标和场景排列 8 项设置，说明画面取舍与恢复办法。用玩家自己的两组记录[对比帧率和显存](evidence/quality-review/quality-trial.html)，条件不一致时仅展示读数。

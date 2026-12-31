@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 import hashlib
 import json
 import os
@@ -128,6 +128,11 @@ def _status(doc):
             "retention_months": 12}
 
 
+def _now():
+    # Entries and delivered diagnoses are both timestamped to the UTC second.
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
 def _cutoff(now):
     try:
         return now.replace(year=now.year - 1)
@@ -138,7 +143,7 @@ def _cutoff(now):
 def _current():
     folder = private_folder(FOLDER)
     doc = _read(folder)
-    since = _cutoff(datetime.now(timezone.utc))
+    since = _cutoff(_now())
     if doc and any(timestamp(e["diagnosed_at"]) < since for e in doc["entries"]):
         with _lock(folder):
             old = _read(folder)
@@ -177,6 +182,7 @@ def pause():
 
 def resume():
     return _switch("active")
+
 
 def _validate_entry(entry):
     _require(isinstance(entry, dict) and entry.get("kind") in ("diagnosis", "feedback", "quality", "trial", "update", "repair")
@@ -333,6 +339,11 @@ def health_entry(report):
     settings = (report.get("game_config") or {}).get("user_settings")
     item.update(readings=_averages(report, item), kind="feedback" if report.get("mode") == "feedback" else "diagnosis",
                 settings=normalized_settings(settings)["values"], region=(report.get("network") or {}).get("region"))
+    analysis = report.get("analysis") or {}
+    if analysis.get("status") == "historical" or (analysis.get("scope") or {}).get("historical"):
+        # Retain the visit, but do not bind an older log or its samples to the current device or scene.
+        item.update(incident_at=None, readings=[], signals=[], budget={}, monitor={},
+                    performance={k: v for k, v in item["performance"].items() if k in ("resolution", "target_fps")})
     return _with_review(item, report)
 
 
@@ -343,7 +354,7 @@ def record(report):
     if not doc or doc["state"] != "active":
         return _status(doc)["state"]
     item = health_entry(report)
-    now = datetime.now(timezone.utc)
+    now = _now()
     if item is None or not _cutoff(now) <= timestamp(item["diagnosed_at"]) <= now:
         return "skipped"
     with _lock(folder):
@@ -377,7 +388,7 @@ def respond(key, reply):
     with _lock(folder):
         old = _read(folder)
         _require(old and old["state"] == "active")
-        now = datetime.now(timezone.utc)
+        now = _now()
         entries = list(old["entries"])
         for n, entry in enumerate(entries):
             note = entry.get("reminder")
@@ -395,7 +406,7 @@ def respond(key, reply):
 
 
 def due_reminders(entries):
-    now = datetime.now(timezone.utc)
+    now = _now()
     result = []
     for entry in reversed(entries):
         note = entry.get("reminder")
@@ -405,18 +416,56 @@ def due_reminders(entries):
     return result
 
 
+def _monthly(rows, events, tests, since, now):
+    """Bucket the three independent clocks in local time. Empty data is not evidence of stability."""
+    if not rows:
+        return []
+    first, last = since.astimezone(), now.astimezone()
+    start = 12 * first.year + first.month - 1
+    end = 12 * last.year + last.month - 1
+    months = {}
+    for n in range(start, end + 1):
+        year, index = divmod(n, 12)
+        key = f"{year:04d}-{index + 1:02d}"
+        partial = n == end or (n == start and (first.day != 1 or first.time() != time.min))
+        months[key] = dict(month=key, partial=partial, entries=0, crashes=None, retests=None)
+
+    def month(stamp):
+        return months[timestamp(stamp).astimezone().strftime("%Y-%m")]
+
+    for row in rows:
+        month(row["diagnosed_at"])["entries"] += 1
+    for event in events:
+        if event["type"] == "crash":
+            bucket = month(event["at"])
+            bucket["crashes"] = (bucket["crashes"] or 0) + 1
+    for test in tests:
+        bucket = month(test["at"])
+        if bucket["retests"] is None:
+            bucket["retests"] = dict(recurred=0, no_recurrence=0, inconclusive=0)
+        bucket["retests"][test["outcome"]] += 1
+    return list(months.values())
+
+
 def show(*, days=None, lang="zh-CN"):
     """Return the selected local timeline. A repeat report is not a new crash."""
+    from scripts.history_events import history_events, recurrence_notes, retest_events
+    from scripts.history_performance import performance_series
     _require(days is None or type(days) is int and 1 <= days <= 366, "请指定 1–366 天。")
     doc = _current()
-    now = datetime.now(timezone.utc)
-    since = now - timedelta(days=days or 366)
+    now = _now()
+    since = max(_cutoff(now), now - timedelta(days=days or 366))
     rows = [e for e in doc["entries"] if since <= timestamp(e["diagnosed_at"]) <= now] if doc else []
-    incidents = {e["incident_at"] for e in rows if e["kind"] == "diagnosis" and e["branch"].startswith("crash_")
-                 and e["incident_at"] and timestamp(e["incident_at"]) >= since}
-    return dict(_status(doc), entries=rows, count=len(rows), crash_count=len(incidents), days=days,
+    events = history_events(rows, since=since, now=now)
+    tests = retest_events(rows, since=since, now=now, events=events)
+    months = _monthly(rows, events, tests, since, now)
+    series = performance_series(rows, since=since, now=now)
+    return dict(_status(doc), entries=rows, count=len(rows), days=days,
+                crash_count=sum(m["crashes"] or 0 for m in months), trends=dict(months=months, series=series),
+                recurrence=recurrence_notes(events, since=since, now=now),
                 schema_version="health_view.v1", skill_version=SKILL_VERSION, lang=lang,
                 mode="health_history", redaction={"applied": True})
+
 
 def clear(*, confirmation=None):
     """Require a separate confirmation bound to this folder and exact revision."""
@@ -439,12 +488,13 @@ def clear(*, confirmation=None):
         _write(folder, old, new)
         return dict(_status(new), status="cleared")
 
+
 def active_entries():
     """Only enabled histories participate in automatic reviews. A bad file never stops diagnosis."""
     try:
         doc = _current()
         if doc and doc["state"] == "active":
-            now = datetime.now(timezone.utc)
+            now = _now()
             return [e for e in doc["entries"] if timestamp(e["diagnosed_at"]) <= now]
     except (ValidationError, OSError, ValueError, RuntimeError, TypeError, KeyError, OverflowError):
         pass

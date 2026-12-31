@@ -1,6 +1,6 @@
 # Nikki Doctor 暖暖诊所 · 模拟报告
 
-[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.12.0 变更](../../CHANGELOG.md)
+[使用说明](../../README.md) · [Skill 入口](../../infinity-nikki-doctor/SKILL.md) · [v0.13.0 变更](../../CHANGELOG.md)
 
 点击下方样例，在 GitHub 文件页选择 **Download raw file**，用浏览器离线打开下载的 HTML，即可切换普通和专业模式。
 
@@ -8,14 +8,25 @@
 
 All 67 reports use simulated diagnostic data with a fixed example date of December 29, 2026. Probe durations are set to zero. Select **English report** or **Frame intervals in English** below, choose **Download raw file** on GitHub and open the HTML locally. Switch between **Summary** and **Technical** to review the evidence. Approval buttons only copy text.
 
-## v0.12.0 画质实测、档案、更新体检与修复跟进
+## v0.13.0 反复异常提醒、月度趋势与操作准备
+
+离线向导可分别填写调整前后的读数来源、采样时长和样本数。判断性能是否持续改善，需要两段可比的监测记录。
+
+| 样例 | 重点 |
+|---|---|
+| [本机健康档案](health-history.html) | 近 30 天三份报告对应两次传送闪退。展开图表下的每月数值，查看去重后的次数、复测结果和同条件读数的中位数 |
+| [近 115 天 · Health history](health-history-en.html) | September’s two readings give a median of 47 FPS. November’s 39 FPS appears only in the timeline because the game version was unknown |
+| [P1 游玩中闪退](P1.html) | 从首屏提醒查看档案中的两次闪退。诊断读取的 5 份崩溃日志中，3 份可用内存低于 8%。频次不能确定原因 |
+| [显卡偏好预览](repair-gpu.html) | 确认前查看预计耗时、难度和重启提示，核对单个程序、原值、目标、风险及恢复方式 |
+| [只想清理着色器缓存](cache-only.html) | 核对 DirectX 和 NVIDIA 的清理范围与准备时间。首次确认只查看文件清单，写入前仍要再次确认 |
+| [从备份恢复](restore.html) | 先核对准备事项与备份，另行确认后只补回缺失的文件 |
+
+## v0.12.0 画质实测、更新体检与修复跟进
 
 | 样例 | 重点 |
 |---|---|
 | [画质实测](quality-trial.html) | 同一路线下比较阴影调整前后的采样帧率、显存、GPU 占用和温度 |
 | [两张截图 · Single readings](quality-trial-en.html) | Two individual readings cannot establish sustained gains |
-| [本机健康档案](health-history.html) | 按时间查看故障、画质、实测和操作状态。同一闪退只计一次 |
-| [近 30 天 · Health history](health-history-en.html) | Review the recent timeline, measurements and device information |
 | [更新体检](update-check.html) | 比较两个已确认的版本和可读设置，对照适用的官方资料 |
 | [缺少版本 · Update check](update-check-en.html) | An unknown build stays unverified. Private settings need an in-game check |
 | [恢复预览](repair-recovery.html) | 展示操作核验、待复测和只复制请求的恢复入口 |
@@ -37,7 +48,6 @@ All 67 reports use simulated diagnostic data with a fixed example date of Decemb
 | 样例 | 重点 |
 |---|---|
 | [截图报错](screenshot.html) | 识别设备移除与挂起提示，区分玩家描述和现场日志。只保留已核对的报错标签 |
-| [显卡偏好预览](repair-gpu.html) | 操作前核对单个程序、原值、目标、风险及恢复方式 |
 | [临时电源计划已恢复](repair-restored.html) | 已恢复原值和游戏是否仍卡顿要分别核实 |
 | [运行库待重启 · Pending restart](repair-restart-en.html) | A successful installer exit can still require verification after a restart |
 | [拍照](quality-photo.html) | 保留光影，比较同一机位的细节 |
@@ -89,9 +99,7 @@ All 67 reports use simulated diagnostic data with a fixed example date of Decemb
 
 | 样例 | 重点 |
 |---|---|
-| [只想清理着色器缓存](cache-only.html) | 已明确选择 DirectX 和 NVIDIA 缓存。先列出 A1 清理项和 U1 准备步骤，首次确认只查看文件清单 |
 | [只能查看缓存](cache-readonly.html) | 只看 DirectX 缓存数量和大小，不提供删除步骤 |
-| [从备份恢复](restore.html) | 核对备份，另行确认后只补回缺失的文件 |
 | [着色器报错](cache.html) | 同样是清理缓存，故障诊断会另外解释编译失败的依据和局限。清理前仍须核对目标和备份，再次确认 |
 
 ## 独立画质咨询
@@ -108,7 +116,6 @@ All 67 reports use simulated diagnostic data with a fixed example date of Decemb
 
 | 样例 | 重点 |
 |---|---|
-| [P1 游玩中闪退](P1.html) | 5 份图形崩溃记录涉及不同驱动版本，其中 3 份可用内存低于 8%。区分渲染中断与可能的内存压力 |
 | [P3 两次故障](P3.html) | 较早的设备移除与较新的内存分配失败分开判断。后者显存占用 15320 MB，预算 14200 MB。只调整一项画质 |
 | [游戏无响应](hang.html) | 事件 1002 能确认窗口无响应。具体原因和最后是否恢复仍需玩家反馈 |
 | [卡在加载界面](loading.html) | 先问停在哪个界面、等待时长和进度变化。缺少对应记录时不建议清理缓存 |

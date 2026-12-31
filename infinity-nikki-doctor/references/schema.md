@@ -1,6 +1,6 @@
 # Nikki Doctor · 暖暖诊所｜诊断、缓存与复测数据格式
 
-0.12.0 保留 `m2.v1` 与 `m1.clean.v1`。新摘要使用 `diagnosis_summary.v3`。读取 v1 时在内存中补上空历史和空性能指标，v1 和 v2 均补空 `repair`。旧报告、历史摘要及快照均不能授权。
+0.13.0 保留 `m2.v1` 与 `m1.clean.v1`。新摘要使用 `diagnosis_summary.v3`。读取 v1 时在内存中补上空历史和空性能指标，v1 和 v2 均补空 `repair`。旧报告、历史摘要及快照均不能授权。
 
 ## 一、诊断命令 `run_diagnosis.py --format json`
 
@@ -14,7 +14,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | `schema_version` | string | 固定 `"m2.v1"`（保留历史字段，向后兼容） |
-| `skill_version` | string | 固定 `"0.12.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
+| `skill_version` | string | 固定 `"0.13.0"`（`schema_version` 仍为 `m2.v1` 以向后兼容） |
 | `analysis` | object | 本次判断，字段见下文 |
 | `repair_plan` | object | 默认提供两类清单，与是否传入 `--emit-actions` 无关 |
 | `mode` | string | 固定 `"M2_READ_ONLY"` |
@@ -229,6 +229,18 @@
 | `2` | 参数解析、路径或快照结构校验失败。导出路径还会结合发现的游戏目录复核 | 空 | 参数用法或校验原因 |
 | `3` | 未预期的内部错误或输出异常 | 视失败位置而定 | 经脱敏的错误摘要 |
 
+### 0.13.0 画质对照、月度趋势、反复异常与操作提示
+
+| 字段或入口 | 契约 |
+|---|---|
+| [离线向导](../assets/guide.html)画质实测 | 调整前、后可分别选填来源、时长（0–86400 秒，最多 3 位小数）和有效样本数（1–250000 的整数）。帧率和显存按指标成对填写。手填信息只供对话核对，不生成采样点或改变 `quality_trial.v1` |
+| `health_view.v1` 的 `trends.months[]` | `month` 是本机自然月 `YYYY-MM`。`partial` 标记未覆盖全月，`entries` 按报告月计数，`crashes` 按故障月计数，`retests` 按复测开始月列出 `recurred / no_recurrence / inconclusive` 次数。缺少对应记录时 `crashes` 或 `retests` 为 `null`，不推算闪退率 |
+| `trends.series[]` | `metric` 为 `display_fps / sample_fps / vram_mb`。按 `source / basis / device / scenario / version / resolution / target_fps / branch / settings` 分组。`basis=incident` 取故障前窗口 `window=before`，`test / report` 用整段 `whole`。同组至少两个月有读数才返回 `points[]`，各含 `month / median / count`，缺月不插值 |
+| `recurrence[]` | `type` 为 `crash / performance / login_fail / disconnect / high_latency`。在选定范围内取近 30 天，按同类故障的 UTC 秒去重，至少两次才列出 `count / days / dates / scenario / scene_count`。`dates` 保留最近 3 次时间，新的在前。没有重复场景时为 `unknown` 和 0。查看档案时列出各类，常规诊断仅在档案开启、本次允许使用且出现新同类故障时附加 |
+| `repair_plan.v3` 的 `agent[].preparation` | Windows 单项修复与撤销、缓存清理与恢复的预览提示，纳入 `plan_id` 校验。`duration` 为 `brief / trial / scan / download / verify / cache`，仅 `trial` 附 `minutes`（1–60 的整数）。`difficulty` 为 `easy / moderate / advanced`，`restart` 为 `none / game / possible / required`。实际操作和核验结果优先 |
+
+趋势和同类提示按需在本机计算，不写回 `health_history.v1`、手动摘要或求助草稿。详见[健康档案](health_history.md)与[操作流程](m4_actions.md)。
+
 ### 0.12.0 健康档案、画质实测、更新体检与修复进度
 
 | 入口 | 输出与边界 |
@@ -288,7 +300,7 @@
 
 ## 二、缓存清理命令 `scripts/clean_cache.py`（M1 独立 CLI）
 
-清理与诊断**物理分离**：`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.12.0"`。
+清理与诊断**物理分离**。`clean_cache.py` 有独立子命令 `plan`、`apply`、`verify`、`rollback`，输出 `schema_version: "m1.clean.v1"`、`skill_version: "0.13.0"`。
 
 ### 1. 子命令与参数契约
 

@@ -13,6 +13,7 @@ from scripts.report_context import render_context
 from scripts.retest_ui import report_editor
 from scripts.report_step_map import step_map
 from scripts.repair_actions import player_step
+from scripts.repair_preparation import preparation_text
 from scripts.report_support_bundle import share_summaries
 
 
@@ -79,6 +80,19 @@ def _field(title: str, value: object, cls: str = "") -> str:
     return f'<p class="field {cls}"><strong>{esc(title)}</strong>{esc(value)}</p>'
 
 
+def render_preparation(plan, lang):
+    """Label grouped items explicitly. Standalone tasks already identify the target."""
+    if plan.get("schema_version") != PLAN_SCHEMA or plan.get("status") in ("completed", "stopped"):
+        return ""
+    parts = []
+    for row in plan["agent"]:
+        if text := preparation_text(row, lang):
+            prefix = (f'<strong>{esc(row["code"])} · {esc(row["title"])}</strong>　'
+                      if plan["purpose"] == "diagnosis" else "")
+            parts.append(f'<p class="preparation">{prefix}{esc(text)}</p>')
+    return "".join(parts)
+
+
 def _enum(lang: str, category: str, key: object) -> str:
     label = f"player.{category}.{key}"
     value = tr(lang, label)
@@ -127,7 +141,8 @@ def _analysis(report: dict, lang: str) -> str:
                 f'<h2>{heading}<span>{esc(" · ".join(labels))}</span></h2>'
                 f'<p class="cause">{esc(row.get("result") or row["title"])}</p>'
                 + _field("Target" if en else "本次范围", row.get("target_summary", row["why"]))
-                + _field(tr(lang, "player.impact"), row["impact"])
+                + render_preparation(plan, lang)
+                + ("" if row.get("repair_state") == "reboot_pending" else _field(tr(lang, "player.impact"), row["impact"]))
                 + _field(tr(lang, "html.actions.rollback"), row["rollback"][0])
                 + _field(tr(lang, "player.next"), (report.get("follow_up") or {}).get("next_step"))
                 + review_links(report, lang) + "</section>")
@@ -175,6 +190,7 @@ def _analysis(report: dict, lang: str) -> str:
         f'<span>{confidence}</span></h2>'
         f'<p class="cause">{esc(data.get("cause") or tr(lang, "player.unknown"))}</p>'
         + _field(tr(lang, "player.scope" if task else "player.basis"), basis[0] if basis else "")
+        + (render_preparation(plan, lang) if plan.get("purpose") in ("cache_clean", "cache_restore") else "")
         + retest
         + _field(tr(lang, "player.factors"), factors[0] if factors else "")
         + _field(tr(lang, "player.limits"), limits[0] if limits else "")
@@ -255,7 +271,8 @@ def _step_card(item: dict, lang: str, owner: str, prompt: str = "", *, current: 
     if item.get("kind") == "preview" and item.get("allow_write"):
         kind = esc(tr(lang, "player.kind.cache" if status in ("pending", "approved", "waiting_confirmation")
                       else "player.kind.cache_done"))
-    steps = numbered(item.get("steps"))
+    pending_reboot = item.get("repair_state") == "reboot_pending"
+    steps = numbered([item.get("target_summary")] if pending_reboot else item.get("steps"))
     diagram = step_map(item, lang) if current and status == "pending" else ""
     if item.get("url"):
         steps += f'<p><code>{esc(item["url"])}</code></p>'
@@ -287,7 +304,7 @@ def _step_card(item: dict, lang: str, owner: str, prompt: str = "", *, current: 
         + further
         + _field(tr(lang, "player.why"), item.get("why"))
         + _field(tr(lang, "player.manual_reason"), item.get("manual_reason"))
-        + _field(tr(lang, "player.impact"), item.get("impact"))
+        + ("" if pending_reboot else _field(tr(lang, "player.impact"), item.get("impact")))
         + diagram
         + details(esc(tr(lang, "player.steps")), steps, "step-details")
         + "</article>"
@@ -300,7 +317,9 @@ def _group(report: dict, owner: str, items: list[dict], lang: str) -> str:
     support = ""
     scope = as_dict(as_dict(report.get("analysis")).get("scope"))
     if owner == "agent":
-        introduction = _approval(plan, items, lang)
+        if plan.get("purpose") == "diagnosis":
+            introduction = render_preparation(plan, lang)
+        introduction += _approval(plan, items, lang)
     else:
         if len(items) > 1 and plan.get("purpose") == "diagnosis" and not (scope.get("system_stop") or scope.get("fatal_hardware_error")):
             introduction = f'<p class="manual-note">{esc(tr(lang, "player.manual_note"))}</p>'

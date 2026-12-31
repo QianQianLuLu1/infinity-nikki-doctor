@@ -70,6 +70,9 @@ scripts/collect_win_cim.py
 scripts/diagnosis_summary.py
 scripts/game_timing.py
 scripts/health_history.py
+scripts/history_charts.py
+scripts/history_events.py
+scripts/history_performance.py
 scripts/html_about.py
 scripts/html_motion.py
 scripts/knowledge.py
@@ -112,6 +115,7 @@ scripts/report_telemetry.py
 scripts/report_writer.py
 scripts/repair_actions.py
 scripts/repair_local.py
+scripts/repair_preparation.py
 scripts/repair_session.py
 scripts/repair_windows.ps1
 scripts/run_diagnosis.py

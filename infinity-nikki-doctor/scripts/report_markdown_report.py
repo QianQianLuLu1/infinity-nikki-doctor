@@ -12,6 +12,7 @@ import json
 from typing import Any
 
 from scripts.report_decision import ensure_decision
+from scripts.repair_preparation import preparation_text
 from scripts.report_guide_cards import render_guide_cards_markdown
 from scripts.report_i18n import DEFAULT_LANG, normalize_lang, runtime_status, tr
 
@@ -657,6 +658,7 @@ def _md_decision(report: dict, lang: str) -> list[str]:
 
     repair = plan.get("purpose") == "windows_repair"
     task = repair or assessment.get("status") in ("task", "quality")
+    preview = plan.get("schema_version") == PLAN_SCHEMA and plan.get("status") not in ("completed", "stopped")
     confidence = assessment.get("confidence", "low")
     if not english:
         confidence = {"high": "高", "medium": "中", "low": "低"}.get(confidence, "低")
@@ -664,6 +666,9 @@ def _md_decision(report: dict, lang: str) -> list[str]:
              f"**{_cell(assessment['cause'])}** · {label('把握程度', 'Confidence')} {confidence}", ""]
     if task:
         lines = [f"**{_cell(assessment['cause'])}**", ""]
+        if preview and plan.get("purpose") != "diagnosis" and plan["agent"]:
+            if preparation := preparation_text(plan["agent"][0], lang):
+                lines.extend([_cell(preparation), ""])
     if "incident_choices" in assessment:
         for row in assessment["incident_choices"]:
             lines.append(f"{row['number']}. {_cell(row['local_time'])} · {_cell(row['label'])}")
@@ -712,20 +717,31 @@ def _md_decision(report: dict, lang: str) -> list[str]:
                 status = {"pending": "等待确认" if group == "agent" else "由用户操作",
                           "succeeded": "操作成功", "failed": "执行失败", "blocked": "条件不满足",
                           "skipped": "已跳过", "cancelled": "已取消"}.get(status, status)
+            if status in ("approved", "running", "waiting_confirmation"):
+                status = tr(lang, "player.status." + status)
             if repair and item.get("repair_state"):
                 from scripts.diagnosis_summary import REPAIR_STATES
                 status = REPAIR_STATES[item["repair_state"]][int(english)]
             lines.extend([f"### {item['code']}　{_cell(item['title'])} · {status}", "", _cell(item["why"])])
+            if preview and group == "agent" and plan.get("purpose") == "diagnosis":
+                if preparation := preparation_text(item, lang):
+                    lines.append("- " + _cell(preparation))
             if item.get("manual_reason"):
                 lines.append(_cell(item["manual_reason"]))
-            lines.extend(f"{n}. {_cell(step)}" for n, step in enumerate(item["steps"], 1))
+            pending_reboot = item.get("repair_state") == "reboot_pending"
+            steps = [item.get("target_summary")] if pending_reboot else item["steps"]
+            lines.extend(f"{n}. {_cell(step)}" for n, step in enumerate(steps, 1))
             if item.get("url"):
                 lines.append(f"- {label('官方入口', 'Official page')}　`{_cell(item['url'])}`")
-            lines.append(f"- {label('风险', 'Risk')} {risk} · {_cell(item['impact'])}")
+            impact = "" if pending_reboot else f" · {_cell(item['impact'])}"
+            lines.append(f"- {label('风险', 'Risk')} {risk}{impact}")
             for k, hint in (("verify", label("验证", "Verify")), ("rollback", label("恢复", "Undo"))):
                 lines.extend(f"- {hint}　{_cell(v)}" for v in item.get(k) or [])
             if item.get("result"):
                 lines.append(f"- **{label('结果', 'Result')}**　{_cell(item['result'])}")
+            if (preview and group == "agent" and plan.get("status") == "active"
+                    and item["status"] == "waiting_confirmation" and item.get("confirmation_prompt")):
+                lines.extend(["", tr(lang, "player.reconfirm") + f" `{_cell(item['confirmation_prompt'])}`"])
             lines.append("")
         if group == "agent" and plan[group] and plan.get("status") == "pending" and plan.get("schema_version") == PLAN_SCHEMA:
             lines.append(label("尚未执行。请回到本轮对话发送", "Nothing has run. Confirm in this chat with")

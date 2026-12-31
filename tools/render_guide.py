@@ -10,6 +10,9 @@ sys.path.insert(0, str(SKILL))
 from scripts import SKILL_VERSION
 from scripts.html_about import CSS as ABOUT_CSS, render_about
 from scripts.html_motion import CSS as MOTION_CSS, JS as MOTION_JS
+from scripts.monitor_metrics import MAX_SAMPLES
+from scripts.player_context import SOURCES
+from scripts.report_telemetry import _SOURCES as TRACE_SOURCES
 from scripts.retest_ui import CSS as RETEST_CSS, JS as RETEST_JS
 from scripts.quality_advice import GOALS
 from scripts.quality_trial import CHANGES, OPTIONS
@@ -52,13 +55,15 @@ def catalog():
             questions.append({"key": key, "prompt": [question["text"], text], "options": options})
         issues[branch] = {"name": [branch_label(branch), branch_label(branch, True)], "questions": questions}
     return {"changes": {key: OPTIONS[option] for key, option in CHANGES.items()},
+            "trialSources": {key: TRACE_SOURCES[key] for key in (*SOURCES, "table", "hwinfo", "presentmon", "lhm_csv")},
+            "trialMaxSamples": MAX_SAMPLES,
             "goals": GOALS, "version": SKILL_VERSION, "scenes": SCENES, "issues": issues,
             "attempts": ATTEMPTS, "frequency": FREQUENCY, "regions": REGIONS}
 
 
-def main():
-    path = SKILL / "assets" / "guide.html"
-    source = path.read_text("utf-8")
+def render_guide(output: Path) -> None:
+    """Refresh the embedded sections in a copy of the checked-in guide template."""
+    source = (SKILL / "assets" / "guide.html").read_text("utf-8")
     for kind, value in (("about-css", ABOUT_CSS), ("motion-css", MOTION_CSS), ("motion-js", MOTION_JS),
                         ("retest-css", RETEST_CSS), ("retest-js", RETEST_JS)):
         start, end = f"/* {kind} */", f"/* end-{kind} */"
@@ -72,7 +77,11 @@ def main():
     head, body = source.split(start)
     _, tail = body.split("</script>", 1)
     raw = json.dumps(catalog(), ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
-    path.write_text(head + start + raw + "</script>" + tail, encoding="utf-8", newline="\n")
+    output.write_text(head + start + raw + "</script>" + tail, encoding="utf-8", newline="\n")
+
+
+def main():
+    render_guide(SKILL / "assets" / "guide.html")
 
 
 if __name__ == "__main__":

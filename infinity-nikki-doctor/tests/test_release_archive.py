@@ -102,8 +102,8 @@ class ReleaseArchiveTests(unittest.TestCase):
             "description_zh": next(line.partition(":")[2].strip() for line in source_lines
                                    if line.startswith("  display_description:")),
             "description_en": "Troubleshoot Infinity Nikki crashes, stutter, sign-in and connectivity on Windows. "
-                              "Compare graphics measurements, check updates and track retests in optional local history. "
-                              "Offline by default. Review each Windows repair, website check or shader cache task before approval.",
+                              "Compare graphics tests and check updates. Opt in to local history for recurring symptoms and monthly trends. "
+                              "Offline by default. Review time, difficulty and restart needs before approving a repair.",
         }
         added = {}
         preserved = []
@@ -184,6 +184,7 @@ class ReleaseArchiveTests(unittest.TestCase):
 # Run in a separate interpreter. No test fixtures or repository paths are passed in.
 OFFLINE_CHECK = r"""
 import contextlib, io, json, os, sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -207,6 +208,8 @@ from scripts.quality_trial import compare_quality
 from scripts.retest_ui import JS as retest_script
 from scripts import html_about, html_motion
 from scripts.report_html_report import render_html_report
+from scripts.update_check import review_delivery
+from scripts.repair_preparation import preparation_text
 
 # Exercise the actual parsers, analysis, redaction and renderers with synthetic data.
 for name, result in {
@@ -247,8 +250,12 @@ assert read_popup("DXGI_ERROR_DEVICE_REMOVED") == ["0x887A0005"]
 trial = RepairSession.requested("verify_client", facts={"verify_requested":True, "space_checked":True, "channel":"steam"})
 assert trial.report["repair_plan"]["approval_prompt"] == "执行 A1"
 assert trial.report["repair_plan"]["purpose"] == "windows_repair"
+card = trial.report["repair_plan"]["agent"][0]
+hint = preparation_text(card, "zh-CN")
+assert card["preparation"]["restart"] == "game" and hint and hint in render_html_report(trial.report)
 guide = (root / "assets" / "guide.html").read_text(encoding="utf-8")
 assert 'id="catalog"' in guide and 'id="app"' in guide and retest_script.strip() in guide
+assert "trialSources" in guide and "trialMaxSamples" in guide
 assert guide.count(html_about.render_about()) == 1
 assert (root / "references" / "quality_profiles.md").is_file()
 assert read_popup("WSAECONNREFUSED") == ["WSA 10061"]
@@ -371,6 +378,18 @@ for lang in ("zh-CN", "en"):
     assert len(check["checkup"]["items"]) == 6
     assert health.show()["count"] == 1
     assert 'class="insight"' in invoke(health.main, "show", "--format", "html", "--lang", lang)
+    now = datetime.now(timezone.utc)
+    for days in (2, 1):
+        stamp = (now - timedelta(days=days)).isoformat(timespec="seconds")
+        incident = dict(reviewed, generated_at_utc=stamp, triage={"branch": "crash_in_play"},
+                        analysis=dict(reviewed["analysis"], incident_at=stamp))
+        current = review_delivery(incident, health.active_entries())
+        assert bool(current.get("recurrence")) == (days == 1)
+        assert health.record(current) == "saved"
+    history = health.show(days=30, lang=lang)
+    assert history["recurrence"][0]["count"] == history["crash_count"] == 2
+    assert sum(row["crashes"] or 0 for row in history["trends"]["months"]) == 2
+    assert 'data-metric="crashes"' in render_html_report(history)
     assert health.clear(confirmation=health.clear()["confirm_token"])["count"] == 0
     health.pause()
     def series(start, value):
@@ -390,6 +409,7 @@ for lang in ("zh-CN", "en"):
     cache = cache_delivery("offline-cache", lang=lang, allow_write=False)
     assert cache["skill_version"] == report["skill_version"]
     assert not cache["repair_plan"]["agent"][0]["allow_write"]
+    assert cache["repair_plan"]["agent"][0]["preparation"]["restart"] == "none"
     assert catalog["html.title.cache_clean"] in render_html_report(cache)
     pending = build_cache_plan("offline-test", groups=["DirectX"], lang=lang)
     scope = {"current_plan_id": pending["plan_id"]}

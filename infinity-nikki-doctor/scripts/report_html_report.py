@@ -16,7 +16,7 @@ from typing import Callable
 from scripts.html_about import render_about
 from scripts.parse_official_snapshot import DEFAULT_CONFIRMATION_STEPS
 from scripts.report_decision import ensure_decision
-from scripts.report_html_decision import render_mode_switch, render_player, render_review_note, report_title
+from scripts.report_html_decision import render_mode_switch, render_player, render_preparation, render_review_note, report_title
 from scripts.report_html_detail_views import (
     render_advice,
     render_cards,
@@ -142,6 +142,10 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
         summary = str(card.get("summary_line") or "").replace(" 内存", " RAM").replace("（Build ", " (Build ").replace("）", ")")
         rep["device_card"] = dict(card, tier=tier, summary_line=summary)
     rendered_at = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
+    css = CSS
+    if rep.get("mode") == "health_history" and rep.get("trends"):
+        from scripts.history_charts import CSS as history_css
+        css += history_css
     brand = tr(code, "report.brand")
     optional = section("optional", tr(code, "card.optional_title"), render_optional_advice(rep, code))
     return f"""<!DOCTYPE html>
@@ -151,7 +155,7 @@ def render_html_report(report: dict | None, links: dict | None = None, lang: str
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>{esc(report_title(rep, code))} | {esc(brand)}</title>
-<style>{CSS}</style>
+<style>{css}</style>
 </head>
 <body>
 <div class="wrap">
@@ -189,7 +193,10 @@ def _professional(rep: dict, lang: str) -> str:
         row = plan["agent"][0]
         analysis = rep["analysis"]
         overview = [analysis.get("cause"), row["why"], *(analysis.get("basis") or []), *(analysis.get("limitations") or [])]
-        return (section("overview", row["title"], bullets(overview + row["steps"] + [row.get("result")]), "finding")
+        steps = [row.get("target_summary")] if row.get("repair_state") == "reboot_pending" else row["steps"]
+        outcome = [row.get("result"), as_dict(rep.get("follow_up")).get("next_step")]
+        content = render_preparation(plan, lang) + bullets([line for line in overview + steps + outcome if line])
+        return (section("overview", row["title"], content, "finding")
                 + section("scope", tr(lang, "html.actions.verify"), bullets(row["verify"] + row["rollback"]), "plan-group")
                 + extra_html(rep, lang, technical=True) + render_monitoring(rep, lang, professional=True))
     if plan.get("purpose") == "quality":
@@ -202,7 +209,7 @@ def _professional(rep: dict, lang: str) -> str:
                 + section("official-verification", tr(lang, "ov.title"), render_official_verification(rep, lang)))
     if plan.get("purpose") in ("cache_clean", "cache_restore", "cache_verify"):
         item = plan["agent"][0]
-        content = '<div class="card">' + bullets(item.get("steps")) + "</div>"
+        content = render_preparation(plan, lang) + '<div class="card">' + bullets(item.get("steps")) + "</div>"
         if item.get("result"):
             content += f'<p class="result-note">{esc(item["result"])}</p>'
         if item.get("groups"):
@@ -211,7 +218,8 @@ def _professional(rep: dict, lang: str) -> str:
             content += f'<h3>{esc(tr(lang, "player.directories"))}</h3>' + bullets(paths)
         return section("overview", item["title"], content, "finding") + section(
             "scope", tr(lang, "player.impact"), bullets([item.get("impact")] + as_list(item.get("rollback"))), "plan-group")
-    monitored = extra_html(rep, lang, technical=True) + render_context(rep, lang) + render_monitoring(rep, lang, professional=True)
+    monitored = (render_preparation(plan, lang) + extra_html(rep, lang, technical=True)
+                 + render_context(rep, lang) + render_monitoring(rep, lang, professional=True))
     if any(rep["analysis"].get("scope", {}).get(k) for k in ("performance", "network")) or rep.get("mode") == "feedback":
         analysis = rep["analysis"]
         content = (section("overview", report_title(rep, lang), f'<p class="cause">{esc(analysis["cause"])}</p>'

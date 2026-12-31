@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from scripts.diagnosis_summary import CHANGES, OUTCOMES, REPAIR_STATES
 from scripts.player_context import METRICS, timestamp
-from scripts.report_html_shared import esc
+from scripts.report_html_shared import details, esc
 from scripts.scene_guidance import SCENES
 from scripts.triage_symptom_branches import branch_label
 
@@ -11,6 +11,38 @@ STANDALONE = {"health_history", "quality_trial", "update_check"}
 TITLES = {"update_check": ("游戏更新体检", "Game update check"),
           "health_history": ("本机健康档案", "Health history"),
           "quality_trial": ("画质实测对比", "Graphics test comparison")}
+
+
+_SYMPTOMS = {
+    "crash": ("闪退", "crashes"), "performance": ("掉帧或卡顿", "performance issues"),
+    "login_fail": ("登录失败", "sign-in failures"), "disconnect": ("掉线", "disconnections"),
+    "high_latency": ("高延迟", "high-latency incidents"),
+}
+
+
+def _frequency(row, en):
+    days, count = row["days"], row["count"]
+    label = _SYMPTOMS[row["type"]][en]
+    if en:
+        return f"{count} {label} recorded in {days} " + ("day" if days == 1 else "days")
+    return f"近 {days} 天记录到 {count} 次{label}"
+
+
+def _recurrence(notes, en):
+    rows = []
+    for note in notes:
+        scene = "—"
+        if note["scene_count"]:
+            name = SCENES[note["scenario"]][en]
+            scene = f"{name} · {note['scene_count']}" + ("" if en else " 次")
+        dates = " · ".join(timestamp(at).astimezone().strftime("%Y-%m-%d %H:%M:%S") for at in note["dates"])
+        rows.append([_frequency(note, en), scene, dates])
+    headers = (["Recorded symptoms", "Recurring scene · Count", "Last 3 times (local)"] if en else
+               ["档案记录", "重复出现的场景", "最近 3 次（本地时间）"])
+    return dict(key="recurrence", title="Recurring symptoms" if en else "反复出现的情况",
+                tables=[("Local history" if en else "本机记录", headers, rows)],
+                notes=[("Check the times, scenes and game versions. Repeated symptoms alone do not establish a cause."
+                        if en else "请核对这些时间对应的场景和游戏版本。同类现象多次出现，原因可能不同。")])
 
 
 def _history(report, en, technical):
@@ -161,7 +193,8 @@ def _reminders(rows, en):
             action = t("恢复", "Restore") + " · " + action
         when = timestamp(row["at"]).astimezone().strftime("%Y-%m-%d %H:%M")
         steps = {"verified": t("同场景复测了吗？可以反馈已测或仍复现。", "Did you retest the same scene? Report a retest or recurrence."),
-                 "reboot_pending": t("由你选择重启时间，重启后先核对实际状态。", "Choose when to restart, then check the effective state first."),
+                 "reboot_pending": t("先确认电脑是否已重启，避免重复重启。重启后核对实际状态。",
+                                     "Check whether the PC has already restarted. Verify the result after restart."),
                  "unverified": t("先核对本机实际状态，避免重复执行。", "Check current state first. Avoid repeating the operation.")}
         table.append([when, action, REPAIR_STATES[row["state"]][en], steps[row["state"]]])
     return dict(title=t("上次操作待跟进", "Follow up on previous operations"),
@@ -172,6 +205,21 @@ def _reminders(rows, en):
 
 
 def views(report, lang, technical=False):
+    if report.get("mode") == "health_history":
+        from scripts.history_charts import trend_views
+        en = lang == "en"
+        history = _history(report, en, technical)
+        if not report.get("entries") or not report.get("trends"):
+            yield history
+            return
+        yield dict(title=history["title"], stats=history["stats"])
+        if report.get("recurrence"):
+            yield _recurrence(report["recurrence"], en)
+        yield from trend_views(report["trends"], en)
+        yield dict(title="Record details" if en else "逐条记录", tables=history["tables"], notes=history["notes"])
+        return
+    if report.get("mode") == "M2_READ_ONLY" and report.get("recurrence"):
+        yield _recurrence(report["recurrence"], lang == "en")
     if report.get("reminders"):
         yield dict(_reminders(report["reminders"], lang == "en"), key="reminders")
     if report.get("repair_progress") and report.get("mode") == "windows_repair":
@@ -195,14 +243,14 @@ def views(report, lang, technical=False):
                "lead": ("Change one option at a time in Settings → Graphics. Keep matching values and skip unavailable options."
                         if en else "在「设置 → 图像」中一次只调一项。原值符合建议时保持不变，没有的选项跳过。"),
                "tables": [("Graphics settings" if en else "画质选项", headers, table)]}
-    if report.get("mode") == "health_history":
-        yield _history(report, lang == "en", technical)
 
 
 def review_links(report, lang):
     """Surface the follow-up without moving the existing consent cards off the first screen."""
     en = lang == "en"
     links = []
+    if report.get("mode") == "M2_READ_ONLY" and report.get("recurrence"):
+        links.append(("recurrence", _frequency(report["recurrence"][0], en)))
     if report.get("reminders"):
         pending = len(report["reminders"])
         links.append(("reminders", f"Follow up · {pending}" if en else f"待跟进 {pending} 项"))
@@ -231,10 +279,14 @@ def extra_html(report, lang, *, technical=False):
             parts.append('<dl class="readouts">' + "".join(
                 f'<div><dt>{esc(key)}</dt><dd>{esc(str(value))}</dd></div>'
                 for key, value in view["stats"]) + "</dl>")
+        if view.get("figure"):
+            # Only trend_views emits markup here, using escaped labels and numeric coordinates.
+            parts.append(view["figure"])
+        table_start = len(parts)
         for i, (title, headers, rows) in enumerate(view.get("tables", ())):
             if not rows:
                 continue
-            parts.append(f'<h3>{esc(title)}</h3><table><thead><tr>')
+            parts.append(f'<h3>{esc(title)}</h3><div class="table-wrap"><table><thead><tr>')
             parts.extend(f'<th scope="col">{esc(label)}</th>' for label in headers)
             parts.append('</tr></thead><tbody>')
             for number, row in enumerate(rows):
@@ -246,7 +298,10 @@ def extra_html(report, lang, *, technical=False):
                         content = f'<span class="review-state {badge}">{content}</span>'
                     parts.append(f'<td data-label="{esc(label)}">{content}</td>')
                 parts.append("</tr>")
-            parts.append("</tbody></table>")
+            parts.append("</tbody></table></div>")
+        if view.get("figure") and len(parts) > table_start:
+            caption = "View monthly values" if lang == "en" else "查看每月数值"
+            parts[table_start:] = [details(caption, "".join(parts[table_start:]), "monthly-values", opened=technical)]
         for note in view.get("notes", ()):
             parts.append(f'<p class="aside-note">{esc(note)}</p>')
         if view.get("request"):
@@ -306,6 +361,8 @@ CSS = """
 .review-state.attention{background:#fff0cc;color:#805313}
 .review-state.issue{background:#ffe4e7;color:#a01f38}
 .insight .aside-note{font-size:14px;color:var(--muted);margin-top:14px}
+.monthly-values>summary{min-height:44px;color:var(--rose,var(--brand))}
+.monthly-values h3{margin-top:4px}
 @media screen and (max-width:760px){
  .insight table,.insight tbody,.insight tr{display:block}
  .insight thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}

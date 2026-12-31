@@ -164,14 +164,16 @@ def _cache_assessment(plan: dict, lang: str) -> dict:
                      f'Select your own manifest and send “Run {code}” in chat.') if state == "pending" else
                    t("请查看下方校验结果。", "Review the verification result below."))
         return {"status": "task", "cause": item["title"], "basis": [item["why"]], "direction": message, "rule_ids": []}
-    direction = t(f"请保存进度，退出游戏和启动器。回到对话发送「执行 {code}」，先查看文件清单。",
-                  f"Save your progress and close the game and launcher. Send “Run {code}” in chat to see the file list.")
-    if state == "waiting_confirmation":
+    if state == "pending":
+        direction = t(f"回到对话发送「执行 {code}」，先查看文件清单。", f"Send “Run {code}” in chat to see the file list.")
+        if item.get("allow_write"):
+            direction += t("写入前请保存进度，退出游戏和启动器。", " Before making changes, save your progress and close the game and launcher.")
+    elif state == "waiting_confirmation":
         direction = t("请检查文件清单和备份位置，再决定是否继续。", "Review the list and backup location before continuing.")
-    elif state in ("succeeded", "failed", "blocked", "skipped", "cancelled"):
+    elif state in ("approved", "running"):
+        direction = t("请等待本次操作的结果。", "Wait for the result of this step.")
+    else:
         direction = t("请查看下方结果。", "Review the result below.")
-    elif not item.get("allow_write"):
-        direction = t(f"回到对话发送「执行 {code}」，查看文件清单。", f"Send “Run {code}” in chat to see the file list.")
     return {"status": "task", "cause": item["title"], "basis": [why], "rule_ids": [], "direction": direction}
 
 
@@ -415,6 +417,8 @@ def prepare_delivery(report: dict, *, review: dict | None = None, capabilities: 
         raise ValueError("宿主缺少本机传感器读取权限")
     _check_input(report)
     data = filter_legacy_references(report)
+    # A new assessment only gets a history note at its own final delivery.
+    data.pop("recurrence", None)
     if data.get("mode") == "quality" or (data.get("repair_plan") or {}).get("purpose") == "quality":
         raise ValueError("请用 quality_delivery 更新画质建议，独立咨询不提供故障操作授权")
     if (data.get("repair_plan") or {}).get("purpose") == "windows_repair":
@@ -501,6 +505,7 @@ def result_delivery(report: dict, finished_plan: dict, *, follow_up: dict | None
     display.pop("state_id", None)
     data = dict(report, repair_plan=display)
     # An earlier retest on the proposal is not the outcome of this round.
+    data.pop("recurrence", None)
     data.pop("follow_up", None)
     data.pop("comparison", None)
     data.pop("prior_rounds", None)

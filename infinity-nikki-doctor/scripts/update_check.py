@@ -79,14 +79,49 @@ def _eligible(entries, report, region):
             and (not region or not e["region"] or region == e["region"])]
 
 
+def _recurrence(report, entries):
+    """A new timed incident can trigger a note, independently of the game version."""
+    from scripts.health_history import health_entry
+    from scripts.history_events import history_events, recurrence_notes
+
+    analysis = report.get("analysis") or {}
+    plan = report.get("repair_plan") or {}
+    test = report.get("test_info") or {}
+    if (report.get("mode") != "M2_READ_ONLY" or not analysis.get("incident_at")
+            or plan.get("purpose") != "diagnosis" or plan.get("status") not in ("pending", "unavailable")
+            or analysis.get("status") in ("historical", "pending_incident", "reported")
+            or (analysis.get("scope") or {}).get("historical")
+            or test.get("test_at") or test.get("outcome") not in (None, "not_tested")
+            or report.get("comparison") or report.get("prior_rounds")):
+        return []
+    try:
+        current = health_entry(report)
+        if not current:
+            return []
+        now = timestamp(current["diagnosed_at"])
+        since = now - timedelta(days=30)
+    except (ValidationError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        # A legacy or incomplete observation must not prevent delivery of the diagnosis.
+        return []
+    events = history_events(entries, since=since, now=now)
+    return recurrence_notes(events, since=since, now=now, current=current)
+
+
 def review_delivery(report, entries):
     """Attach an advisory review to a completed diagnosis without changing its plan."""
+    # Never retain a note from a past delivery when history is paused or the player skips a visit.
+    if "recurrence" in report and report.get("mode") != "health_history":
+        report = report.copy()
+        report.pop("recurrence")
     scope = report.get("analysis", {}).get("scope") or {}
     if (not entries or report.get("mode") not in ("quality", "M2_READ_ONLY")
+            or not timestamp(report.get("generated_at_utc"))
             or "incident_choices" in report.get("analysis", {}) or scope.get("system_stop")
             or scope.get("fatal_hardware_error") or (report.get("redaction") or {}).get("applied") is not True):
         return report
     from scripts.health_history import due_reminders
+    if notes := _recurrence(report, entries):
+        report = dict(report, recurrence=notes)
     if pending := due_reminders(entries):
         report = dict(report, reminders=pending)
     version = (report.get("test_info") or report.get("input") or {}).get("game_version")

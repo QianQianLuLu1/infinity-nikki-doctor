@@ -301,6 +301,12 @@ padding:7px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;
 .home .entry span{overflow-wrap:anywhere}.home h1{margin-top:14px}
 #content .route-help{padding:12px 14px;border-radius:10px;background:#f5f1eb;color:#5b4941;margin-top:16px}
 .quality-fields:empty{display:none}
+.quality-fields.trial-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.trial-side{margin:0;border-top:1px solid var(--edge)}
+.trial-side legend{color:var(--accent);padding-right:8px}
+.trial-readings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.trial-readings label{align-content:space-between;overflow-wrap:anywhere}
+.trial-readings select{text-overflow:ellipsis}
 @media (hover:hover) and (pointer:fine){
 :where(.actions button,#reset,#lang):enabled:hover{background-color:#f5eae6}
 .primary:enabled:hover{background-color:#79273f}
@@ -351,7 +357,10 @@ transition:color var(--touch),background-color var(--touch),border-color var(--t
 <p>请用暖暖诊所排查《无限暖暖》PC 端问题。版本［ ］，区服［ ］。我在［场景与操作］遇到［现象］，大约发生于［日期、时间和时区］。后来［结果］。请先说明可能原因和下一步。</p>
 <p>可选读数　游戏内延迟［ ］ms，帧率［ ］FPS，丢包率［ ］%。没测的项目请留空。</p>
 <p>优化画质　我主要在［场景］游玩，分辨率［ ］，目标［ ］帧，希望优先［画面／流畅／稳定］。</p>
-<p>画质实测　请比较我的两组读数。改动［ ］，同场景和条件［ ］，前后帧率［ ］FPS，显存占用［ ］MB。</p>
+<p>画质实测　请比较我的两组读数。改动［ ］，场景、设备、游戏版本、驱动、帧生成和其他设置是否相同［ ］。未测的项目可留空。</p>
+<p>调整前　来源［ ］，时长［ ］秒，样本数［ ］，帧率［ ］FPS，显存占用［ ］MB。</p>
+<p>调整后　来源［ ］，时长［ ］秒，样本数［ ］，帧率［ ］FPS，显存占用［ ］MB。</p>
+<p>单次读数只并列展示。判断持续变化需要两段带时间的监测记录。</p>
 <p>更新体检　我刚更新到［已确认版本或未知］，区服［ ］，请做只读体检。</p>
 <p>健康档案　请查看本机档案状态，说明如何开启、暂停、恢复和预览清除范围。</p>
 <p>恢复预览　请核对上次操作的进度，只预览恢复原设置的范围，等我确认。</p>
@@ -362,7 +371,10 @@ transition:color var(--touch),background-color var(--touch),border-color var(--t
 <p>Please use Nikki Doctor to check Infinity Nikki on PC. Version [ ], region [ ]. During [scene and action], I noticed [symptom] around [date, time and time zone]. Afterwards [outcome]. What should I check first?</p>
 <p>Optional readings · In-game ping [ ] ms, frame rate [ ] FPS, packet loss [ ]%. Leave unmeasured values blank.</p>
 <p>Graphics · Please suggest settings for [scene], [resolution], [target FPS] and [priority].</p>
-<p>Graphics test · Compare my FPS [ ] and VRAM usage [ ] MB before and after [change]. Same scene and conditions [ ].</p>
+<p>Graphics test · Compare my readings after [change]. Same scene, device, game version, driver, frame generation and other settings [ ]. Leave unknown values blank.</p>
+<p>Before · source [ ], duration [ ] seconds, samples [ ], frame rate [ ] FPS, VRAM usage [ ] MB.</p>
+<p>After · source [ ], duration [ ] seconds, samples [ ], frame rate [ ] FPS, VRAM usage [ ] MB.</p>
+<p>Single readings can only be shown side by side. Check two timed recordings for sustained changes.</p>
 <p>Update check · My installed version is [ ] and region is [ ]. Please run a read-only check.</p>
 <p>Health history · Show the local status. Explain how to start, pause, resume and preview clearing it.</p>
 <p>Recovery · Check progress and preview restoring original settings. Wait for my confirmation.</p>
@@ -415,7 +427,7 @@ transition:color var(--touch),background-color var(--touch),border-color var(--t
 </section>
 <!-- end-about -->
 </div>
-<script id="catalog" type="application/json">{"changes":{"texture":["贴图质量","Texture quality"],"shadow":["阴影质量","Shadow quality"],"reflection":["反射质量","Reflection quality"],"effects":["特效质量","Effects quality"],"distance":["视距","View distance"],"rt":["光线追踪","Ray tracing"],"cap":["帧率上限","Frame cap"],"resolution":["分辨率","Resolution"]},"goals":{"visuals":["画面优先","Visual quality"],"smooth":["流畅优先","Smoothness"],"balanced":["兼顾两者","Balanced"],"stable":["稳定性优先","Stability"]},"version":"0.12.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}},"attempts":{"verify_files":["校验游戏文件","Verified files"],"cache_clean":["清理缓存","Cleared caches"],"driver":["更换驱动","Changed driver"],"runtime":["安装或修复运行库","Installed or repaired runtime"],"rt_off":["关闭光追","Disabled ray tracing"],"texture_down":["降低贴图质量","Reduced textures"],"shadow_down":["降低阴影","Reduced shadows"],"overlay_off":["关闭悬浮窗","Disabled overlay"],"restart":["重启电脑","Restarted PC"]},"frequency":{"once":["第一次","Once"],"sometimes":["偶尔","Occasional"],"often":["经常","Often"],"always":["每次都出现","Every time"]},"regions":{"cn":["国服","Mainland China"],"global":["国际服","Global"]}}</script>
+<script id="catalog" type="application/json">{"changes":{"texture":["贴图质量","Texture quality"],"shadow":["阴影质量","Shadow quality"],"reflection":["反射质量","Reflection quality"],"effects":["特效质量","Effects quality"],"distance":["视距","View distance"],"rt":["光线追踪","Ray tracing"],"cap":["帧率上限","Frame cap"],"resolution":["分辨率","Resolution"]},"trialSources":{"game":["游戏内读数","In-game readings"],"gamepp":["游戏加加","GamePP"],"heybox":["小黑盒","HeyBox"],"other":["玩家提供的监测记录","Player-provided monitoring data"],"table":["监测表","Sensor table"],"hwinfo":["HWiNFO","HWiNFO"],"presentmon":["PresentMon","PresentMon"],"lhm_csv":["LibreHardwareMonitor 表格","LibreHardwareMonitor CSV"]},"trialMaxSamples":250000,"goals":{"visuals":["画面优先","Visual quality"],"smooth":["流畅优先","Smoothness"],"balanced":["兼顾两者","Balanced"],"stable":["稳定性优先","Stability"]},"version":"0.13.0","scenes":{"unknown":["场景未说明","Scene unknown"],"wardrobe":["换装与染色","Wardrobe and dyes"],"photo":["拍照","Photo mode"],"teleport":["传送","Teleport"],"home":["家园","Home"],"cutscene":["剧情与过场","Cutscene"],"event":["限时活动","Event"],"dungeon":["副本与关卡","Dungeon"],"map":["特定地图","Specific map"],"world":["大世界探索","World exploration"],"exit":["退出游戏","Exit"],"login":["登录","Sign-in"],"launcher":["启动器与启动","Launch"],"loading":["加载","Loading"]},"issues":{"launch_fail":{"name":["启动即失败 / 黑屏白屏","Launch failure or blank screen"],"questions":[{"key":"screen_state","prompt":["点开始后是整块黑屏/白屏，还是直接退回桌面没有任何画面？","What happened when you pressed Start?"],"options":{"black":["黑屏或白屏","Black or white screen"],"desktop":["直接退回桌面","Back to desktop"]}},{"key":"error_popup","prompt":["有没有弹出报错框（例如缺少 DLL、0xc000007b、驱动相关提示）？","Did you see an error message?"],"options":{"dll":["提示缺少 DLL 或 0xc000007b","Missing DLL or 0xc000007b"],"driver":["提示显卡驱动相关","Graphics driver error"],"none":["没有报错框","No message"]}}]},"update_fail":{"name":["更新/下载失败或卡在校验","Download or verification failed"],"questions":[{"key":"stage","prompt":["卡在哪一步：还在下载、检查下载数据、还是已经装完但打不开？","Where did progress stop?"],"options":{"download":["下载阶段","Downloading"],"verify":["检查下载数据/校验阶段","Checking files"],"after":["装完了打不开","Installed but won't start"]}},{"key":"network_env","prompt":["当前是否开着加速器、VPN 或代理？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["开着","Yes"],"off":["没开","No"]}}]},"crash_in_play":{"name":["游玩中崩溃","Crash during play"],"questions":[{"key":"timing","prompt":["大概玩多久会崩：几分钟内、十几分钟，还是每次位置不同？","How long were you playing?"],"options":{"minutes":["几分钟内","A few minutes"],"tens":["十几分钟以上","Over ten minutes"],"random":["位置和时间都不固定","Time and place vary"]}}]},"crash_rt":{"name":["开光追或高画质时崩溃","Crash with ray tracing or high graphics"],"questions":[{"key":"rt_toggle","prompt":["关掉光线追踪后还会崩吗？","Does the game still crash with ray tracing off?"],"options":{"fixed":["关了就不崩","No crash since"],"still":["关了照样崩","Still crashes"],"untested":["还没试过","Haven't tried"]}}]},"crash_scene":{"name":["特定场景/过场崩溃","Crash in a specific scene"],"questions":[{"key":"reproducible","prompt":["每次到同一个位置都崩，还是只是偶尔？","Does it happen in the same place?"],"options":{"always":["固定位置必崩","Every time"],"sometimes":["偶尔","Occasionally"]}}]},"crash_on_exit":{"name":["退出游戏时弹窗/崩溃","Error on exit"],"questions":[{"key":"ini_history","prompt":["首次出现问题前，是否调整过游戏的图像设置或配置文件？","Did you change graphics settings or configuration files beforehand?"],"options":{"yes":["调整过","Yes"],"no":["没调整过","No"],"unknown":["记不清","Unsure"]}}]},"app_hang":{"name":["游戏卡死或无响应","Game not responding"],"questions":[{"key":"hang_outcome","prompt":["卡住以后，游戏自己恢复了、一直没反应，还是退回了桌面？","What happened after the freeze?"],"options":{"recovered":["过一会儿可以继续玩","The game recovered"],"stuck":["一直无响应，需要手动关闭","Had to close the game"],"exit":["自动退回桌面","Back to desktop"],"black":["屏幕变黑后恢复","Black screen then recovery"]}},{"key":"stall_duration","prompt":["画面大约停了多久？","How long did the freeze last?"],"options":{"short":["不到一分钟","Under a minute"],"long":["一分钟以上","At least a minute"],"unknown":["不确定","Unsure"]}}]},"loading_stall":{"name":["加载进度停滞","Loading stalled"],"questions":[{"key":"loading_stage","prompt":["停在启动器下载或校验、游戏登录界面，还是进入地图时？","Where did loading stop?"],"options":{"launcher":["启动器下载或校验","Launcher download or verification"],"login":["登录或进入游戏时","Signing in"],"scene":["进入地图或传送时","Map entry or teleport"]}},{"key":"loading_progress","prompt":["等了一段时间后，进度条或画面有变化吗？","Did anything change while you waited?"],"options":{"moving":["缓慢前进","Slow progress"],"stuck":["一直不动","No change"],"unresponsive":["Windows 提示未响应","Windows said not responding"],"exit":["退回桌面","Back to desktop"]}}]},"gpu_timeout":{"name":["黑屏后恢复或显卡驱动超时","Temporary black screen or driver timeout"],"questions":[{"key":"overclock","prompt":["最近有没有超频、降压，或打开内存的 XMP、EXPO？","Any overclock, undervolt, XMP or EXPO?"],"options":{"yes":["有调过","Yes"],"no":["全默认","Default settings"]}}]},"performance":{"name":["掉帧与间歇性卡顿","Low FPS or stutter"],"questions":[{"key":"performance_pattern","prompt":["是一直帧率低、偶尔卡一下，还是玩久了才变卡？","What did the stutter feel like?"],"options":{"steady":["持续低帧率","Steadily low FPS"],"spikes":["间歇性卡顿","Short freezes"],"later":["越玩越卡","Worse over time"],"first":["首次进入场景","First entry"]}},{"key":"performance_scope","prompt":["只有在特定场景才会这样吗？","Is it limited to one scene?"],"options":{"specific":["特定场景","One scene"],"all":["多个场景","Several scenes"],"unsure":["暂不确定","Unsure"]}}]},"unknown":{"name":["暂时无法判断出错阶段","Symptom unclear"],"questions":[{"key":"crash_shape","prompt":["当时在下载、启动还是游玩？游戏最后退出了吗？","Which outcome sounds closest?"],"options":{"launch":["启动就退","Launch failure"],"play":["玩着突然退","Crash during play"],"performance":["仍能操作，但掉帧或卡顿","Low FPS"],"freeze":["卡住或无响应","Freeze"],"loading":["加载进度停滞","Loading stalled"],"black":["黑屏后恢复","Black screen then recovery"],"update":["下载或校验中断","Update failure"],"login":["登录失败","Sign-in failed"],"disconnect":["回到登录界面","Back to login"],"latency":["网络延迟高","High ping"]}}]},"login_fail":{"name":["登录失败","Sign-in failure"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"disconnect":{"name":["游玩中掉线","Lost connection"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]},"high_latency":{"name":["游戏网络延迟高","High network latency"],"questions":[{"key":"connection_scope","prompt":["同一时间其他应用的网络也异常吗？","Did other apps lose connectivity too?"],"options":{"game":["只影响游戏","Only the game"],"all":["多个应用","Other apps too"],"unsure":["不清楚","Unsure"]}},{"key":"network_env","prompt":["当时使用了游戏加速器或代理吗？","Were you using a game accelerator, VPN or proxy?"],"options":{"on":["有","Yes"],"off":["没有","No"],"unsure":["不清楚","Unsure"]}}]}},"attempts":{"verify_files":["校验游戏文件","Verified files"],"cache_clean":["清理缓存","Cleared caches"],"driver":["更换驱动","Changed driver"],"runtime":["安装或修复运行库","Installed or repaired runtime"],"rt_off":["关闭光追","Disabled ray tracing"],"texture_down":["降低贴图质量","Reduced textures"],"shadow_down":["降低阴影","Reduced shadows"],"overlay_off":["关闭悬浮窗","Disabled overlay"],"restart":["重启电脑","Restarted PC"]},"frequency":{"once":["第一次","Once"],"sometimes":["偶尔","Occasional"],"often":["经常","Often"],"always":["每次都出现","Every time"]},"regions":{"cn":["国服","Mainland China"],"global":["国际服","Global"]}}</script>
 <script>
 "use strict";
 /* motion-js */
@@ -927,11 +939,12 @@ function branch(key,options,prompt,selected,render){
   render(node,selected);
   $("content").append(node);
 }
+const trialSides={before:["调整前","Before"],after:["调整后","After"]};
 function qualityFields(area,action){
   const q=state.quality;
   q.action=action;
   const grid=make("div",null,"field-grid quality-fields");
-  function field(key,title,opts,placeholder){
+  function field(key,title,opts,placeholder,group=grid){
     const label=make("label",title), el=make(opts?"select":"input");
     el.autocomplete="off";el.id="q-"+key;
     if(opts){
@@ -939,21 +952,32 @@ function qualityFields(area,action){
     }else{
       el.type="text";el.placeholder=placeholder;el.maxLength=32;el.spellcheck=false;
       if(key==="fps"){el.inputMode="numeric";el.maxLength=4;}
+      else if(q.action==="trial")el.inputMode=key.endsWith("Samples")?"numeric":"decimal";
     }
     el.value=q[key]||"";
     el.addEventListener("input",()=>{q[key]=el.value;feedback("")});
-    label.append(el);grid.append(label);
+    label.append(el);group.append(label);
+    return label;
   }
   if(q.action==="trial"){
+    grid.classList.add("trial-fields");
     field("trialScene",t("实测场景","Test scene"),{"":["不确定","Unsure"],...data.scenes});
     field("change",t("调整项","Setting changed"),{"":["未说明或多项","Unknown or several"],...data.changes});
-    field("beforeFPS",t("调整前帧率 (FPS)","Before (FPS)"),null,"45");
-    field("afterFPS",t("调整后帧率 (FPS)","After (FPS)"),null,"60");
-    field("beforeVRAM",t("调整前显存占用 (MB)","VRAM before (MB)"),null,"6800");
-    field("afterVRAM",t("调整后显存占用 (MB)","VRAM after (MB)"),null,"5900");
-    field("conditions",t("场景、设备、版本与其他设置","Scene, device, version and other settings"),
-      {"":["不确定","Unsure"],same:["全部相同","All the same"],different:["有其他变化","Other changes too"]});
-    area.append(grid,make("p",t("可留空，回到对话提供两份监测记录。单次读数只能并列查看，不能判断持续改善。","Leave blank to share two recordings in chat. Single readings cannot establish sustained improvement."),"route-help"));
+    field("conditions",t("除调整项外，场景、设备、游戏版本、驱动、帧生成和其他设置是否相同？",
+      "Did the scene, device, game version, driver, frame generation and other settings stay the same?"),
+      {"":["不确定","Unsure"],same:["全部相同","All the same"],different:["有其他变化","Other changes too"]}).classList.add("wide");
+    for(const [side,names] of Object.entries(trialSides)){
+      const group=make("fieldset",null,"trial-side"), readings=make("div",null,"trial-readings");
+      group.append(make("legend",names[en]+t(" · 选填"," · Optional")),readings);
+      field(side+"Source",t("读数来源","Source"),{"":["不确定","Unsure"],...data.trialSources},null,readings).classList.add("wide");
+      field(side+"Duration",t("记录时长（秒）","Duration (s)"),null,"30",readings);
+      field(side+"Samples",t("有效样本数","Samples"),null,"31",readings);
+      field(side+"FPS",t("帧率 (FPS)","Frame rate (FPS)"),null,side==="before"?"45":"60",readings);
+      field(side+"VRAM",t("显存占用 (MB)","VRAM (MB)"),null,side==="before"?"6800":"5900",readings);
+      grid.append(group);
+    }
+    area.append(grid,make("p",t("只有截图时，按图中读数填写，时长和样本数可留空。要判断变化是否持续，请在对话中提供两段带时间的监测记录。",
+      "For screenshots, enter the visible readings and leave duration and sample count blank if unknown. Share two timed recordings in chat to check for sustained changes."),"route-help"));
     return;
   }
   if(q.action==="suggest"){
@@ -971,6 +995,17 @@ function qualityValid(){
   const q=state.quality;
   function fail(key,zh,eng){return feedback(t(zh,eng),$("q-"+key))}
   if(q.action==="trial"){
+    for(const side of Object.keys(trialSides)){
+      const duration=(q[side+"Duration"]||"").trim(), samples=(q[side+"Samples"]||"").trim();
+      if(duration&&(!/^\d{1,5}(?:\.\d{1,3})?$/.test(duration)||Number(duration)>86400))
+        return fail(side+"Duration","时长请填 0 至 86400 秒，最多保留三位小数，也可以留空。",
+          "Enter 0 to 86400 seconds with up to three decimal places, or leave blank.");
+      if(samples&&(!/^\d{1,6}$/.test(samples)||Number(samples)<1||Number(samples)>data.trialMaxSamples))
+        return fail(side+"Samples","样本数请填 1 至 "+data.trialMaxSamples+" 的整数，也可以留空。",
+          "Enter a whole number from 1 to "+data.trialMaxSamples+" samples, or leave blank.");
+      q[side+"Duration"]=duration;
+      q[side+"Samples"]=samples;
+    }
     for(const metric of ["FPS","VRAM"]){
       const a="before"+metric,b="after"+metric;
       for(const key of [a,b]){
@@ -1007,11 +1042,21 @@ function qualityNote(){
     const lines=[intro+t("比较我调整画质前后的两组读数。","compare my measurements before and after adjusting graphics.")];
     if(q.trialScene)lines.push(t("场景　","Scene  ")+data.scenes[q.trialScene][en]);
     if(q.change)lines.push(t("调整项　","Change  ")+data.changes[q.change][en]);
-    if(q.conditions==="same")lines.push(t("同场景、同设备、同版本，其他设置相同。","Same scene, device, version and other settings."));
+    if(q.conditions==="same")lines.push(t("同场景、同设备、同游戏版本，驱动、帧生成和其他设置相同。","Same scene, device, game version, driver, frame generation and other settings."));
     else lines.push(t("测试条件不同或未核实。","The test conditions differ or are unconfirmed."));
     if(q.beforeFPS)lines.push(q.beforeFPS+" → "+q.afterFPS+" FPS");
     if(q.beforeVRAM)lines.push(t("显存占用　","VRAM  ")+q.beforeVRAM+" → "+q.afterVRAM+" MB");
-    lines.push(t("请先核对来源、记录时长和样本量，单次读数只并列展示。","Check sources, duration and sample counts first. Show isolated readings side by side only."));
+    for(const [side,names] of Object.entries(trialSides)){
+      const source=data.trialSources[q[side+"Source"]], duration=q[side+"Duration"], samples=q[side+"Samples"];
+      const unknown=t("未填","unspecified");
+      lines.push(names[en]+"  "+[t("来源 ","Source ")+(source?source[en]:unknown),
+        t("时长 ","Duration ")+(duration?duration+t(" 秒"," s"):unknown),
+        t("样本数 ","Samples ")+(samples||unknown)].join(" · "));
+    }
+    if(q.beforeSource&&q.afterSource&&q.beforeSource!==q.afterSource)
+      lines.push(t("前后读数来源不同，请只并列展示。","The two sources differ. Show readings side by side only."));
+    lines.push(t("请先核对来源、记录时长和样本量，单次读数只并列展示。请以两段带时间的记录判断变化，不能只凭填写的样本数推算。",
+      "Check sources, duration and sample counts first. Show isolated readings side by side only. Use two timed recordings to assess changes. Entered sample counts alone are insufficient."));
     return lines.join("\n");
   }
   if(q.action!=="suggest")return intro+({

@@ -6,11 +6,11 @@
 
 Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It distinguishes crashes, freezes, stalled loads, low FPS, stutter, sign-in failures, disconnections and high latency. You can also get graphics advice, review shader caches or compare several tests in the same scene.
 
-**v0.12.0 is a local build pending publication.** This page describes the new features. The download links and checksum example below refer to the published v0.11.0 release.
+**v0.13.0 is in local development and has not been published.** The local v0.12.0 build is preserved. The download links and checksum example below refer to the published v0.11.0 release.
 
 **[Download Nikki Doctor v0.11.0 for Windows](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/download/v0.11.0/infinity-nikki-doctor-0.11.0.zip)** · [Release notes and all downloads](https://github.com/QianQianLuLu1/infinity-nikki-doctor/releases/tag/v0.11.0) · [Build from source](CONTRIBUTING.md)
 
-[Changes in v0.12.0](CHANGELOG.md) · [67 sample reports](evidence/quality-review/README.md) · [Repair awaiting a restart](evidence/quality-review/repair-restart-en.html) · [Windows repair guide](infinity-nikki-doctor/references/windows_repairs.md)
+[Changes in v0.13.0](CHANGELOG.md) · [67 sample reports](evidence/quality-review/README.md) · [Repair awaiting a restart](evidence/quality-review/repair-restart-en.html) · [Windows repair guide](infinity-nikki-doctor/references/windows_repairs.md)
 
 **Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and choose troubleshooting, graphics, shader cache, update check, health history or repair and retest. Preview your note and copy it back to chat. It runs without Python, collects no device data and sends nothing.
 
@@ -46,7 +46,16 @@ Omit `-Player` to see JSON. Keep the interpreter path private. Use local scripts
 
 </details>
 
-## New in v0.12.0
+## New in v0.13.0
+
+| Your question | What Nikki Doctor shows |
+|---|---|
+| Did lowering shadows make my frame rate steadier? | The [offline guide](infinity-nikki-doctor/assets/guide.html) lets you enter the source, duration and valid sample count for each test. Leave unknown details blank. Two screenshots show individual readings. Assessing sustained changes needs two recordings. |
+| Have crashes or frame rates changed over time? | [Health history](evidence/quality-review/health-history-en.html) shows monthly crash counts and retest outcomes. FPS and VRAM trends require at least two months of readings with matching hardware, driver, game version, scene and test conditions. Other readings stay in the table. Missing months stay blank. |
+| Has this happened here before? | With history enabled, opening it shows any symptom recorded at least twice in the past 30 days, including dates and repeated scenes when known. A regular diagnosis briefly flags a new incident of the same type. Each incident counts once. Repetition alone cannot establish a cause. |
+| How long will a repair take? Will I need to restart? | Before you confirm a [Windows repair or undo](infinity-nikki-doctor/references/windows_repairs.md) or a [cache cleanup or restore](evidence/quality-review/cache-only.html), check the estimated time, difficulty and whether to reopen the game or restart the PC. You can preview the cache while playing. Close the game and launcher before changing files. |
+
+## Features introduced in v0.12.0
 
 - **Graphics.** Ask which of eight settings to adjust first and how to undo each change. Compare your own [before and after recordings](evidence/quality-review/quality-trial.html) for FPS, VRAM and other measurements. [Single readings](evidence/quality-review/quality-trial-en.html) appear side by side. Make changes in the game yourself.
 - **Health history.** Ask to enable [local history](evidence/quality-review/health-history-en.html). It is off by default. Once enabled, eligible visits save redacted summaries as plain JSON under `%LOCALAPPDATA%\NikkiDoctor\HealthHistory` for a rolling 12 months. Ask to skip this visit, pause, resume, view or preview clearing. Clearing requires a separate confirmation and preserves the current switch, exports, profiles and recovery backups.

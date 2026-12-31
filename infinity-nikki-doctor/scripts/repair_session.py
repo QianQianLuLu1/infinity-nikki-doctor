@@ -10,6 +10,7 @@ from scripts import actions_approval as gate
 from scripts.actions_plan import _item
 from scripts.repair_actions import (ADMIN, CARDS, CHANGES, ONLINE, REASONS, REVERSIBLE, assisted_target,
                                     check_context, require)
+from scripts.repair_preparation import action_preparation
 from scripts.report_decision import _claim_dispatch, result_delivery
 from scripts.validate import ValidationError
 
@@ -49,7 +50,7 @@ def _public_change(change, en):
         " · 按 Windows 完整性检查结果修复", " · Repair after confirmed Windows integrity findings")
 
 
-def _card(report, action, detail, binding, undo):
+def _card(report, action, detail, binding, undo, *, minutes=None):
     lang = report.get("lang", "zh-CN")
     en = lang == "en"
     def t(zh, english):
@@ -61,7 +62,7 @@ def _card(report, action, detail, binding, undo):
         why = t("撤销上次改动，恢复该目标的原值。", "Undo the prior change and restore the original value for this target.")
         impact = t("将恢复本机记录中的原值。若当前值变化则停止。", "Restore the recorded value. Stop on any change.")
         if action == "pagefile_auto":
-            impact += t("需要管理员权限，可能需要重启。", " Requires admin rights. A restart may be needed.")
+            impact += t("需要管理员权限，重启电脑后核验。", " Requires admin rights. Verify after restarting the PC.")
         verify = t("核对本次恢复的原值和实际生效状态。", "Check the restored value and effective state.")
         rollback = t("如需重新应用，重新预览并确认目标。", "To reapply, review the target in a new preview.")
     steps = [detail, impact]
@@ -70,7 +71,8 @@ def _card(report, action, detail, binding, undo):
                        "Check the official source, publisher signature and version. You control setup and restart."))
     item = _item(action, title, why, steps, impact, verify, rollback, risk="high" if action in ADMIN else "medium",
                  kind="repair", target_summary=detail, individual=True, binding=binding, undo=undo, requires_admin=action in ADMIN,
-                 may_connect=action in ONLINE, change="restore" if undo else CHANGES[action])
+                 may_connect=action in ONLINE, change="restore" if undo else CHANGES[action],
+                 preparation=action_preparation(action, undo=undo, minutes=minutes))
     return gate.new_plan([item], [], lang, [binding, report.get("generated_at_utc")], purpose="windows_repair")
 
 
@@ -110,6 +112,7 @@ class RepairSession:
         self._result = None
         self._running = None
         self._done = False
+        self._restart_started = False
         self._change = None
         self.recovery_key = None
         self._en = report.get("lang") == "en"
@@ -123,7 +126,8 @@ class RepairSession:
         else:
             require(target is None and recovery is None, "No local target allowed for an assisted operation")
             detail = assisted_target(report, action, self._facts, self._en)
-        self._plan = _card(report, action, detail, self._binding(), recovery is not None)
+        trial_minutes = self._change["guard"].get("minutes") if action == "power_plan" else None
+        self._plan = _card(report, action, detail, self._binding(), recovery is not None, minutes=trial_minutes)
         self._id = self._plan["plan_id"]
 
     def _binding(self):
@@ -145,6 +149,8 @@ class RepairSession:
                   "trial": ("限时对照", "Timed trial"),
                   "restoring": ("核对并恢复原值", "Check and restore"),
                   "checking": ("核对恢复记录", "Check recovery record"), **REPAIR_STATES}
+        if self._restart_started:
+            labels["reboot_pending"] = ("安装器已发起重启，待核验", "Installer initiated restart. Verification pending.")
         return {"phase": self._phase, "label": labels[self._phase][self._en], "confirmed": self._running is not None,
                 "steps": [labels[phase][self._en] for phase in self._stages]}
 
@@ -181,7 +187,7 @@ class RepairSession:
         item = self._plan["agent"][0]
         data["analysis"]["direction"] = item["title"] + " · " + item["target_summary"]
         for key in ("actions", "restart_gate", "support_bundle", "follow_up", "comparison", "repair_outcome",
-                    "reminders", "checkup", "quality_advice"):
+                    "reminders", "checkup", "quality_advice", "recurrence"):
             data.pop(key, None)
         data["guide_cards"] = []
         return data
@@ -255,6 +261,7 @@ class RepairSession:
                     code = observed.get("exit_code")
                     if type(code) is int and code in (3010, 1641):
                         state = "reboot_pending"
+                        self._restart_started = code == 1641
                     elif (type(code) is int and code == 0 or code is None and observed.get("setup_complete") is True):
                         if observed.get("version_checked") is True:
                             state = "verified"
@@ -284,6 +291,11 @@ class RepairSession:
                            ("暂停后续操作，核对当前值和本机记录，不要直接重试。", "Pause. Check current state and local records before retrying.")),
         }[state]
         text, direction = summary[int(self._en)], next_step[int(self._en)]
+        if self._restart_started:
+            text = ("The installer initiated a PC restart. Verification is pending." if self._en else
+                    "安装器已发起重启，等待核验。")
+            direction = ("Do not restart again. Check the PC and verify the installed version after restart." if self._en else
+                         "请勿重复重启。先确认电脑状态，重启完成后核对安装版本。")
         if self._action == "graphics_reset" and state == "verified":
             text = ("Backup verified. Check regeneration on next launch." if self._en else
                     "原配置已备份并核验，下次启动后检查是否重新生成。")

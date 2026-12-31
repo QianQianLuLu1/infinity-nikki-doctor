@@ -704,6 +704,15 @@ def _markup_violations(text: str) -> list[str]:
                 continue
             if tag == "rect" and name in ("width", "height", "x", "y", "rx", "ry"):
                 continue
+            if tag == "th" and name == "scope" and attrs[name] == "col":
+                continue
+            if tag == "td" and name == "data-label" and attrs[name]:
+                continue
+            if tag == "svg" and name == "preserveaspectratio" and attrs[name] == "none":
+                continue
+            if tag == "svg" and name == "data-metric" and attrs[name] in (
+                    "crashes", "retests", "sample_fps", "display_fps", "vram_mb"):
+                continue
             if name.startswith("on") or name not in _ALLOWED_ATTRS:
                 problems.append(f"非法属性 {name}")
         style = attrs.get("style")
@@ -802,6 +811,23 @@ class TestDecisionView(unittest.TestCase):
 
 
 class TestHtmlOverviewDesign(unittest.TestCase):
+    def test_offline_history_reports_keep_table_headers_and_safe_chart_markup(self):
+        samples = Path(__file__).resolve().parents[2] / "evidence" / "quality-review"
+        if not samples.is_dir():
+            self.skipTest("验收样例不在当前目录结构中")
+        for name in ("health-history", "health-history-en"):
+            with self.subTest(sample=name):
+                text = (samples / f"{name}.html").read_text(encoding="utf-8")
+                self.assertIn('data-metric="crashes"', text)
+                self.assertEqual(text.count("<table"), text.count('<div class="table-wrap"><table>'))
+                self.assertEqual(text.count("<th "), text.count('<th scope="col">'))
+                self.assertEqual(text.count("<td "), text.count('<td data-label="'))
+                self.assertEqual(_markup_violations(text), [])
+        for snippet in ('<div scope="col"></div>', '<th scope="other"></th>', '<p data-label="A"></p>',
+                        '<svg data-metric="private"></svg>', '<svg preserveAspectRatio="other"></svg>',
+                        '<td data-label="A" onclick="fn()"></td>'):
+            self.assertTrue(_markup_violations(snippet), snippet)
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.report = _rich_report()
