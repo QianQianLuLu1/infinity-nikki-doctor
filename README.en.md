@@ -14,6 +14,22 @@ Nikki Doctor is an unofficial AI Skill for **Infinity Nikki on Windows**. It dis
 
 **Try the guide.** Ask your assistant to walk you through the questions. Choose answers in chat where supported or respond in your own words. You can also download and open the [offline guide](infinity-nikki-doctor/assets/guide.html), switch to English and choose troubleshooting, graphics, shader cache, update check, health history or repair and retest. Preview your note and copy it back to chat. It runs without Python, collects no device data and sends nothing.
 
+## Start in 30 seconds
+
+1. Tell your assistant, “Use Nikki Doctor to check this problem.”
+2. Share the **symptom, approximate time, in-game scene and steps you already tried**. Screenshots, logs and monitoring files can come later.
+3. Review the read-only report before deciding whether to try a repair or a retest.
+
+### Minimum details for a first check
+
+Those four details are enough to begin. The assistant asks for anything that would change the next step. You receive a cause assessment, evidence sources, open questions, next actions and, when useful, an HTML or Markdown report. Review reports, health history and recovery records before sharing them. Redact account names, user names, paths and other personal information.
+
+| What Nikki Doctor can do | What you confirm | Current boundaries |
+| --- | --- | --- |
+| Read local crash, performance, network and device records, then suggest graphics settings and retests | Confirm each Windows repair separately. Cache cleanup and restoration require a preview followed by a second confirmation | Primarily for Windows PC. Local checks use Python 3.10+, PowerShell and CIM. Chat-based troubleshooting remains available when a check is unavailable |
+| Produce offline reports and optionally keep redacted local health history | Health history is off by default. Clearing it needs a separate confirmation | It does not read dump memory, touch anti-cheat or core game assets, or probe game servers automatically |
+| Weigh official documentation, local evidence and your own retests | Website checks, component setup and system repairs are explained and approved separately | A diagnosis cannot promise a root cause or a fixed 60 FPS |
+
 ## Get started
 
 On your gaming PC, ask an assistant that supports local Skills to install or import Nikki Doctor. Local checks need Python 3.10 or later, Windows PowerShell and CIM. The Skill uses the standard library. The assistant checks for a working interpreter first. If local checks are unavailable, it explains what was skipped and can prepare a per-user Python environment from its official source with your approval, then recheck it, or continue from your description and optional redacted readings. The ZIP contains no bundled Python or desktop app.

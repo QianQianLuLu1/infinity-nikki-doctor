@@ -36,6 +36,10 @@ class OfflineGuideTests(unittest.TestCase):
                                  {k: v[0] for k,v in entry["options"].items()})
                 self.assertTrue(all(v[1] for v in entry["options"].values()))
         self.assertIn("<noscript>", page)
+        for label in ("三步开始", "支持范围与隐私", "现象、场景和大概时间", "健康档案默认关闭", "不代表授权执行", "Three steps", "Scope and privacy", "symptom, scene and approximate time", "Health history is off by default", "does not authorize an action"):
+            self.assertIn(label, page)
+        for route in ("排查故障", "优化画质", "管理缓存", "更新体检", "健康档案", "修复与复测", "Troubleshoot", "Graphics settings", "Shader cache", "Update check", "Health history", "Repair and retest"):
+            self.assertIn(route, page)
         self.assertEqual(link_errors(page), [])
         self.assertNotRegex(page, r'(?i)\b(fetch|XMLHttpRequest|WebSocket|localStorage|sessionStorage|eval|sendBeacon)\b|\bsrc=["\x27]https?')
         self.assertNotIn("执行 A1", page)

@@ -47,6 +47,19 @@ def find_missing_paths(text: str, document: Path) -> list[str]:
 
 
 class DocsConsistencyTests(unittest.TestCase):
+    def test_player_facing_quick_start_and_boundaries_are_present(self):
+        chinese = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
+        english = (PROJECT_ROOT / "README.en.md").read_text(encoding="utf-8")
+        skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+        for text, labels in (
+            (chinese, ("30 秒开始", "首次最少提供什么", "当前边界")),
+            (english, ("Start in 30 seconds", "symptom, approximate time", "Current boundaries")),
+            (skill, ("玩家可见概览", "支持范围与当前边界", "权限与隐私摘要")),
+        ):
+            with self.subTest(labels=labels):
+                for label in labels:
+                    self.assertIn(label, text)
+
     def test_guides_use_official_sources_and_selected_personal_history(self):
         # Release history describes previous versions. Check current instructions only.
         retired = re.compile(
